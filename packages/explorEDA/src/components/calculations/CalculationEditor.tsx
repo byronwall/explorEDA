@@ -75,8 +75,11 @@ type Preview = {
 
 export function CalculationEditorProvider({
   children,
+  drafts: memory,
 }: {
   children: ReactNode;
+  /** Unapplied formulas kept by the host, so a remount doesn't lose them. */
+  drafts?: { current: Record<string, CalculationDraft> };
 }) {
   const data = useDataLayer((state) => state.data);
   const calculations = useDataLayer((state) => state.calculations);
@@ -90,7 +93,12 @@ export function CalculationEditorProvider({
   const [selected, setSelected] = useState<string>();
   const [root, setRoot] = useState<string>();
   const [rowId, setRowId] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, CalculationDraft>>({});
+  const [drafts, setDrafts] = useState<Record<string, CalculationDraft>>(
+    () => memory?.current ?? {}
+  );
+  useEffect(() => {
+    if (memory) memory.current = drafts;
+  }, [drafts, memory]);
   const [preview, setPreview] = useState<Preview>();
   const [saveError, setSaveError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
@@ -129,7 +137,12 @@ export function CalculationEditorProvider({
     [calculations, openMap, openFormula]
   );
   const editor = useMemo(() => ({ open, openMap }), [open, openMap]);
+  // New rows start the editor over. The rows it opened on keep the drafts
+  // it was given.
+  const shownData = useRef(data);
   useEffect(() => {
+    if (shownData.current === data) return;
+    shownData.current = data;
     setDrafts({});
     setVisible(false);
   }, [data]);

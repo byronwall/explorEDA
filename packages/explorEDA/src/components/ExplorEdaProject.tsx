@@ -11,6 +11,7 @@ import { Database, GitBranch } from "lucide-react";
 import {
   ExplorEda,
   type ExplorEdaHandle,
+  type ExplorEdaProps,
   type ExplorEdaSidePanel,
   type SavedDataStructure,
 } from "./ExplorEda";
@@ -103,6 +104,8 @@ export interface ExplorEdaProjectProps {
   toolbarStart?: ReactNode;
   /** Host actions that end the toolbar line, like `ExplorEda`'s prop. */
   toolbarEnd?: ReactNode;
+  /** Unapplied formulas, like `ExplorEda`'s prop. */
+  calculationDrafts?: ExplorEdaProps["calculationDrafts"];
 }
 
 /**
@@ -132,6 +135,7 @@ export const ExplorEdaProject = forwardRef<
     createWorker,
     toolbarStart,
     toolbarEnd,
+    calculationDrafts,
   },
   ref
 ) {
@@ -462,6 +466,7 @@ export const ExplorEdaProject = forwardRef<
               : (next) => onStateChange?.(reported(next))
           }
           sidePanels={[...sidePanels, schemaPanel, queryPanel]}
+          calculationDrafts={calculationDrafts}
           schema={{
             graph: schemaGraph,
             editing: readOnly

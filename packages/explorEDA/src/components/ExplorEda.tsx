@@ -74,6 +74,7 @@ import { GlobalAlertDialog } from "./GlobalAlertDialog";
 
 import "../index.css";
 import { CalculationEditorProvider } from "./calculations/CalculationEditor";
+import type { CalculationDraft } from "./calculations/CalculationForm";
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import {
   exportWorkspaceChartPng,
@@ -132,6 +133,12 @@ export interface ExplorEdaProps {
   onAddSource?: () => void;
   /** Opens the Rows drawer when the workspace first shows. */
   defaultRowsOpen?: boolean;
+  /**
+   * Unapplied formulas in the calculation editor, by calculation name. Pass
+   * the same object again to keep them when the workspace remounts, as
+   * after the host's Undo.
+   */
+  calculationDrafts?: { current: Record<string, CalculationDraft> };
 }
 
 export const ExplorEda = forwardRef<ExplorEdaHandle, ExplorEdaProps>(
@@ -149,6 +156,7 @@ export const ExplorEda = forwardRef<ExplorEdaHandle, ExplorEdaProps>(
       schema,
       onAddSource,
       defaultRowsOpen,
+      calculationDrafts,
     },
     ref
   ) {
@@ -165,6 +173,7 @@ export const ExplorEda = forwardRef<ExplorEdaHandle, ExplorEdaProps>(
           sidePanels={sidePanels}
           readOnly={readOnly}
           defaultRowsOpen={defaultRowsOpen}
+          calculationDrafts={calculationDrafts}
           toolbarStart={toolbarStart}
           toolbarEnd={toolbarEnd}
           schema={
@@ -188,9 +197,18 @@ const Workspace = forwardRef<
     | "toolbarEnd"
     | "schema"
     | "defaultRowsOpen"
+    | "calculationDrafts"
   >
 >(function Workspace(
-  { sidePanels, readOnly, toolbarStart, toolbarEnd, schema, defaultRowsOpen },
+  {
+    sidePanels,
+    readOnly,
+    toolbarStart,
+    toolbarEnd,
+    schema,
+    defaultRowsOpen,
+    calculationDrafts,
+  },
   ref
 ) {
   const getSettings = useDataLayer((state) => state.saveToStructure);
@@ -208,7 +226,7 @@ const Workspace = forwardRef<
 
   return (
     <div ref={rootRef} className="bg-background text-foreground">
-      <CalculationEditorProvider>
+      <CalculationEditorProvider drafts={calculationDrafts}>
         <ChartDraftProvider>
           <PlotManager
             sidePanels={sidePanels}

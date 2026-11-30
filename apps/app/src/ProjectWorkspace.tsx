@@ -44,6 +44,9 @@ interface Step {
   draft?: ExploreDraft;
 }
 
+/** A formula typed in the calculation editor and not yet applied. */
+type CalcDraft = { name: string; expression: string };
+
 const MAX_STEPS = 100;
 const MOD_KEY =
   typeof navigator !== "undefined" &&
@@ -80,7 +83,7 @@ const textViews = (views: AnalysisView[]) =>
     name: view.name,
     queryId: view.queryId,
     ...(view.bindings ? { bindings: view.bindings } : {}),
-    settings: view.settings ?? ({} as SavedDataStructure),
+    settings: view.settings,
   }));
 
 export interface ProjectActions {
@@ -320,6 +323,18 @@ export function ProjectWorkspace({
   const [future, setFuture] = useState<Step[]>([]);
   // Remounts the workspace, so it shows the restored settings.
   const [revision, setRevision] = useState(0);
+  // Each view's unapplied formulas, which an undo's remount keeps.
+  const calcDrafts = useRef(
+    new Map<string, { current: Record<string, CalcDraft> }>()
+  );
+  const draftsFor = (id: string) => {
+    let memory = calcDrafts.current.get(id);
+    if (!memory) {
+      memory = { current: {} };
+      calcDrafts.current.set(id, memory);
+    }
+    return memory;
+  };
   const stepOpen = useRef(false);
   const checkpoint = () => {
     // What one action reports, such as a project change and then its
@@ -728,6 +743,7 @@ export function ProjectWorkspace({
           <ExplorEdaProject
             ref={workspace}
             key={`${view.id}:${revision}`}
+            calculationDrafts={draftsFor(view.id)}
             project={project}
             tables={folder.tables}
             view={view}

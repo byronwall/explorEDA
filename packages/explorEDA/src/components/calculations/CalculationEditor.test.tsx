@@ -9,6 +9,7 @@ import {
 import { expect, it } from "vitest";
 import { DataLayerProvider, useDataLayer } from "@/providers/DataLayerProvider";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
+import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
 import { CalculationEditorProvider } from "./CalculationEditor";
 import { CalculatedFieldBadge } from "./CalculatedFieldBadge";
 
@@ -81,5 +82,42 @@ it("inspects a chain in place, keeps drafts across steps, and applies only the s
   expect(within(chain()).queryByText("Draft preview")).not.toBeInTheDocument();
   expect(state.getColumnData("Net")[0]).toBe(7);
   fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  expect(screen.getByLabelText("Formula")).toHaveValue("Revenue - Cost - 1");
+});
+
+it("keeps an unapplied formula when the workspace remounts with the host's drafts", async () => {
+  const drafts = { current: {} };
+  const savedData = {
+    ...EMPTY_SETTINGS,
+    calculations: [{ resultColumnName: "Net", expression: "Revenue - Cost" }],
+  };
+  const mount = () =>
+    render(
+      <DataLayerProvider
+        data={[{ Revenue: 10, Cost: 2 }]}
+        savedData={savedData}
+      >
+        <CalculationEditorProvider drafts={drafts}>
+          <CalculatedFieldBadge field="Net" showName />
+        </CalculationEditorProvider>
+      </DataLayerProvider>
+    );
+  const openEditor = async () => {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Inspect Net calculation" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Inspect chain & edit" })
+    );
+  };
+  const first = mount();
+  await openEditor();
+  fireEvent.change(screen.getByLabelText("Formula"), {
+    target: { value: "Revenue - Cost - 1" },
+  });
+  // The host's Undo remounts the workspace.
+  first.unmount();
+  mount();
+  await openEditor();
   expect(screen.getByLabelText("Formula")).toHaveValue("Revenue - Cost - 1");
 });
