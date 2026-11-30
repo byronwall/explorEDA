@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -63,6 +60,18 @@ jobs:
         with:
           path: apps/demo/dist
 
+  # Deploy in its own job. In the same job, deploy-pages looked for the
+  # artifact a fraction of a second after the upload and found none, twice
+  # (run 46105569924). A job that needs build starts once the artifact is
+  # listed.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
