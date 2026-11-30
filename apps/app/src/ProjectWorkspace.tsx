@@ -17,8 +17,6 @@ import {
   type ExplorEdaProjectHandle,
   type ProjectFolder,
   type SavedDataStructure,
-  type SharedDefinitions,
-  withKept,
 } from "exploreda";
 import { createAnalysisWorker } from "exploreda/analysis";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -38,18 +36,19 @@ import {
   usedByText,
   type ExploreDraft,
 } from "./explore";
-
-/**
- * A view as its file holds it. After "Start this view's charts over", the
- * view keeps the file's shared definitions for its siblings, while its own
- * workspace starts without them.
- */
-type FileView = AnalysisView & { kept?: Partial<SharedDefinitions> };
+import {
+  afterSave,
+  definitionsOf,
+  withFileDefinitions,
+  type Definitions,
+} from "./fileDefinitions";
 
 /** What one undo step puts back. */
 interface Step {
   project: AnalysisProject;
-  views: Map<string, FileView[]>;
+  views: Map<string, AnalysisView[]>;
+  /** Each analysis file's shared definitions, by path. */
+  defs: Map<string, Definitions>;
   draft?: ExploreDraft;
 }
 
@@ -72,7 +71,7 @@ const ownsUndo = (target: EventTarget | null) =>
 /** A view's ID: its analysis file and its place in that file. */
 const viewId = (path: string, index: number) => `${path}#${index}`;
 
-function folderViews(folder: ProjectFolder): Map<string, FileView[]> {
+function folderViews(folder: ProjectFolder): Map<string, AnalysisView[]> {
   return new Map(
     folder.analyses.map((analysis) => [
       analysis.path,
@@ -87,27 +86,23 @@ function folderViews(folder: ProjectFolder): Map<string, FileView[]> {
   );
 }
 
-const textViews = (views: FileView[]) =>
+/** Each analysis file's shared definitions, as its text gives them. */
+function folderDefinitions(folder: ProjectFolder): Map<string, Definitions> {
+  return new Map(
+    folder.analyses.flatMap((analysis) => {
+      const settings = analysis.result.views[0]?.settings;
+      return settings ? [[analysis.path, definitionsOf(settings)]] : [];
+    })
+  );
+}
+
+const textViews = (views: AnalysisView[]) =>
   views.map((view) => ({
     name: view.name,
     queryId: view.queryId,
     ...(view.bindings ? { bindings: view.bindings } : {}),
     settings: view.settings,
-    kept: view.kept,
   }));
-
-/** The definitions a view shares with its file. */
-const sharedOf = ({
-  calculations,
-  colorScales,
-  fieldSettings,
-  aggregates,
-}: SavedDataStructure): Partial<SharedDefinitions> => ({
-  calculations,
-  colorScales,
-  fieldSettings,
-  aggregates,
-});
 
 export interface ProjectActions {
   chartFile(dataPath: string): Promise<void>;
@@ -203,6 +198,9 @@ export function ProjectWorkspace({
 }) {
   const [project, setProject] = useState<AnalysisProject>(folder.project);
   const [views, setViews] = useState(() => folderViews(folder));
+  // Shared definitions live once per file, apart from the views that read
+  // them, so a view whose charts start over can't drop a sibling's.
+  const [defs, setDefs] = useState(() => folderDefinitions(folder));
   const [addingDatabase, setAddingDatabase] = useState(
     initialPanel?.addDatabase !== undefined
   );
@@ -269,9 +267,12 @@ export function ProjectWorkspace({
         steps
           .filter(
             (step, index) =>
-              (step.project !== project || step.views !== views) &&
+              (step.project !== project ||
+                step.views !== views ||
+                step.defs !== defs) &&
               (step.project !== steps[index + 1]?.project ||
-                step.views !== steps[index + 1]?.views)
+                step.views !== steps[index + 1]?.views ||
+                step.defs !== steps[index + 1]?.defs)
           )
           .map((step) => ({ ...step, draft: undefined }));
       setPast(kept);
@@ -298,7 +299,11 @@ export function ProjectWorkspace({
   /** The text each file would hold for the project and views as they are. */
   const fileText = (
     path: string,
-    state: { project: AnalysisProject; views: Map<string, FileView[]> }
+    state: {
+      project: AnalysisProject;
+      views: Map<string, AnalysisView[]>;
+      defs: Map<string, Definitions>;
+    }
   ) =>
     path === projectPath
       ? projectFileText(folder, state.project)
@@ -307,13 +312,18 @@ export function ProjectWorkspace({
           path,
           textViews(state.views.get(path) ?? []),
           state.project,
-          names.get(path)
+          names.get(path),
+          state.defs.get(path)
         );
 
   // What the folder holds now, in the form a save would write it. A file
   // is written only when an edit changes that text.
   useEffect(() => {
-    const initial = { project: folder.project, views: folderViews(folder) };
+    const initial = {
+      project: folder.project,
+      views: folderViews(folder),
+      defs: folderDefinitions(folder),
+    };
     for (const analysis of folder.analyses) {
       saver.known(analysis.path, fileText(analysis.path, initial));
     }
@@ -332,12 +342,12 @@ export function ProjectWorkspace({
   const workspace = useRef<ExplorEdaProjectHandle>(null);
   useEffect(() => {
     for (const path of dirty.current) {
-      saver.queue(path, fileText(path, { project, views }));
+      saver.queue(path, fileText(path, { project, views, defs }));
     }
     dirty.current.clear();
     // fileText reads only folder and names, which don't change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, views, saver]);
+  }, [project, views, defs, saver]);
 
   // Session undo. Each project or chart change is one step, and an undo
   // saves like any edit. A reload from disk remounts this workspace, so a
@@ -372,19 +382,20 @@ export function ProjectWorkspace({
     });
     setPast((previous) => [
       ...previous.slice(1 - MAX_STEPS),
-      { project, views, draft },
+      { project, views, defs, draft },
     ]);
     setFuture([]);
   };
   const restore = (step: Step) => {
     // Only files the step changes are written, so an undo never rewrites a
     // file it didn't touch, such as one that just changed on disk.
-    const now = { project, views };
+    const now = { project, views, defs };
     for (const path of new Set([projectPath, ...step.views.keys()])) {
       if (fileText(path, now) !== fileText(path, step)) dirty.current.add(path);
     }
     setProject(step.project);
     setViews(step.views);
+    setDefs(step.defs);
     if (selected.source) {
       setDraft(step.draft?.source === selected.source ? step.draft : undefined);
     }
@@ -396,14 +407,14 @@ export function ProjectWorkspace({
     const step = past.at(-1);
     if (!step || saver.isHeld) return;
     setPast(past.slice(0, -1));
-    setFuture([...future, { project, views, draft }]);
+    setFuture([...future, { project, views, defs, draft }]);
     restore(step);
   };
   const redo = () => {
     const step = future.at(-1);
     if (!step || saver.isHeld) return;
     setFuture(future.slice(0, -1));
-    setPast([...past, { project, views, draft }]);
+    setPast([...past, { project, views, defs, draft }]);
     restore(step);
   };
   const canUndo = !readOnly && !notebook && past.length > 0;
@@ -445,6 +456,20 @@ export function ProjectWorkspace({
     [selected.source, project, folder.tables]
   );
   const exploring = Boolean(selected.source && explored);
+  // A view shows its file's current definitions, such as a calculation a
+  // sibling changed since this view last saved.
+  const fileView = analysisViews[selected.index] ?? analysisViews[0];
+  const fileDefs = selected.path ? defs.get(selected.path) : undefined;
+  const shownFileView = useMemo(
+    () =>
+      fileView?.settings && fileDefs
+        ? {
+            ...fileView,
+            settings: withFileDefinitions(fileView.settings, fileDefs),
+          }
+        : fileView,
+    [fileView, fileDefs]
+  );
   const view = explored
     ? {
         ...explored,
@@ -453,7 +478,7 @@ export function ProjectWorkspace({
         name: explored.name,
         queryId: explored.queryId,
       }
-    : (analysisViews[selected.index] ?? analysisViews[0]);
+    : shownFileView;
   // Notebooks read queries too, so checks before removing one count them.
   const allViews = useMemo(
     () => [
@@ -507,7 +532,24 @@ export function ProjectWorkspace({
     );
   }, [project, folder, allViews, names]);
 
-  const updateView = (id: string, change: Partial<FileView>) => {
+  // A view changes only the file definitions its workspace opened with.
+  const saveDefinitions = (
+    path: string,
+    opened: SavedDataStructure | undefined,
+    saved: SavedDataStructure
+  ) =>
+    setDefs((previous) =>
+      new Map(previous).set(
+        path,
+        afterSave(
+          previous.get(path) ?? {},
+          opened ? definitionsOf(opened) : {},
+          definitionsOf(saved)
+        )
+      )
+    );
+
+  const updateView = (id: string, change: Partial<AnalysisView>) => {
     const path = id.slice(0, id.lastIndexOf("#"));
     dirty.current.add(path);
     setViews((previous) => {
@@ -554,12 +596,15 @@ export function ProjectWorkspace({
           : undefined
       );
     } else {
-      // Starting the charts over keeps what sibling views read.
-      const reset =
-        view && view.settings && !changed.settings
-          ? { kept: sharedOf(withKept(view.settings, view.kept)) }
-          : {};
-      updateView(changed.id, { ...changed, ...reset });
+      const path = changed.id.slice(0, changed.id.lastIndexOf("#"));
+      if (changed.settings && changed.settings !== view?.settings) {
+        saveDefinitions(path, view?.settings, changed.settings);
+      } else if (!changed.settings && (views.get(path)?.length ?? 0) < 2) {
+        // The only view of a file starting over takes its definitions with
+        // it; with siblings, they stay for the siblings.
+        setDefs((previous) => new Map(previous).set(path, {}));
+      }
+      updateView(changed.id, changed);
     }
     setProject(next);
   };
@@ -576,6 +621,11 @@ export function ProjectWorkspace({
         view: { ...draft?.view, settings },
       });
     } else if (view) {
+      saveDefinitions(
+        view.id.slice(0, view.id.lastIndexOf("#")),
+        view.settings,
+        settings
+      );
       updateView(view.id, { settings });
     }
   };

@@ -11,6 +11,7 @@ import type {
 } from "@/types/AnalysisProject";
 import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
 import { exportAnalysisText, type WrittenView } from "./analysisText";
+import type { SharedDefinitions } from "@/lib/dsl/views";
 import { analysisNameFromPath, type ProjectFolder } from "./folder";
 
 function sameJson(a: unknown, b: unknown) {
@@ -89,7 +90,9 @@ export function analysisFileText(
   path: string,
   views: WrittenView[],
   project: AnalysisProject,
-  name: string = analysisNameFromPath(path)
+  name: string = analysisNameFromPath(path),
+  /** The definitions every view shares; defaults to the first view's. */
+  shared?: Partial<SharedDefinitions>
 ): string {
   const sources = Object.entries(folder.localSources)
     .filter(([, file]) => file === path)
@@ -108,6 +111,7 @@ export function analysisFileText(
     project,
     tables: folder.tables,
     name,
+    shared,
   });
   return [...sources, text].join("\n");
 }

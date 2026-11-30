@@ -5,7 +5,6 @@ import { registerAllCharts } from "@/charts/registerAllCharts";
 import { memoryProjectFiles } from "./files";
 import { readProjectFolder } from "./folder";
 import { analysisFileText, projectFileText } from "./writeFolder";
-import type { SavedDataStructure } from "@/types/SavedDataStructure";
 
 const exampleDir = path.resolve(__dirname, "../../../examples/shop");
 
@@ -112,37 +111,48 @@ view Third {
       ["Orders", "Doubled sizes"],
       ["Orders"],
     ]);
-    // The host keeps the shared definitions of the view it starts over.
-    const kept = { calculations: first!.settings.calculations };
-    const write = (settings?: SavedDataStructure) =>
+    // The file's shared definitions are written once, whatever each view
+    // holds; the view whose charts start over holds none.
+    const shared = { calculations: first!.settings.calculations };
+    const reread = await read(
       analysisFileText(
         folder,
         "orders.eda",
-        [{ ...first!, settings, kept }, ...rest],
+        [{ ...first!, settings: undefined }, ...rest],
         folder.project,
-        "Orders"
-      );
-    const reread = await read(write(undefined));
+        "Orders",
+        shared
+      )
+    );
     expect(charts(reread)).toEqual([
       [],
       ["Orders", "Doubled sizes"],
       ["Orders"],
     ]);
-    // Its fresh workspace then saves a chart without the calculation.
-    const added = await read(
-      write({
-        ...reread[0]!.settings,
-        calculations: [],
-        charts: rest[1]!.settings.charts,
-      })
+    expect(reread[1]!.settings.calculations).toEqual(shared.calculations);
+  });
+
+  it("keeps every other view's charts when one view's query changes", async () => {
+    const files = exampleFiles();
+    const folder = await readProjectFolder(memoryProjectFiles(files));
+    const analysis = folder.analyses.find(
+      (item) => item.path === "orders.eda"
+    )!;
+    const [overview, ...rest] = analysis.result.views;
+    const text = analysisFileText(
+      folder,
+      analysis.path,
+      [{ ...overview!, queryId: "item-lines" }, ...rest],
+      folder.project,
+      analysis.result.name
     );
-    expect(charts(added)).toEqual([
-      ["Orders"],
-      ["Orders", "Doubled sizes"],
-      ["Orders"],
-    ]);
-    expect(added[1]!.settings.calculations).toEqual(
-      rest[0]!.settings.calculations
+    const reread = await readProjectFolder(
+      memoryProjectFiles({ ...files, [analysis.path]: text })
+    );
+    const views = reread.analyses.find((item) => item.path === analysis.path)!
+      .result.views;
+    expect(views.slice(1).map((view) => view.settings.charts)).toEqual(
+      rest.map((view) => view.settings.charts)
     );
   });
 

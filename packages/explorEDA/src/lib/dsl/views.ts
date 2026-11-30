@@ -43,6 +43,10 @@ export interface DslViewsResult {
 export interface DslViewsExportOptions extends DslExportOptions {
   /** Names the set of views. Defaults to the first view's name. */
   name?: string;
+  /** The definitions every view shares. Defaults to the first view's. */
+  shared?: Partial<SharedDefinitions>;
+  /** Each view's own rows, by position; a view without them uses `rows`. */
+  viewRows?: (DslExportOptions["rows"] | undefined)[];
 }
 
 /** The parts of a saved view that every view shares. */
@@ -52,6 +56,12 @@ export const SHARED_KEYS = [
   "fieldSettings",
   "aggregates",
 ] as const;
+
+/** What every view of a set shares: calculations, scales, and summaries. */
+export type SharedDefinitions = Pick<
+  SavedDataStructure,
+  (typeof SHARED_KEYS)[number]
+>;
 
 function sharedSignature(settings: SavedDataStructure) {
   return JSON.stringify(
@@ -146,22 +156,26 @@ export function exportViews(
     return { text: "", omitted: [] };
   }
   const omitted: string[] = [];
+  const definitions = Object.fromEntries(
+    SHARED_KEYS.map((key) => [
+      key,
+      options.shared
+        ? (options.shared[key] ?? (key === "fieldSettings" ? {} : []))
+        : first.settings[key],
+    ])
+  );
   const signature = sharedSignature(first.settings);
-  const parts = views.map((view) => {
-    if (sharedSignature(view.settings) !== signature) {
+  const parts = views.map((view, index) => {
+    if (!options.shared && sharedSignature(view.settings) !== signature) {
       omitted.push(
         `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${first.name}`
       );
     }
-    // Every view writes against the shared definitions of the first one.
+    // Every view writes against the shared definitions, and checks its
+    // charts against its own rows.
     const result = exportParts(
-      {
-        ...view.settings,
-        ...Object.fromEntries(
-          SHARED_KEYS.map((key) => [key, first.settings[key]])
-        ),
-      },
-      options
+      { ...view.settings, ...definitions },
+      { ...options, rows: options.viewRows?.[index] ?? options.rows }
     );
     omitted.push(...result.omitted.map((item) => `${view.name}: ${item}`));
     return result;

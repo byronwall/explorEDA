@@ -21,7 +21,7 @@ import {
   type DslDiagnostic,
 } from "@/lib/dsl";
 import { EMPTY_SETTINGS, viewHeaders } from "@/lib/dsl/compile";
-import { SHARED_KEYS } from "@/lib/dsl/views";
+import type { SharedDefinitions } from "@/lib/dsl/views";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { encodeScalar } from "@/lib/dsl/paths";
 
@@ -34,48 +34,10 @@ export interface AnalysisTextView {
   settings: SavedDataStructure;
 }
 
-/** What every view of a file shares: calculations, scales, and summaries. */
-export type SharedDefinitions = Pick<
-  SavedDataStructure,
-  "calculations" | "colorScales" | "fieldSettings" | "aggregates"
->;
-
 /** A view to write. One without settings, whose charts start over, has none. */
 export type WrittenView = Omit<AnalysisTextView, "settings"> & {
   settings?: SavedDataStructure;
-  /**
-   * Definitions the file keeps for a view whose charts started over. Its
-   * workspace no longer shows them, but sibling views still read them.
-   */
-  kept?: Partial<SharedDefinitions>;
 };
-
-/** A view's settings with the definitions it kept; its own win by ID. */
-export function withKept(
-  settings: SavedDataStructure,
-  kept: Partial<SharedDefinitions> | undefined
-): SavedDataStructure {
-  if (!kept) return settings;
-  const merge = <T>(own: T[] = [], old: T[] = [], id: (item: T) => string) => {
-    const ids = new Set(own.map(id));
-    return [...old.filter((item) => !ids.has(id(item))), ...own];
-  };
-  return {
-    ...settings,
-    calculations: merge(
-      settings.calculations,
-      kept.calculations,
-      (item) => item.resultColumnName
-    ),
-    colorScales: merge(
-      settings.colorScales,
-      kept.colorScales,
-      (item) => item.id
-    ),
-    aggregates: merge(settings.aggregates, kept.aggregates, (item) => item.id),
-    fieldSettings: { ...kept.fieldSettings, ...settings.fieldSettings },
-  };
-}
 
 export interface AnalysisTextResult {
   name: string;
@@ -93,6 +55,8 @@ export interface AnalysisTextContext {
   defaultQueryId?: string;
   /** The name when the text has no `dashboard` line, such as the file's. */
   name?: string;
+  /** For writing: the definitions every view shares, such as the file's. */
+  shared?: Partial<SharedDefinitions>;
 }
 
 function pairText(declaration: DslDeclaration | undefined, key: string) {
@@ -264,34 +228,44 @@ export function exportAnalysisText(
   if (!first) {
     return { text: "", omitted: [] };
   }
-  const rows = (() => {
-    try {
-      return evaluateAnalysisQuery(
-        context.project,
-        context.tables,
-        first.queryId,
-        first.bindings ?? {}
-      ).rows.map((row) => row.data);
-    } catch {
-      return [];
+  // Each view's charts are checked against the rows of its own query.
+  const rowsByQuery = new Map<
+    string,
+    Parameters<typeof exportViews>[1]["rows"]
+  >();
+  const rowsOf = (view: WrittenView) => {
+    const key = JSON.stringify([view.queryId, view.bindings ?? {}]);
+    if (!rowsByQuery.has(key)) {
+      try {
+        rowsByQuery.set(
+          key,
+          evaluateAnalysisQuery(
+            context.project,
+            context.tables,
+            view.queryId,
+            view.bindings ?? {}
+          ).rows.map((row) => row.data)
+        );
+      } catch {
+        rowsByQuery.set(key, []);
+      }
     }
-  })();
-  // A view whose charts start over keeps the definitions its siblings use.
-  const withSettings = views.find((view) => view.settings)?.settings;
-  const empty: SavedDataStructure = {
-    ...EMPTY_SETTINGS,
-    ...(withSettings &&
-      Object.fromEntries(SHARED_KEYS.map((key) => [key, withSettings[key]]))),
+    return rowsByQuery.get(key)!;
   };
+  // Without the file's own, the shared definitions are those of the first
+  // view with settings; a view whose charts start over has none.
+  const withSettings = views.find((view) => view.settings)?.settings;
   const exported = exportViews(
     views.map((view) => ({
       name: view.name,
-      settings: withKept(
-        view.settings ?? (view.kept ? EMPTY_SETTINGS : empty),
-        view.kept
-      ),
+      settings: view.settings ?? EMPTY_SETTINGS,
     })),
-    { rows, name: context.name }
+    {
+      rows: rowsOf(first),
+      viewRows: views.map(rowsOf),
+      name: context.name,
+      shared: context.shared ?? withSettings ?? EMPTY_SETTINGS,
+    }
   );
   // The first view's query is the file's; other views name their own.
   const shared = first.queryId;
