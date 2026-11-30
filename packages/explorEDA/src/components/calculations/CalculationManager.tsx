@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { useCalculationEditor } from "./CalculationEditor";
 import { CalculatedFieldBadge } from "./CalculatedFieldBadge";
-import { dependentCalculations } from "./calculationHelpers";
+import { chartsReading, dependentCalculations } from "./calculationHelpers";
+import { useAnalysisChartContext } from "@/components/AnalysisChartContext";
 
 export function CalculationManager() {
   const calculations = useDataLayer((state) => state.calculations);
@@ -13,6 +14,7 @@ export function CalculationManager() {
   const data = useDataLayer((state) => state.data);
   const removeCalculation = useDataLayer((state) => state.removeCalculation);
   const editor = useCalculationEditor();
+  const analysis = useAnalysisChartContext();
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const shown = calculations.filter((calc) =>
@@ -149,6 +151,21 @@ export function CalculationManager() {
                           tooltip="Delete calculation"
                           onClick={() => {
                             try {
+                              const reading = chartsReading(
+                                analysis?.otherCharts ?? [],
+                                new Set([
+                                  name,
+                                  ...dependentCalculations(
+                                    calculations,
+                                    name
+                                  ).map((calc) => calc.resultColumnName),
+                                ])
+                              );
+                              if (reading.length) {
+                                throw new Error(
+                                  `${name} is used by ${reading.length === 1 ? "a chart" : `${reading.length} charts`} in other views.`
+                                );
+                              }
                               removeCalculation(name);
                               setError("");
                             } catch (error) {

@@ -1,5 +1,22 @@
 import type { CalculationDefinition } from "@/lib/calculations/CalculationState";
-import type { datum } from "@/types/ChartTypes";
+import type { ChartSettings, datum } from "@/types/ChartTypes";
+import type { SavedDataStructure } from "@/types/SavedDataStructure";
+import { getChartFields } from "@/components/charts/chartAccessibility";
+
+/** Charts that read any of these fields, as an axis, filter, or facet. */
+export function chartsReading<
+  T extends ChartSettings | SavedDataStructure["charts"][number],
+>(charts: T[], fields: Set<string>) {
+  return charts.filter((saved) => {
+    const chart = saved as ChartSettings;
+    return [
+      ...getChartFields(chart),
+      ...chart.filters.map((filter) => filter.field),
+      chart.facet?.rowVariable,
+      chart.facet?.type === "grid" ? chart.facet.columnVariable : undefined,
+    ].some((field) => field && fields.has(field));
+  });
+}
 
 export function dependentCalculations(
   calculations: CalculationDefinition[],

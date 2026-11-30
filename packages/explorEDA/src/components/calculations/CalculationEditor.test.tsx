@@ -10,6 +10,9 @@ import { expect, it } from "vitest";
 import { DataLayerProvider, useDataLayer } from "@/providers/DataLayerProvider";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
+import type { SavedDataStructure } from "@/types/SavedDataStructure";
+import { AnalysisChartContextProvider } from "@/components/AnalysisChartContext";
+import { CalculationManager } from "./CalculationManager";
 import { CalculationEditorProvider } from "./CalculationEditor";
 import { CalculatedFieldBadge } from "./CalculatedFieldBadge";
 
@@ -120,4 +123,56 @@ it("keeps an unapplied formula when the workspace remounts with the host's draft
   mount();
   await openEditor();
   expect(screen.getByLabelText("Formula")).toHaveValue("Revenue - Cost - 1");
+});
+
+it("keeps the names and calculations that other views of the analysis read", async () => {
+  // A sibling view charts Net and has its own Doubled.
+  const sibling = {
+    fields: [],
+    sources: [],
+    steps: [],
+    resultRows: [],
+    otherCharts: [
+      { id: "s1", type: "bar", field: "Net", filters: [], title: "Net" },
+    ] as unknown as SavedDataStructure["charts"],
+    takenNames: ["Doubled"],
+  };
+  render(
+    <AnalysisChartContextProvider value={sibling}>
+      <DataLayerProvider
+        data={[{ Revenue: 10, Cost: 2 }]}
+        savedData={{
+          ...EMPTY_SETTINGS,
+          calculations: [
+            { resultColumnName: "Net", expression: '["Revenue"] - ["Cost"]' },
+          ],
+        }}
+      >
+        <CalculationEditorProvider>
+          <CalculationManager />
+        </CalculationEditorProvider>
+      </DataLayerProvider>
+    </AnalysisChartContextProvider>
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Delete Net" }));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Net is used by a chart in other views."
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Net" }));
+  expect(await screen.findByLabelText("Field name")).toHaveAttribute(
+    "readonly"
+  );
+  fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "New calculation" }));
+  fireEvent.change(screen.getByLabelText("Field name"), {
+    target: { value: "Doubled" },
+  });
+  fireEvent.change(screen.getByLabelText("Formula"), {
+    target: { value: '["Revenue"] * 2' },
+  });
+  expect(
+    await screen.findByText(
+      "Another view of this analysis has a field named Doubled."
+    )
+  ).toBeInTheDocument();
 });

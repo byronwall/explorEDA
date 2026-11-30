@@ -88,11 +88,16 @@ function folderViews(folder: ProjectFolder): Map<string, AnalysisView[]> {
 
 /** Each analysis file's shared definitions, as its text gives them. */
 function folderDefinitions(folder: ProjectFolder): Map<string, Definitions> {
+  // Every view's, since a view on another query reads only those its rows
+  // allow.
   return new Map(
-    folder.analyses.flatMap((analysis) => {
-      const settings = analysis.result.views[0]?.settings;
-      return settings ? [[analysis.path, definitionsOf(settings)]] : [];
-    })
+    folder.analyses.map((analysis) => [
+      analysis.path,
+      analysis.result.views.reduce<Definitions>(
+        (file, view) => afterSave(file, {}, definitionsOf(view.settings)),
+        {}
+      ),
+    ])
   );
 }
 
@@ -356,18 +361,16 @@ export function ProjectWorkspace({
   const [future, setFuture] = useState<Step[]>([]);
   // Remounts the workspace, so it shows the restored settings.
   const [revision, setRevision] = useState(0);
-  // Each view's unapplied formulas, which an undo's remount keeps while
-  // the view's rows stay the same. Rows come from the project's queries,
-  // so an undo that changes the project starts the editor over.
+  // Each view's unapplied formulas, which an undo's remount keeps while the
+  // view's fields stay the same.
   const calcDrafts = useRef(
-    new Map<string, { rows: string; current: Record<string, CalcDraft> }>()
+    new Map<string, { current: Record<string, CalcDraft>; fields?: string }>()
   );
-  const draftsFor = (shown: AnalysisView) => {
-    const rows = JSON.stringify([project, shown.queryId, shown.bindings]);
-    let memory = calcDrafts.current.get(shown.id);
-    if (memory?.rows !== rows) {
-      memory = { rows, current: {} };
-      calcDrafts.current.set(shown.id, memory);
+  const draftsFor = (id: string) => {
+    let memory = calcDrafts.current.get(id);
+    if (!memory) {
+      memory = { current: {} };
+      calcDrafts.current.set(id, memory);
     }
     return memory;
   };
@@ -470,6 +473,18 @@ export function ProjectWorkspace({
         : fileView,
     [fileView, fileDefs]
   );
+  // Names of the file's calculations this view doesn't hold, such as a
+  // sibling's after this view's charts started over. It can't reuse them.
+  const takenNames = useMemo(() => {
+    const held = new Set(
+      (shownFileView?.settings?.calculations ?? []).map(
+        (item) => item.resultColumnName
+      )
+    );
+    return (fileDefs?.calculations ?? [])
+      .map((item) => item.resultColumnName)
+      .filter((name) => !held.has(name));
+  }, [shownFileView, fileDefs]);
   const view = explored
     ? {
         ...explored,
@@ -482,7 +497,15 @@ export function ProjectWorkspace({
   // Notebooks read queries too, so checks before removing one count them.
   const allViews = useMemo(
     () => [
-      ...[...views.values()].flat(),
+      // Each view as it opens, with its file's current definitions.
+      ...[...views].flatMap(([path, list]) =>
+        list.map((item) => {
+          const file = defs.get(path);
+          return item.settings && file
+            ? { ...item, settings: withFileDefinitions(item.settings, file) }
+            : item;
+        })
+      ),
       ...folder.notebooks.flatMap((item) => {
         // A notebook edited here reads as its text is now, not as loaded.
         const text = notebookTexts.get(item.path) ?? item.text;
@@ -508,7 +531,7 @@ export function ProjectWorkspace({
         );
       }),
     ],
-    [views, folder.notebooks, folder.tables, notebookTexts, project]
+    [views, defs, folder.notebooks, folder.tables, notebookTexts, project]
   );
 
   // Each source's analyses and notebooks, by the files' names, as the
@@ -824,7 +847,8 @@ export function ProjectWorkspace({
           <ExplorEdaProject
             ref={workspace}
             key={`${view.id}:${revision}`}
-            calculationDrafts={draftsFor(view)}
+            calculationDrafts={draftsFor(view.id)}
+            takenNames={takenNames}
             project={project}
             tables={folder.tables}
             view={view}

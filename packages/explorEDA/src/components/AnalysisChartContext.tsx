@@ -5,6 +5,7 @@ import type {
   AnalysisStep,
   SourceDefinition,
 } from "@/types/AnalysisProject";
+import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { ExpandedTable, RelatedTable } from "./project/relatedFields";
 
 /**
@@ -22,6 +23,13 @@ export interface AnalysisChartContextValue {
   onOpenQueryFlow?: (rowKeys: string[]) => void;
   /** Fields of related tables the field pickers offer. Unset when read-only. */
   related?: RelatedFieldsContext;
+  /**
+   * Charts of the project's other views. A calculation they read can't be
+   * renamed or deleted from this view.
+   */
+  otherCharts?: SavedDataStructure["charts"];
+  /** Calculation names this view can't take, such as a sibling view's. */
+  takenNames?: string[];
 }
 
 export interface RelatedFieldsContext {

@@ -138,22 +138,42 @@ view Third {
     const analysis = folder.analyses.find(
       (item) => item.path === "orders.eda"
     )!;
-    const [overview, ...rest] = analysis.result.views;
-    const text = analysisFileText(
-      folder,
-      analysis.path,
-      [{ ...overview!, queryId: "item-lines" }, ...rest],
-      folder.project,
-      analysis.result.name
+    // Charts without a name get a new ID on each read.
+    const charts = (views: typeof analysis.result.views) =>
+      views.map((view) =>
+        view.settings.charts.map(({ id: _id, ...chart }) => chart)
+      );
+    const write = (switched: typeof analysis.result.views) =>
+      analysisFileText(
+        folder,
+        analysis.path,
+        switched,
+        folder.project,
+        analysis.result.name
+      );
+    const read = async (text: string) =>
+      (
+        await readProjectFolder(
+          memoryProjectFiles({ ...files, [analysis.path]: text })
+        )
+      ).analyses.find((item) => item.path === analysis.path)!.result.views;
+    const [overview, aster] = analysis.result.views;
+    // The first view switches: the other keeps its charts.
+    const first = await read(
+      write([{ ...overview!, queryId: "item-lines" }, aster!])
     );
-    const reread = await readProjectFolder(
-      memoryProjectFiles({ ...files, [analysis.path]: text })
-    );
-    const views = reread.analyses.find((item) => item.path === analysis.path)!
-      .result.views;
-    expect(views.slice(1).map((view) => view.settings.charts)).toEqual(
-      rest.map((view) => view.settings.charts)
-    );
+    expect(charts(first).slice(1)).toEqual(charts([aster!]));
+    // A later view switches: its charts stay in the file, so switching its
+    // query back brings them back.
+    const later = write([overview!, { ...aster!, queryId: "products" }]);
+    expect(later).toContain(" query=products ");
+    expect(
+      charts(
+        await read(
+          later.replace(" query=products ", ` query=${aster!.queryId} `)
+        )
+      )
+    ).toEqual(charts([overview!, aster!]));
   });
 
   it("keeps an analysis's own source in the short form it was written in", async () => {

@@ -22,14 +22,12 @@ import {
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import { resolveFieldReferences } from "@/lib/calculations/fieldReferences";
 import { useDataLayer, type DatumObject } from "@/providers/DataLayerProvider";
-import {
-  getChartFields,
-  getChartTitle,
-} from "@/components/charts/chartAccessibility";
+import { getChartTitle } from "@/components/charts/chartAccessibility";
 import { CalculationForm, type CalculationDraft } from "./CalculationForm";
 import { CalculationPreview } from "./CalculationPreview";
 import { CalculationTrace } from "./CalculationTrace";
-import { dependentCalculations } from "./calculationHelpers";
+import { chartsReading, dependentCalculations } from "./calculationHelpers";
+import { useAnalysisChartContext } from "@/components/AnalysisChartContext";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { readRecode, recodeOf } from "@/lib/calculations/recode";
 import { CategoryMapDialog, type CategoryMapTarget } from "./CategoryMapEditor";
@@ -78,8 +76,11 @@ export function CalculationEditorProvider({
   drafts: memory,
 }: {
   children: ReactNode;
-  /** Unapplied formulas kept by the host, so a remount doesn't lose them. */
-  drafts?: { current: Record<string, CalculationDraft> };
+  /**
+   * Unapplied formulas kept by the host, so a remount doesn't lose them.
+   * They come back only while the rows have the same fields.
+   */
+  drafts?: { current: Record<string, CalculationDraft>; fields?: string };
 }) {
   const data = useDataLayer((state) => state.data);
   const calculations = useDataLayer((state) => state.calculations);
@@ -89,16 +90,22 @@ export function CalculationEditorProvider({
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const addCalculation = useDataLayer((state) => state.addCalculation);
   const updateCalculation = useDataLayer((state) => state.updateCalculation);
+  const analysis = useAnalysisChartContext();
   const [visible, setVisible] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [root, setRoot] = useState<string>();
   const [rowId, setRowId] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, CalculationDraft>>(
-    () => memory?.current ?? {}
+  const fields = useDataLayer((state) =>
+    JSON.stringify(state.fieldNames ?? Object.keys(state.rawData[0] ?? {}))
+  );
+  const [drafts, setDrafts] = useState<Record<string, CalculationDraft>>(() =>
+    memory && memory.fields === fields ? memory.current : {}
   );
   useEffect(() => {
-    if (memory) memory.current = drafts;
-  }, [drafts, memory]);
+    if (!memory) return;
+    memory.current = drafts;
+    memory.fields = fields;
+  }, [drafts, memory, fields]);
   const [preview, setPreview] = useState<Preview>();
   const [saveError, setSaveError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
@@ -170,8 +177,14 @@ export function CalculationEditorProvider({
         return;
       }
       try {
+        const name = draft.name.trim();
+        if (name !== selected && analysis?.takenNames?.includes(name)) {
+          throw new Error(
+            `Another view of this analysis has a field named ${name}.`
+          );
+        }
         const candidate = {
-          resultColumnName: draft.name.trim(),
+          resultColumnName: name,
           expression: parseExpression(
             resolveFieldReferences(
               draft.expression,
@@ -195,7 +208,15 @@ export function CalculationEditorProvider({
       }
     }, 220);
     return () => clearTimeout(timer);
-  }, [visible, previewKey, data, calculations, getColumnNames, getFieldLabel]);
+  }, [
+    visible,
+    previewKey,
+    data,
+    calculations,
+    getColumnNames,
+    getFieldLabel,
+    analysis?.takenNames,
+  ]);
   const current = preview?.key === previewKey ? preview : undefined;
   const checking =
     !current && Boolean(draft.name.trim() && draft.expression.trim());
@@ -207,13 +228,15 @@ export function CalculationEditorProvider({
     selected ?? draft.name,
     ...dependents.map((calc) => calc.resultColumnName),
   ]);
-  const usedViews = charts.filter((chart) =>
+  // Charts here and in the project's other views; a sibling's chart reads
+  // the same calculation by name.
+  const usedViews = chartsReading(
     [
-      ...getChartFields(chart),
-      ...chart.filters.map((filter) => filter.field),
-      chart.facet?.rowVariable,
-      chart.facet?.type === "grid" ? chart.facet.columnVariable : undefined,
-    ].some((field) => field && affected.has(field))
+      ...charts,
+      // Saved charts draw the same title as runtime ones.
+      ...((analysis?.otherCharts ?? []) as unknown as typeof charts),
+    ],
+    affected
   );
   const nameLocked = Boolean(
     calculation && (dependents.length || usedViews.length)

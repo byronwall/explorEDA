@@ -45,8 +45,6 @@ export interface DslViewsExportOptions extends DslExportOptions {
   name?: string;
   /** The definitions every view shares. Defaults to the first view's. */
   shared?: Partial<SharedDefinitions>;
-  /** Each view's own rows, by position; a view without them uses `rows`. */
-  viewRows?: (DslExportOptions["rows"] | undefined)[];
 }
 
 /** The parts of a saved view that every view shares. */
@@ -165,18 +163,14 @@ export function exportViews(
     ])
   );
   const signature = sharedSignature(first.settings);
-  const parts = views.map((view, index) => {
+  const parts = views.map((view) => {
     if (!options.shared && sharedSignature(view.settings) !== signature) {
       omitted.push(
         `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${first.name}`
       );
     }
-    // Every view writes against the shared definitions, and checks its
-    // charts against its own rows.
-    const result = exportParts(
-      { ...view.settings, ...definitions },
-      { ...options, rows: options.viewRows?.[index] ?? options.rows }
-    );
+    // Every view writes against the shared definitions.
+    const result = exportParts({ ...view.settings, ...definitions }, options);
     omitted.push(...result.omitted.map((item) => `${view.name}: ${item}`));
     return result;
   });

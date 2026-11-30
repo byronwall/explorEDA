@@ -104,6 +104,11 @@ export interface ExplorEdaProjectProps {
   toolbarStart?: ReactNode;
   /** Host actions that end the toolbar line, like `ExplorEda`'s prop. */
   toolbarEnd?: ReactNode;
+  /**
+   * Calculation names this view can't take, such as those of other views
+   * that share its file. The calculation editor refuses them.
+   */
+  takenNames?: string[];
   /** Unapplied formulas, like `ExplorEda`'s prop. */
   calculationDrafts?: ExplorEdaProps["calculationDrafts"];
 }
@@ -135,6 +140,7 @@ export const ExplorEdaProject = forwardRef<
     createWorker,
     toolbarStart,
     toolbarEnd,
+    takenNames,
     calculationDrafts,
   },
   ref
@@ -420,10 +426,14 @@ export const ExplorEdaProject = forwardRef<
           });
         }
       },
+      otherCharts: (views ?? [])
+        .filter((item) => item.id !== shownView.id)
+        .flatMap((item) => item.settings?.charts ?? []),
+      takenNames,
     }),
     // `update` and `shownView` only matter when a trace opens the flow.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [evaluation, project, query, shownView, related]
+    [evaluation, project, query, shownView, related, views, takenNames]
   );
 
   return (

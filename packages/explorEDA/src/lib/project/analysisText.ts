@@ -228,7 +228,8 @@ export function exportAnalysisText(
   if (!first) {
     return { text: "", omitted: [] };
   }
-  // Each view's charts are checked against the rows of its own query.
+  // Charts are checked against the rows of every query the file's views
+  // read, so a view keeps its charts while it shows another query's rows.
   const rowsByQuery = new Map<
     string,
     Parameters<typeof exportViews>[1]["rows"]
@@ -252,8 +253,9 @@ export function exportAnalysisText(
     }
     return rowsByQuery.get(key)!;
   };
+  views.forEach(rowsOf);
   // Without the file's own, the shared definitions are those of the first
-  // view with settings; a view whose charts start over has none.
+  // view, or of the first with settings when that view's charts started over.
   const withSettings = views.find((view) => view.settings)?.settings;
   const exported = exportViews(
     views.map((view) => ({
@@ -261,10 +263,9 @@ export function exportAnalysisText(
       settings: view.settings ?? EMPTY_SETTINGS,
     })),
     {
-      rows: rowsOf(first),
-      viewRows: views.map(rowsOf),
+      rows: [...rowsByQuery.values()].flat(),
       name: context.name,
-      shared: context.shared ?? withSettings ?? EMPTY_SETTINGS,
+      shared: context.shared ?? (first.settings ? undefined : withSettings),
     }
   );
   // The first view's query is the file's; other views name their own.
