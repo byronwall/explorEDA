@@ -153,7 +153,8 @@ const DEFAULT_GRID: GridSettings = {
   showBackgroundMarkers: true,
 };
 
-const EMPTY_SETTINGS: SavedDataStructure = {
+/** A view with no charts, fields, or calculations of its own. */
+export const EMPTY_SETTINGS: SavedDataStructure = {
   charts: [],
   calculations: [],
   gridSettings: DEFAULT_GRID,

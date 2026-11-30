@@ -75,6 +75,28 @@ describe("writing a project folder", () => {
     ]);
   });
 
+  it("writes a view whose charts start over as one with no charts", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const analysis = folder.analyses[0]!;
+    const [overview, ...rest] = analysis.result.views;
+    const text = analysisFileText(
+      folder,
+      analysis.path,
+      [{ ...overview!, settings: undefined }, ...rest],
+      folder.project,
+      analysis.result.name
+    );
+    const reread = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), [analysis.path]: text })
+    );
+    const views = reread.analyses.find((item) => item.path === analysis.path)!
+      .result.views;
+    expect(views.map((view) => view.settings.charts.length)).toEqual([
+      0,
+      ...rest.map((view) => view.settings.charts.length),
+    ]);
+  });
+
   it("keeps an analysis's own source in the short form it was written in", async () => {
     const text = `source @sales path=sales.csv
 row sales.region title="By region"
