@@ -145,16 +145,43 @@ export function incompatibleSettingsFields(
 ) {
   if (!settings) return [];
   const { uses, calculations } = settingsFieldUsage(settings);
-  const calculated = new Set(
-    calculations.map((calculation) => calculation.name)
+  const byName = new Map(
+    calculations.map((calculation) => [calculation.name, calculation])
   );
-  const used = new Set(uses.map((use) => use.field));
+  // An analysis file shares its calculations and grouped summaries with
+  // views on other queries. Only those this view reads count: the workspace
+  // holds the rest unrun.
+  const charted = new Set(
+    settings.charts.map(
+      (chart) => (chart as { aggregateId?: string }).aggregateId
+    )
+  );
+  const direct = uses.filter(
+    (use) =>
+      use.place.kind !== "calculation" &&
+      (use.place.kind !== "aggregate" || charted.has(use.place.aggregateId))
+  );
+  const read = new Set<string>();
+  const visit = (field: string) => {
+    if (!byName.has(field) || read.has(field)) return;
+    read.add(field);
+    byName.get(field)!.dependencies.forEach(visit);
+  };
+  direct.forEach((use) => visit(use.field));
+  const used = new Set([
+    ...direct.map((use) => use.field),
+    ...uses.flatMap((use) =>
+      use.place.kind === "calculation" && read.has(use.place.name)
+        ? [use.field]
+        : []
+    ),
+  ]);
   return [
     ...[...used].filter(
-      (field) => !availableFields.has(field) && !calculated.has(field)
+      (field) => !availableFields.has(field) && !byName.has(field)
     ),
     ...calculations
-      .filter((calculation) => calculation.error)
+      .filter((calculation) => calculation.error && read.has(calculation.name))
       .map((calculation) => calculation.name),
   ];
 }

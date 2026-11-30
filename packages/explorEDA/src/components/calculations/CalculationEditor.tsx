@@ -28,6 +28,7 @@ import { CalculationPreview } from "./CalculationPreview";
 import { CalculationTrace } from "./CalculationTrace";
 import { chartsReading, dependentCalculations } from "./calculationHelpers";
 import { useAnalysisChartContext } from "@/components/AnalysisChartContext";
+import { heldUseOf } from "@/providers/lib/heldDefinitions";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { readRecode, recodeOf } from "@/lib/calculations/recode";
 import { CategoryMapDialog, type CategoryMapTarget } from "./CategoryMapEditor";
@@ -78,7 +79,7 @@ export function CalculationEditorProvider({
   children: ReactNode;
   /**
    * Unapplied formulas kept by the host, so a remount doesn't lose them.
-   * They come back only while the rows have the same fields.
+   * They come back only while the rows are the same.
    */
   drafts?: { current: Record<string, CalculationDraft>; fields?: string };
 }) {
@@ -91,12 +92,19 @@ export function CalculationEditorProvider({
   const addCalculation = useDataLayer((state) => state.addCalculation);
   const updateCalculation = useDataLayer((state) => state.updateCalculation);
   const analysis = useAnalysisChartContext();
+  const held = useDataLayer((state) => state.held);
   const [visible, setVisible] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [root, setRoot] = useState<string>();
   const [rowId, setRowId] = useState(0);
+  // The rows the drafts were typed against: their fields, count, and first
+  // records.
   const fields = useDataLayer((state) =>
-    JSON.stringify(state.fieldNames ?? Object.keys(state.rawData[0] ?? {}))
+    JSON.stringify([
+      state.fieldNames ?? Object.keys(state.rawData[0] ?? {}),
+      state.rawData.length,
+      state.rawData.slice(0, 50),
+    ])
   );
   const [drafts, setDrafts] = useState<Record<string, CalculationDraft>>(() =>
     memory && memory.fields === fields ? memory.current : {}
@@ -178,9 +186,12 @@ export function CalculationEditorProvider({
       }
       try {
         const name = draft.name.trim();
-        if (name !== selected && analysis?.takenNames?.includes(name)) {
+        if (
+          name !== selected &&
+          held.calculations.some(({ item }) => item.resultColumnName === name)
+        ) {
           throw new Error(
-            `Another view of this analysis has a field named ${name}.`
+            `This analysis already has a calculation named ${name} for another query.`
           );
         }
         const candidate = {
@@ -215,7 +226,7 @@ export function CalculationEditorProvider({
     calculations,
     getColumnNames,
     getFieldLabel,
-    analysis?.takenNames,
+    held,
   ]);
   const current = preview?.key === previewKey ? preview : undefined;
   const checking =
@@ -239,7 +250,10 @@ export function CalculationEditorProvider({
     affected
   );
   const nameLocked = Boolean(
-    calculation && (dependents.length || usedViews.length)
+    calculation &&
+      (dependents.length ||
+        usedViews.length ||
+        heldUseOf(held, calculation.resultColumnName))
   );
   const canApply = Boolean(dirty && current?.manager && current.calculation);
   const errorCount = current?.manager?.getErrors(draft.name.trim()).size ?? 0;

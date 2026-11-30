@@ -256,7 +256,6 @@ export function exportAnalysisText(
   views.forEach(rowsOf);
   // Without the file's own, the shared definitions are those of the first
   // view, or of the first with settings when that view's charts started over.
-  const withSettings = views.find((view) => view.settings)?.settings;
   const exported = exportViews(
     views.map((view) => ({
       name: view.name,
@@ -265,7 +264,11 @@ export function exportAnalysisText(
     {
       rows: [...rowsByQuery.values()].flat(),
       name: context.name,
-      shared: context.shared ?? (first.settings ? undefined : withSettings),
+      shared: context.shared,
+      sharedFrom: Math.max(
+        0,
+        views.findIndex((view) => view.settings)
+      ),
     }
   );
   // The first view's query is the file's; other views name their own.

@@ -39,6 +39,8 @@ export {
 } from "./tables";
 export { analysisFileText, projectFileText } from "./writeFolder";
 export type { SharedDefinitions } from "@/lib/dsl/views";
+/** A view with no charts, fields, or calculations of its own. */
+export { EMPTY_SETTINGS as EMPTY_VIEW_SETTINGS } from "@/lib/dsl/compile";
 export {
   DEFAULT_BYTE_LIMIT,
   DEFAULT_ROW_LIMIT,

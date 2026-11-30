@@ -24,12 +24,10 @@ export interface AnalysisChartContextValue {
   /** Fields of related tables the field pickers offer. Unset when read-only. */
   related?: RelatedFieldsContext;
   /**
-   * Charts of the project's other views. A calculation they read can't be
-   * renamed or deleted from this view.
+   * Charts of the other views that share this view's calculations. A
+   * calculation they read can't be renamed or deleted from this view.
    */
   otherCharts?: SavedDataStructure["charts"];
-  /** Calculation names this view can't take, such as a sibling view's. */
-  takenNames?: string[];
 }
 
 export interface RelatedFieldsContext {

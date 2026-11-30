@@ -126,7 +126,8 @@ it("keeps an unapplied formula when the workspace remounts with the host's draft
 });
 
 it("keeps the names and calculations that other views of the analysis read", async () => {
-  // A sibling view charts Net and has its own Doubled.
+  // A sibling view charts Net. Doubled reads a field only its query has, so
+  // this view holds it unrun.
   const sibling = {
     fields: [],
     sources: [],
@@ -135,7 +136,6 @@ it("keeps the names and calculations that other views of the analysis read", asy
     otherCharts: [
       { id: "s1", type: "bar", field: "Net", filters: [], title: "Net" },
     ] as unknown as SavedDataStructure["charts"],
-    takenNames: ["Doubled"],
   };
   render(
     <AnalysisChartContextProvider value={sibling}>
@@ -145,6 +145,7 @@ it("keeps the names and calculations that other views of the analysis read", asy
           ...EMPTY_SETTINGS,
           calculations: [
             { resultColumnName: "Net", expression: '["Revenue"] - ["Cost"]' },
+            { resultColumnName: "Doubled", expression: '["Price"] * 2' },
           ],
         }}
       >
@@ -172,7 +173,7 @@ it("keeps the names and calculations that other views of the analysis read", asy
   });
   expect(
     await screen.findByText(
-      "Another view of this analysis has a field named Doubled."
+      "This analysis already has a calculation named Doubled for another query."
     )
   ).toBeInTheDocument();
 });

@@ -45,6 +45,8 @@ export interface DslViewsExportOptions extends DslExportOptions {
   name?: string;
   /** The definitions every view shares. Defaults to the first view's. */
   shared?: Partial<SharedDefinitions>;
+  /** Without `shared`, the view whose definitions are shared, by position. */
+  sharedFrom?: number;
 }
 
 /** The parts of a saved view that every view shares. */
@@ -154,19 +156,20 @@ export function exportViews(
     return { text: "", omitted: [] };
   }
   const omitted: string[] = [];
+  const source = views[options.sharedFrom ?? 0] ?? first;
   const definitions = Object.fromEntries(
     SHARED_KEYS.map((key) => [
       key,
       options.shared
         ? (options.shared[key] ?? (key === "fieldSettings" ? {} : []))
-        : first.settings[key],
+        : source.settings[key],
     ])
   );
-  const signature = sharedSignature(first.settings);
+  const signature = sharedSignature(source.settings);
   const parts = views.map((view) => {
     if (!options.shared && sharedSignature(view.settings) !== signature) {
       omitted.push(
-        `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${first.name}`
+        `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${source.name}`
       );
     }
     // Every view writes against the shared definitions.

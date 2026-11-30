@@ -3,6 +3,7 @@ import { defaultColorScaleForField } from "@/lib/colorScaleMath";
 import { categoryLabel } from "@/lib/categories";
 import { CalculationManager } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
+import { splitRunnable } from "@/providers/lib/heldDefinitions";
 import { isNumberInput, NUMBER_INPUT_IDS } from "@/lib/numericInput";
 import type { DataType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import { buildFieldProfiles } from "@/lib/fieldProfiles";
@@ -1155,6 +1156,32 @@ export function compileDocument(
       declaration.pairs.filter((pair) => pair.key !== "as"),
       subject
     );
+  }
+
+  // A calc that reads a field these rows lack is skipped on its own, with
+  // the calcs that read it; the rest still run.
+  const { held } = splitRunnable(calculations, [], sourceFields);
+  for (const { item } of held.calculations) {
+    const declaration = parsedCalcs.get(item.resultColumnName)!.declaration;
+    report(
+      "error",
+      "calculation-skipped",
+      declaration.expression?.span ?? declaration.span,
+      `calc ${item.resultColumnName} reads a field this view's rows don't have, so it was skipped here.`,
+      {
+        subject: `calc ${item.resultColumnName}`,
+        suggestion:
+          "Calc lines reach every view in the file, so each field they name must be in every view's query. Put a calc for one query's fields in a file of its own, or in a notebook block for that query.",
+      }
+    );
+  }
+  const skippedHere = new Set(
+    held.calculations.map(({ item }) => item.resultColumnName)
+  );
+  for (let index = calculations.length - 1; index >= 0; index--) {
+    if (skippedHere.has(calculations[index]!.resultColumnName)) {
+      calculations.splice(index, 1);
+    }
   }
 
   // Evaluate with the native engine on the converted rows, like the app does.

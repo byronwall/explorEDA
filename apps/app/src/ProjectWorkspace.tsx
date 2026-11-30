@@ -17,6 +17,7 @@ import {
   type ExplorEdaProjectHandle,
   type ProjectFolder,
   type SavedDataStructure,
+  EMPTY_VIEW_SETTINGS,
 } from "exploreda";
 import { createAnalysisWorker } from "exploreda/analysis";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -37,9 +38,9 @@ import {
   type ExploreDraft,
 } from "./explore";
 import {
-  afterSave,
   definitionsOf,
-  withFileDefinitions,
+  fileDefinitionsOf,
+  withDefinitions,
   type Definitions,
 } from "./fileDefinitions";
 
@@ -88,15 +89,10 @@ function folderViews(folder: ProjectFolder): Map<string, AnalysisView[]> {
 
 /** Each analysis file's shared definitions, as its text gives them. */
 function folderDefinitions(folder: ProjectFolder): Map<string, Definitions> {
-  // Every view's, since a view on another query reads only those its rows
-  // allow.
   return new Map(
     folder.analyses.map((analysis) => [
       analysis.path,
-      analysis.result.views.reduce<Definitions>(
-        (file, view) => afterSave(file, {}, definitionsOf(view.settings)),
-        {}
-      ),
+      fileDefinitionsOf(analysis.result.views.map((view) => view.settings)),
     ])
   );
 }
@@ -459,32 +455,42 @@ export function ProjectWorkspace({
     [selected.source, project, folder.tables]
   );
   const exploring = Boolean(selected.source && explored);
-  // A view shows its file's current definitions, such as a calculation a
-  // sibling changed since this view last saved.
+  // Each view of a file opens with all of the file's definitions. One
+  // whose charts started over opens empty with them, unless it is the
+  // file's only view.
+  const shown = (path: string, item: AnalysisView, list: AnalysisView[]) => {
+    const file = defs.get(path);
+    if (!file) return item;
+    if (item.settings) {
+      return { ...item, settings: withDefinitions(item.settings, file) };
+    }
+    return list.length > 1
+      ? { ...item, settings: withDefinitions(EMPTY_VIEW_SETTINGS, file) }
+      : item;
+  };
   const fileView = analysisViews[selected.index] ?? analysisViews[0];
   const fileDefs = selected.path ? defs.get(selected.path) : undefined;
   const shownFileView = useMemo(
     () =>
-      fileView?.settings && fileDefs
-        ? {
-            ...fileView,
-            settings: withFileDefinitions(fileView.settings, fileDefs),
-          }
+      fileView && selected.path
+        ? shown(selected.path, fileView, analysisViews)
         : fileView,
-    [fileView, fileDefs]
+    // `shown` reads only defs, through fileDefs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fileView, fileDefs, analysisViews, selected.path]
   );
-  // Names of the file's calculations this view doesn't hold, such as a
-  // sibling's after this view's charts started over. It can't reuse them.
-  const takenNames = useMemo(() => {
-    const held = new Set(
-      (shownFileView?.settings?.calculations ?? []).map(
-        (item) => item.resultColumnName
-      )
-    );
-    return (fileDefs?.calculations ?? [])
-      .map((item) => item.resultColumnName)
-      .filter((name) => !held.has(name));
-  }, [shownFileView, fileDefs]);
+  // The other views of the same file, whose charts read its calculations.
+  const siblingViews = useMemo(
+    () =>
+      selected.path
+        ? analysisViews
+            .filter((item) => item.id !== fileView?.id)
+            .map((item) => shown(selected.path!, item, analysisViews))
+        : [],
+    // `shown` reads only defs, through fileDefs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [analysisViews, fileView, fileDefs, selected.path]
+  );
   const view = explored
     ? {
         ...explored,
@@ -497,14 +503,9 @@ export function ProjectWorkspace({
   // Notebooks read queries too, so checks before removing one count them.
   const allViews = useMemo(
     () => [
-      // Each view as it opens, with its file's current definitions.
+      // Each view as it opens, with its file's definitions.
       ...[...views].flatMap(([path, list]) =>
-        list.map((item) => {
-          const file = defs.get(path);
-          return item.settings && file
-            ? { ...item, settings: withFileDefinitions(item.settings, file) }
-            : item;
-        })
+        list.map((item) => shown(path, item, list))
       ),
       ...folder.notebooks.flatMap((item) => {
         // A notebook edited here reads as its text is now, not as loaded.
@@ -555,22 +556,10 @@ export function ProjectWorkspace({
     );
   }, [project, folder, allViews, names]);
 
-  // A view changes only the file definitions its workspace opened with.
-  const saveDefinitions = (
-    path: string,
-    opened: SavedDataStructure | undefined,
-    saved: SavedDataStructure
-  ) =>
-    setDefs((previous) =>
-      new Map(previous).set(
-        path,
-        afterSave(
-          previous.get(path) ?? {},
-          opened ? definitionsOf(opened) : {},
-          definitionsOf(saved)
-        )
-      )
-    );
+  // A view opens with all of its file's definitions, so what it saves is
+  // the file's whole set.
+  const saveDefinitions = (path: string, saved: SavedDataStructure) =>
+    setDefs((previous) => new Map(previous).set(path, definitionsOf(saved)));
 
   const updateView = (id: string, change: Partial<AnalysisView>) => {
     const path = id.slice(0, id.lastIndexOf("#"));
@@ -621,7 +610,7 @@ export function ProjectWorkspace({
     } else {
       const path = changed.id.slice(0, changed.id.lastIndexOf("#"));
       if (changed.settings && changed.settings !== view?.settings) {
-        saveDefinitions(path, view?.settings, changed.settings);
+        saveDefinitions(path, changed.settings);
       } else if (!changed.settings && (views.get(path)?.length ?? 0) < 2) {
         // The only view of a file starting over takes its definitions with
         // it; with siblings, they stay for the siblings.
@@ -644,11 +633,7 @@ export function ProjectWorkspace({
         view: { ...draft?.view, settings },
       });
     } else if (view) {
-      saveDefinitions(
-        view.id.slice(0, view.id.lastIndexOf("#")),
-        view.settings,
-        settings
-      );
+      saveDefinitions(view.id.slice(0, view.id.lastIndexOf("#")), settings);
       updateView(view.id, { settings });
     }
   };
@@ -848,7 +833,7 @@ export function ProjectWorkspace({
             ref={workspace}
             key={`${view.id}:${revision}`}
             calculationDrafts={draftsFor(view.id)}
-            takenNames={takenNames}
+            siblingViews={siblingViews}
             project={project}
             tables={folder.tables}
             view={view}

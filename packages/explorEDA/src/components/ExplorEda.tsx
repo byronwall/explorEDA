@@ -136,8 +136,7 @@ export interface ExplorEdaProps {
   /**
    * Unapplied formulas in the calculation editor, by calculation name. Pass
    * the same object again to keep them when the workspace remounts, as
-   * after the host's Undo. They come back only while the rows have the same
-   * fields.
+   * after the host's Undo. They come back only while the rows are the same.
    */
   calculationDrafts?: {
     current: Record<string, CalculationDraft>;

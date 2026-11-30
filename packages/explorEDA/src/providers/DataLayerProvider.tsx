@@ -19,6 +19,13 @@ import {
 } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import {
+  heldUseOf,
+  NOTHING_HELD,
+  splitRunnable,
+  withHeld,
+  type HeldDefinitions,
+} from "./lib/heldDefinitions";
+import {
   FieldProfile,
   buildFieldProfiles,
   declaredColumnTypes,
@@ -407,6 +414,11 @@ interface DataLayerState<T extends DatumObject> extends DataLayerProps<T> {
   // Calculation state
   calculationManager: CalculationManager<T>;
   calculations: CalculationDefinition[];
+  /**
+   * Saved calculations and grouped summaries these rows can't run. They
+   * belong to the analysis file, so saving writes them back unchanged.
+   */
+  held: HeldDefinitions;
   addCalculation: (
     calculation: Omit<CalculationDefinition, "id">
   ) => Promise<CalculationDefinition>;
@@ -513,6 +525,7 @@ const getInitialStoreState = <T extends DatumObject>(
     | "crossfilterWrapper"
     | "calculationManager"
     | "calculations"
+    | "held"
     | "charts"
     | "colorScales"
     | "gridSettings"
@@ -570,12 +583,17 @@ const getInitialStoreState = <T extends DatumObject>(
   if (initProps?.savedData) {
     const savedData = initProps.savedData;
 
-    // Restore calculations
+    // Restore the calculations these rows can run; hold the rest.
+    const split = splitRunnable(
+      savedData.calculations,
+      savedData.aggregates ?? [],
+      fieldProfiles.map((profile) => profile.name)
+    );
     ogCalculationManager.setCalculations(
-      toRuntimeCalculations(savedData.calculations)
+      toRuntimeCalculations(split.calculations)
     );
     const newCalculations = ogCalculationManager.getCalculations();
-    validateAggregateState(savedData.aggregates ?? [], savedData.charts, [
+    validateAggregateState(split.aggregates, savedData.charts, [
       ...fieldProfiles.map((profile) => profile.name),
       ...newCalculations.map((calculation) => calculation.resultColumnName),
     ]);
@@ -619,7 +637,8 @@ const getInitialStoreState = <T extends DatumObject>(
       nonce: 0,
       fileName: undefined,
       fieldSettings,
-      aggregates: savedData.aggregates ?? [],
+      aggregates: split.aggregates,
+      held: split.held,
       geometryAssets: savedData.geometryAssets ?? [],
       theme: savedData.theme,
       findings: savedData.findings ?? [],
@@ -637,6 +656,7 @@ const getInitialStoreState = <T extends DatumObject>(
     crossfilterWrapper,
     calculationManager: ogCalculationManager,
     calculations: [],
+    held: NOTHING_HELD,
     charts: initProps?.charts ?? createDefaultWorkspaceCharts(fieldProfiles),
     colorScales: [],
     gridSettings: {
@@ -754,6 +774,7 @@ const createDataLayerStore = <T extends DatumObject>(
           crossfilterWrapper: newCrossfilter,
           calculationManager: newCalculationManager,
           calculations: [],
+          held: NOTHING_HELD,
           charts,
           colorScales: [],
           rowsSettings: getDefaultRowsSettings(
@@ -1297,6 +1318,7 @@ const createDataLayerStore = <T extends DatumObject>(
 
       // Calculation management
       addCalculation: async (calculation) => {
+        assertNotHeld(calculation.resultColumnName);
         get().calculationManager.addCalculation(calculation);
         refreshCalculations();
         return calculation;
@@ -1311,6 +1333,7 @@ const createDataLayerStore = <T extends DatumObject>(
       updateCalculation: (name, calculation) => {
         if (name !== calculation.resultColumnName) {
           assertUnusedCalculation(name);
+          assertNotHeld(calculation.resultColumnName);
         }
         get().calculationManager.updateCalculation(name, calculation);
         refreshCalculations();
@@ -1356,7 +1379,10 @@ const createDataLayerStore = <T extends DatumObject>(
 
         return {
           charts: state.charts.map(toSavedChart),
-          calculations: toSavedCalculations(state.calculations),
+          calculations: withHeld(
+            toSavedCalculations(state.calculations),
+            state.held.calculations
+          ),
           gridSettings: state.gridSettings,
           metadata: {
             ...state.metadata,
@@ -1368,7 +1394,7 @@ const createDataLayerStore = <T extends DatumObject>(
             ? { workspaceFilters: state.workspaceFilters }
             : {}),
           fieldSettings: state.fieldSettings,
-          aggregates: state.aggregates,
+          aggregates: withHeld(state.aggregates, state.held.aggregates),
           geometryAssets: state.geometryAssets,
           ...(state.theme ? { theme: state.theme } : {}),
           ...(state.findings.length ? { findings: state.findings } : {}),
@@ -1426,26 +1452,26 @@ const createDataLayerStore = <T extends DatumObject>(
         ) {
           throw new Error("Failed to restore analysis rows");
         }
-        const calculations = toRuntimeCalculations(
-          savedData.settings.calculations
-        );
-        const calculationManager = new CalculationManager(
-          nextData,
-          calculations
-        );
         const fieldProfiles = buildFieldProfiles(
           runtimeData,
           typeOverrides(fieldSettings, get().fieldTypes),
           get().fieldNames
         );
-        validateAggregateState(
+        // Restore the calculations these rows can run; hold the rest.
+        const split = splitRunnable(
+          savedData.settings.calculations,
           savedData.settings.aggregates ?? [],
-          savedData.settings.charts,
-          [
-            ...fieldProfiles.map((profile) => profile.name),
-            ...calculations.map((calculation) => calculation.resultColumnName),
-          ]
+          fieldProfiles.map((profile) => profile.name)
         );
+        const calculations = toRuntimeCalculations(split.calculations);
+        const calculationManager = new CalculationManager(
+          nextData,
+          calculations
+        );
+        validateAggregateState(split.aggregates, savedData.settings.charts, [
+          ...fieldProfiles.map((profile) => profile.name),
+          ...calculations.map((calculation) => calculation.resultColumnName),
+        ]);
         const charts = savedData.settings.charts.map(toRuntimeChart);
         const buildRestoredColumn = (field: string): Record<IdType, datum> => {
           const calculation = calculations.find(
@@ -1510,7 +1536,8 @@ const createDataLayerStore = <T extends DatumObject>(
           nonce: state.nonce + 1,
           filterReset: state.filterReset + 1,
           fieldSettings,
-          aggregates: savedData.settings.aggregates ?? [],
+          aggregates: split.aggregates,
+          held: split.held,
           geometryAssets: savedData.settings.geometryAssets ?? [],
           theme: savedData.settings.theme,
           findings: savedData.settings.findings ?? [],
@@ -1520,8 +1547,25 @@ const createDataLayerStore = <T extends DatumObject>(
     };
   });
 
+  /** A held calculation keeps its name, so no other can take it. */
+  function assertNotHeld(name: string) {
+    if (
+      store
+        .getState()
+        .held.calculations.some(({ item }) => item.resultColumnName === name)
+    ) {
+      throw new Error(`Field already exists: ${name}`);
+    }
+  }
+
   function assertUnusedCalculation(name: string) {
-    const { charts, aggregates, workspaceFilters } = store.getState();
+    const { charts, aggregates, workspaceFilters, held } = store.getState();
+    const heldUse = heldUseOf(held, name);
+    if (heldUse) {
+      throw new Error(
+        `Remove ${name} from ${heldUse} before renaming or deleting it`
+      );
+    }
     if (workspaceFilters.some((filter) => filter.field === name)) {
       throw new Error(
         `Remove the workspace filter on ${name} before renaming or deleting it`
