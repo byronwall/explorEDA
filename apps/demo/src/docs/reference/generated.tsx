@@ -61,6 +61,8 @@ const PROPS: Record<keyof ExplorEdaProps, string> = {
     "Shows Add source in the Schema diagram. The host reads the file with readTableFile from exploreda/readers, then can turn the workspace into a project with singleTableProject and addSourceFromRows from exploreda/analysis.",
   defaultRowsOpen:
     "Opens the Rows drawer when the workspace first shows, such as a workspace opened to look at a notebook's rows.",
+  calculationDrafts:
+    "Unapplied formulas in the calculation editor. Pass the same object again to keep them when the workspace remounts, as after the host's Undo.",
 };
 
 export function PropsReference() {
