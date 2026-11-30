@@ -150,6 +150,39 @@ describe("FolderSaver", () => {
     expect(files.snapshot()["a.eda"]).toBe("x\n");
   });
 
+  it("drops a queued write when its file changes on disk", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A\n", "b.eda": "one\n" });
+    let release = () => {};
+    const write = files.write;
+    const saver = new FolderSaver(
+      {
+        ...files,
+        write: async (path, text) => {
+          if (path === "a.eda") {
+            await new Promise<void>((resolve) => (release = resolve));
+          }
+          await write(path, text);
+        },
+      },
+      () => {},
+      0
+    );
+    saver.known("a.eda", "A\n");
+    saver.known("b.eda", "one\n");
+    // A slow save blocks the queue, and an Undo of b.eda waits behind it.
+    saver.queue("a.eda", "B\n");
+    saver.queue("b.eda", "two\n");
+    const first = saver.flush();
+    await Promise.resolve();
+    // Someone edits b.eda outside the app; the reload cancels its change.
+    await files.write("b.eda", "outside\n");
+    saver.cancel("b.eda");
+    release();
+    await first;
+    expect(files.snapshot()["b.eda"]).toBe("outside\n");
+    expect(files.snapshot()["a.eda"]).toBe("B\n");
+  });
+
   it("never writes when it is read-only", async () => {
     const write = vi.fn(async () => {});
     const states: SaveState["status"][] = [];

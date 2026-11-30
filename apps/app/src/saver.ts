@@ -23,6 +23,8 @@ export class FolderSaver {
   >();
   /** The last write sent to each file that hasn't finished. */
   private readonly inFlight = new Map<string, { id: number; text: string }>();
+  /** Each canceled file's last queued write; that write and older ones are dropped. */
+  private readonly dropped = new Map<string, number>();
   private writes = 0;
   private holds = 0;
   /** The reload that holds the saver now, or 0. */
@@ -94,6 +96,10 @@ export class FolderSaver {
       clearTimeout(waiting.timer);
       this.pending.delete(path);
     }
+    // Writes already queued behind another file's write would put this
+    // text over the change on disk.
+    this.dropped.set(path, this.writes);
+    this.inFlight.delete(path);
     this.onDisk.delete(path);
     if (this.failure?.path === path) {
       this.failure = undefined;
@@ -134,6 +140,7 @@ export class FolderSaver {
   private async write(path: string, text: string, id: number) {
     const latest = () => this.inFlight.get(path)?.id === id;
     try {
+      if (id <= (this.dropped.get(path) ?? 0)) return;
       await this.files.write(path, text);
       this.onDisk.set(path, text);
       if (this.failure?.path === path) {
