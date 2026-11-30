@@ -21,6 +21,7 @@ import {
   type DslDiagnostic,
 } from "@/lib/dsl";
 import { EMPTY_SETTINGS, viewHeaders } from "@/lib/dsl/compile";
+import { SHARED_KEYS } from "@/lib/dsl/views";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { encodeScalar } from "@/lib/dsl/paths";
 
@@ -237,10 +238,17 @@ export function exportAnalysisText(
       return [];
     }
   })();
+  // A view whose charts start over keeps the definitions its siblings use.
+  const withSettings = views.find((view) => view.settings)?.settings;
+  const empty: SavedDataStructure = {
+    ...EMPTY_SETTINGS,
+    ...(withSettings &&
+      Object.fromEntries(SHARED_KEYS.map((key) => [key, withSettings[key]]))),
+  };
   const exported = exportViews(
     views.map((view) => ({
       name: view.name,
-      settings: view.settings ?? EMPTY_SETTINGS,
+      settings: view.settings ?? empty,
     })),
     { rows, name: context.name }
   );
