@@ -17,6 +17,8 @@ import {
   type ExplorEdaProjectHandle,
   type ProjectFolder,
   type SavedDataStructure,
+  type SharedDefinitions,
+  withKept,
 } from "exploreda";
 import { createAnalysisWorker } from "exploreda/analysis";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -37,10 +39,17 @@ import {
   type ExploreDraft,
 } from "./explore";
 
+/**
+ * A view as its file holds it. After "Start this view's charts over", the
+ * view keeps the file's shared definitions for its siblings, while its own
+ * workspace starts without them.
+ */
+type FileView = AnalysisView & { kept?: Partial<SharedDefinitions> };
+
 /** What one undo step puts back. */
 interface Step {
   project: AnalysisProject;
-  views: Map<string, AnalysisView[]>;
+  views: Map<string, FileView[]>;
   draft?: ExploreDraft;
 }
 
@@ -63,7 +72,7 @@ const ownsUndo = (target: EventTarget | null) =>
 /** A view's ID: its analysis file and its place in that file. */
 const viewId = (path: string, index: number) => `${path}#${index}`;
 
-function folderViews(folder: ProjectFolder): Map<string, AnalysisView[]> {
+function folderViews(folder: ProjectFolder): Map<string, FileView[]> {
   return new Map(
     folder.analyses.map((analysis) => [
       analysis.path,
@@ -78,13 +87,27 @@ function folderViews(folder: ProjectFolder): Map<string, AnalysisView[]> {
   );
 }
 
-const textViews = (views: AnalysisView[]) =>
+const textViews = (views: FileView[]) =>
   views.map((view) => ({
     name: view.name,
     queryId: view.queryId,
     ...(view.bindings ? { bindings: view.bindings } : {}),
     settings: view.settings,
+    kept: view.kept,
   }));
+
+/** The definitions a view shares with its file. */
+const sharedOf = ({
+  calculations,
+  colorScales,
+  fieldSettings,
+  aggregates,
+}: SavedDataStructure): Partial<SharedDefinitions> => ({
+  calculations,
+  colorScales,
+  fieldSettings,
+  aggregates,
+});
 
 export interface ProjectActions {
   chartFile(dataPath: string): Promise<void>;
@@ -275,7 +298,7 @@ export function ProjectWorkspace({
   /** The text each file would hold for the project and views as they are. */
   const fileText = (
     path: string,
-    state: { project: AnalysisProject; views: Map<string, AnalysisView[]> }
+    state: { project: AnalysisProject; views: Map<string, FileView[]> }
   ) =>
     path === projectPath
       ? projectFileText(folder, state.project)
@@ -484,7 +507,7 @@ export function ProjectWorkspace({
     );
   }, [project, folder, allViews, names]);
 
-  const updateView = (id: string, change: Partial<AnalysisView>) => {
+  const updateView = (id: string, change: Partial<FileView>) => {
     const path = id.slice(0, id.lastIndexOf("#"));
     dirty.current.add(path);
     setViews((previous) => {
@@ -531,7 +554,12 @@ export function ProjectWorkspace({
           : undefined
       );
     } else {
-      updateView(changed.id, changed);
+      // Starting the charts over keeps what sibling views read.
+      const reset =
+        view && view.settings && !changed.settings
+          ? { kept: sharedOf(withKept(view.settings, view.kept)) }
+          : {};
+      updateView(changed.id, { ...changed, ...reset });
     }
     setProject(next);
   };

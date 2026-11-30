@@ -38,6 +38,7 @@ export {
   parseTable,
 } from "./tables";
 export { analysisFileText, projectFileText } from "./writeFolder";
+export { withKept, type SharedDefinitions } from "./analysisText";
 export {
   DEFAULT_BYTE_LIMIT,
   DEFAULT_ROW_LIMIT,

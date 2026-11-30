@@ -34,10 +34,48 @@ export interface AnalysisTextView {
   settings: SavedDataStructure;
 }
 
+/** What every view of a file shares: calculations, scales, and summaries. */
+export type SharedDefinitions = Pick<
+  SavedDataStructure,
+  "calculations" | "colorScales" | "fieldSettings" | "aggregates"
+>;
+
 /** A view to write. One without settings, whose charts start over, has none. */
 export type WrittenView = Omit<AnalysisTextView, "settings"> & {
   settings?: SavedDataStructure;
+  /**
+   * Definitions the file keeps for a view whose charts started over. Its
+   * workspace no longer shows them, but sibling views still read them.
+   */
+  kept?: Partial<SharedDefinitions>;
 };
+
+/** A view's settings with the definitions it kept; its own win by ID. */
+export function withKept(
+  settings: SavedDataStructure,
+  kept: Partial<SharedDefinitions> | undefined
+): SavedDataStructure {
+  if (!kept) return settings;
+  const merge = <T>(own: T[] = [], old: T[] = [], id: (item: T) => string) => {
+    const ids = new Set(own.map(id));
+    return [...old.filter((item) => !ids.has(id(item))), ...own];
+  };
+  return {
+    ...settings,
+    calculations: merge(
+      settings.calculations,
+      kept.calculations,
+      (item) => item.resultColumnName
+    ),
+    colorScales: merge(
+      settings.colorScales,
+      kept.colorScales,
+      (item) => item.id
+    ),
+    aggregates: merge(settings.aggregates, kept.aggregates, (item) => item.id),
+    fieldSettings: { ...kept.fieldSettings, ...settings.fieldSettings },
+  };
+}
 
 export interface AnalysisTextResult {
   name: string;
@@ -248,7 +286,10 @@ export function exportAnalysisText(
   const exported = exportViews(
     views.map((view) => ({
       name: view.name,
-      settings: view.settings ?? empty,
+      settings: withKept(
+        view.settings ?? (view.kept ? EMPTY_SETTINGS : empty),
+        view.kept
+      ),
     })),
     { rows, name: context.name }
   );
