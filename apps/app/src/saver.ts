@@ -139,14 +139,17 @@ export class FolderSaver {
 
   private async write(path: string, text: string, id: number) {
     const latest = () => this.inFlight.get(path)?.id === id;
+    const dropped = () => id <= (this.dropped.get(path) ?? 0);
     try {
-      if (id <= (this.dropped.get(path) ?? 0)) return;
+      if (dropped()) return;
       await this.files.write(path, text);
       this.onDisk.set(path, text);
       if (this.failure?.path === path) {
         this.failure = undefined;
       }
     } catch (error) {
+      // The file changed on disk and its reload reads it; nothing to retry.
+      if (dropped()) return;
       const message = error instanceof Error ? error.message : String(error);
       this.failure = { path, message };
       // A newer edit to the file replaces this text; otherwise keep it.

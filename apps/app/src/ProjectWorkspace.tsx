@@ -323,15 +323,18 @@ export function ProjectWorkspace({
   const [future, setFuture] = useState<Step[]>([]);
   // Remounts the workspace, so it shows the restored settings.
   const [revision, setRevision] = useState(0);
-  // Each view's unapplied formulas, which an undo's remount keeps.
+  // Each view's unapplied formulas, which an undo's remount keeps while
+  // the view's rows stay the same. Rows come from the project's queries,
+  // so an undo that changes the project starts the editor over.
   const calcDrafts = useRef(
-    new Map<string, { current: Record<string, CalcDraft> }>()
+    new Map<string, { rows: string; current: Record<string, CalcDraft> }>()
   );
-  const draftsFor = (id: string) => {
-    let memory = calcDrafts.current.get(id);
-    if (!memory) {
-      memory = { current: {} };
-      calcDrafts.current.set(id, memory);
+  const draftsFor = (shown: AnalysisView) => {
+    const rows = JSON.stringify([project, shown.queryId, shown.bindings]);
+    let memory = calcDrafts.current.get(shown.id);
+    if (memory?.rows !== rows) {
+      memory = { rows, current: {} };
+      calcDrafts.current.set(shown.id, memory);
     }
     return memory;
   };
@@ -743,7 +746,7 @@ export function ProjectWorkspace({
           <ExplorEdaProject
             ref={workspace}
             key={`${view.id}:${revision}`}
-            calculationDrafts={draftsFor(view.id)}
+            calculationDrafts={draftsFor(view)}
             project={project}
             tables={folder.tables}
             view={view}
