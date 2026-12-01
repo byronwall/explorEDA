@@ -39,6 +39,14 @@ claude mcp add --transport http exploreda http://127.0.0.1:3939/mcp --header "Au
 
 That key changes on every run, so `exploreda mcp` is the easier choice.
 
+## Install the agent skill
+
+The [explorEDA skill](https://github.com/byronwall/explorEDA/blob/main/skills/exploreda/SKILL.md) teaches an agent to load your data, build a dashboard, check it, and share it. It works with the MCP tools, or with the command line alone. Install it in your project:
+
+```bash
+npx skills add byronwall/explorEDA
+```
+
 ## What the agent can do
 
 | Tool              | What it does                                                                                                                                                                                                  |

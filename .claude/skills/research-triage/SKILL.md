@@ -1,6 +1,8 @@
 ---
 name: research-triage
 description: Triage, act on, slim, and merge explorEDA's open ChatGPT Pro research PRs (the `codex/*-research-*` branches a Codex automation opens). Use when Byron asks which research PRs are worth acting on, to process or retire research PRs, to fix what the research found, or to merge the research backlog.
+metadata:
+  internal: true
 ---
 
 # Research PR triage

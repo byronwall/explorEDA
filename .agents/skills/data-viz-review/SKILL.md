@@ -1,6 +1,8 @@
 ---
 name: data-viz-review
 description: Review charts, tables, faceted views, and dashboards from screenshots or rendered pages. Check visual quality, semantic correctness, and interaction clarity. Use for data-visualization critique, not source-only implementation review.
+metadata:
+  internal: true
 ---
 
 # Data Visualization Review
