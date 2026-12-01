@@ -1,6 +1,8 @@
 ---
 name: daily-viz
-description: Add, extend, or review pieces in explorEDA's daily data viz collection (/daily): narrative notebooks, compositions, and dashboards over real datasets. Use when asked for a new daily viz, a deep-dive series, more breadth across industries or analyses, or coverage of an unused chart type or composition mark.
+description: "Add, extend, or review pieces in explorEDA's daily data viz collection (/daily): narrative notebooks, compositions, and dashboards over real datasets. Use when asked for a new daily viz, a deep-dive series, more breadth across industries or analyses, or coverage of an unused chart type or composition mark."
+metadata:
+  internal: true
 ---
 
 # Daily data viz

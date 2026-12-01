@@ -1,6 +1,8 @@
 ---
 name: db-ux-eval
 description: Run explorEDA's database UX/DX eval again. Clean subagents do 8 realistic dashboard and notebook tasks against an NFL SQLite file and a TPC-DS DuckDB warehouse, report friction with a scorecard, and the results are compared with the last eval. Use when Byron asks to rerun the database eval, measure whether database work got better, check a database-UX fix with fresh users, or add a task to the eval.
+metadata:
+  internal: true
 ---
 
 # Database UX/DX eval
