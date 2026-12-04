@@ -155,15 +155,34 @@ describe("starting a view's charts over", () => {
     expect(screen.getByRole("button", { name: /charts over/ })).toBeDisabled();
   });
 
-  it("is not offered when a kept calculation has the name of a query field", () => {
+  it("is not offered when the kept definitions would not restore", () => {
     const settings = {
       charts: [],
       calculations: [{ resultColumnName: "doubled", expression: "1 + 1" }],
       colorScales: [],
     } as unknown as Parameters<typeof startOverSettings>[0];
-    const rows = [{ __ID: 0, doubled: 2 }];
-    expect(
-      startOverSettings(settings, new Set(["doubled"]), rows)
-    ).toBeUndefined();
+    const offered = (
+      saved: typeof settings,
+      rows: { __ID: number; [field: string]: number }[]
+    ) => startOverSettings(saved, new Set(["doubled"]), rows) !== undefined;
+    // A calculation named like a query field, then no rows to run it on.
+    expect(offered(settings, [{ __ID: 0, doubled: 2 }])).toBe(false);
+    expect(offered(settings, [])).toBe(false);
+    // A rate whose denominator the query lacks.
+    const rate = {
+      ...settings,
+      calculations: [],
+      aggregates: [
+        {
+          id: "rate",
+          name: "Rate",
+          groupField: "doubled",
+          measureField: "doubled",
+          denominatorField: "missing",
+          aggregation: "sum" as const,
+        },
+      ],
+    };
+    expect(offered(rate, [{ __ID: 0, doubled: 2 }])).toBe(false);
   });
 });
