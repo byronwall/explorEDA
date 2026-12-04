@@ -31,7 +31,10 @@ import {
   encodeAnalysisRowKeys,
   unresolvedAnalysisRowKeys,
 } from "./project/analysisRowKeys";
-import { incompatibleSettingsFields } from "./project/settingsCompatibility";
+import {
+  incompatibleSettingsFields,
+  startOverSettings,
+} from "./project/settingsCompatibility";
 import { queryInput, withDeclared } from "./project/queryInput";
 import { lookupField, relatedTables } from "./project/relatedFields";
 import { followRelationship } from "./project/stepEditing";
@@ -235,6 +238,17 @@ export const ExplorEdaProject = forwardRef<
     [settings, fieldNames]
   );
   const settingsCompatible = incompatibleFields.length === 0;
+  // A query with starting charts shows those after starting over. Otherwise
+  // the view keeps its definitions, and can start over only where they run.
+  const hasPreset = Boolean(queryPresets?.[shownView.queryId]);
+  const startedOver = useMemo(
+    () =>
+      hasPreset || !settings || settingsCompatible
+        ? undefined
+        : startOverSettings(settings, new Set(fieldNames), data),
+    [hasPreset, settings, settingsCompatible, fieldNames, data]
+  );
+  const canStartOver = hasPreset || startedOver !== undefined;
   /** Settings to report: only what differs from the declared fields. */
   const reported = (next: SavedDataStructure) => {
     const encoded = encodeAnalysisRowKeys(next, keysById);
@@ -345,8 +359,10 @@ export const ExplorEdaProject = forwardRef<
         readOnly={readOnly}
         onChange={update}
         onClearFocus={() => setFocusRowKeys(undefined)}
-        onResetSettings={() =>
-          update(project, { ...shownView, settings: undefined })
+        onResetSettings={
+          canStartOver
+            ? () => update(project, { ...shownView, settings: startedOver })
+            : undefined
         }
         onOpenView={readOnly ? undefined : onOpenView}
         onOpenDiagram={() => openDiagram()}
