@@ -75,6 +75,60 @@ describe("writing a project folder", () => {
     ]);
   });
 
+  it("writes a view whose charts start over as one with no charts", async () => {
+    // Three views share a calculation, and two of them share a chart.
+    const analysis = `eda query=order-lines
+dashboard "Orders"
+calc doubled = ["orders.amount"] * 2
+
+view First {
+  hist doubled title="First sizes"
+}
+
+view Second {
+  metric @count count title=Orders
+  hist doubled title="Doubled sizes"
+}
+
+view Third {
+  metric @count count title=Orders
+}
+`;
+    const read = async (text: string) =>
+      (
+        await readProjectFolder(
+          memoryProjectFiles({ ...exampleFiles(), "orders.eda": text })
+        )
+      ).analyses.find((item) => item.path === "orders.eda")!.result.views;
+    const charts = (views: Awaited<ReturnType<typeof read>>) =>
+      views.map((view) => view.settings.charts.map((chart) => chart.title));
+    const folder = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), "orders.eda": analysis })
+    );
+    const [first, ...rest] = await read(analysis);
+    expect(charts([first!, ...rest])).toEqual([
+      ["First sizes"],
+      ["Orders", "Doubled sizes"],
+      ["Orders"],
+    ]);
+    const text = analysisFileText(
+      folder,
+      "orders.eda",
+      [{ ...first!, settings: undefined }, ...rest],
+      folder.project,
+      "Orders"
+    );
+    const reread = await read(text);
+    expect(charts(reread)).toEqual([
+      [],
+      ["Orders", "Doubled sizes"],
+      ["Orders"],
+    ]);
+    expect(reread[1]!.settings.calculations).toEqual(
+      rest[0]!.settings.calculations
+    );
+  });
+
   it("keeps an analysis's own source in the short form it was written in", async () => {
     const text = `source @sales path=sales.csv
 row sales.region title="By region"

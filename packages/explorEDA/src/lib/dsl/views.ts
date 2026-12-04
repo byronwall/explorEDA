@@ -46,7 +46,7 @@ export interface DslViewsExportOptions extends DslExportOptions {
 }
 
 /** The parts of a saved view that every view shares. */
-const SHARED_KEYS = [
+export const SHARED_KEYS = [
   "calculations",
   "colorScales",
   "fieldSettings",
@@ -239,6 +239,9 @@ export function exportViews(
         ...part.context,
         ...viewCharts(part),
         ...part.layout,
+        // A view body with no charts reads as every shared chart; an empty
+        // layout keeps a view with none empty.
+        ...(!part.charts.length && library.length ? ["layout {", "}"] : []),
       ].map((line) => `  ${line}`),
       "}",
     ]),

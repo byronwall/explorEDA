@@ -10,7 +10,7 @@ import type {
   SourceDefinition,
 } from "@/types/AnalysisProject";
 import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
-import { exportAnalysisText, type AnalysisTextView } from "./analysisText";
+import { exportAnalysisText, type WrittenView } from "./analysisText";
 import { analysisNameFromPath, type ProjectFolder } from "./folder";
 
 function sameJson(a: unknown, b: unknown) {
@@ -87,7 +87,7 @@ export function projectFileText(
 export function analysisFileText(
   folder: ProjectFolder,
   path: string,
-  views: AnalysisTextView[],
+  views: WrittenView[],
   project: AnalysisProject,
   name: string = analysisNameFromPath(path)
 ): string {

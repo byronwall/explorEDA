@@ -80,7 +80,7 @@ const textViews = (views: AnalysisView[]) =>
     name: view.name,
     queryId: view.queryId,
     ...(view.bindings ? { bindings: view.bindings } : {}),
-    settings: view.settings ?? ({} as SavedDataStructure),
+    settings: view.settings,
   }));
 
 export interface ProjectActions {
