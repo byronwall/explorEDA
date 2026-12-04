@@ -31,7 +31,10 @@ import {
   encodeAnalysisRowKeys,
   unresolvedAnalysisRowKeys,
 } from "./project/analysisRowKeys";
-import { incompatibleSettingsFields } from "./project/settingsCompatibility";
+import {
+  incompatibleSettingsFields,
+  startOverSettings,
+} from "./project/settingsCompatibility";
 import { queryInput, withDeclared } from "./project/queryInput";
 import { lookupField, relatedTables } from "./project/relatedFields";
 import { followRelationship } from "./project/stepEditing";
@@ -346,7 +349,14 @@ export const ExplorEdaProject = forwardRef<
         onChange={update}
         onClearFocus={() => setFocusRowKeys(undefined)}
         onResetSettings={() =>
-          update(project, { ...shownView, settings: undefined })
+          update(project, {
+            ...shownView,
+            // A query with starting charts shows those instead.
+            settings:
+              shownView.settings && !queryPresets?.[shownView.queryId]
+                ? startOverSettings(shownView.settings, new Set(fieldNames))
+                : undefined,
+          })
         }
         onOpenView={readOnly ? undefined : onOpenView}
         onOpenDiagram={() => openDiagram()}

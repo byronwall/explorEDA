@@ -2,6 +2,7 @@ import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { ChartSettings } from "@/types/ChartTypes";
 import { getChartFields } from "@/components/charts/chartAccessibility";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
+import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
 
 /** Where saved settings read a field. */
 export type FieldUsePlace =
@@ -157,4 +158,33 @@ export function incompatibleSettingsFields(
       .filter((calculation) => calculation.error)
       .map((calculation) => calculation.name),
   ];
+}
+
+/**
+ * A view's settings after its charts start over: no charts, with the fields,
+ * calculations, color scales, and grouped summaries it had. Undefined when it
+ * has none of those, or when the query can't run all of them.
+ */
+export function startOverSettings(
+  settings: SavedDataStructure,
+  availableFields: Set<string>
+): SavedDataStructure | undefined {
+  const { calculations, colorScales, fieldSettings, aggregates } = settings;
+  const defined = [
+    calculations,
+    colorScales,
+    aggregates ?? [],
+    Object.keys(fieldSettings ?? {}),
+  ].some((list) => list.length > 0);
+  const next: SavedDataStructure = {
+    ...EMPTY_SETTINGS,
+    metadata: settings.metadata,
+    calculations,
+    colorScales,
+    fieldSettings,
+    aggregates,
+  };
+  return defined && !incompatibleSettingsFields(next, availableFields).length
+    ? next
+    : undefined;
 }

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
+import { startOverSettings } from "@/components/project/settingsCompatibility";
 import { memoryProjectFiles } from "./files";
 import { readProjectFolder } from "./folder";
 import { analysisFileText, projectFileText } from "./writeFolder";
@@ -127,6 +128,33 @@ view Third {
     expect(reread[1]!.settings.calculations).toEqual(
       rest[0]!.settings.calculations
     );
+  });
+
+  it("keeps the definitions a query can still run when charts start over", async () => {
+    const analysis = `eda query=order-lines
+calc doubled = ["orders.amount"] * 2
+hist doubled title=Sizes
+`;
+    const folder = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), "orders.eda": analysis })
+    );
+    const [view] = folder.analyses.find((item) => item.path === "orders.eda")!
+      .result.views;
+    const settings = startOverSettings(
+      view!.settings,
+      new Set(["orders.amount"])
+    );
+    const text = analysisFileText(
+      folder,
+      "orders.eda",
+      [{ ...view!, settings }],
+      folder.project,
+      "Orders"
+    );
+    expect(text).toContain("calc doubled");
+    expect(text).not.toContain("hist");
+    // A calculation the query can't run leaves the view with no settings.
+    expect(startOverSettings(view!.settings, new Set())).toBeUndefined();
   });
 
   it("keeps an analysis's own source in the short form it was written in", async () => {
