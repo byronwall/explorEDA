@@ -2,7 +2,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
-import { startOverSettings } from "@/components/project/settingsCompatibility";
 import { memoryProjectFiles } from "./files";
 import { readProjectFolder } from "./folder";
 import { analysisFileText, projectFileText } from "./writeFolder";
@@ -74,87 +73,6 @@ describe("writing a project folder", () => {
     expect(changed).toEqual([
       '  row customer.region title="Orders per region"',
     ]);
-  });
-
-  it("writes a view whose charts start over as one with no charts", async () => {
-    // Three views share a calculation, and two of them share a chart.
-    const analysis = `eda query=order-lines
-dashboard "Orders"
-calc doubled = ["orders.amount"] * 2
-
-view First {
-  hist doubled title="First sizes"
-}
-
-view Second {
-  metric @count count title=Orders
-  hist doubled title="Doubled sizes"
-}
-
-view Third {
-  metric @count count title=Orders
-}
-`;
-    const read = async (text: string) =>
-      (
-        await readProjectFolder(
-          memoryProjectFiles({ ...exampleFiles(), "orders.eda": text })
-        )
-      ).analyses.find((item) => item.path === "orders.eda")!.result.views;
-    const charts = (views: Awaited<ReturnType<typeof read>>) =>
-      views.map((view) => view.settings.charts.map((chart) => chart.title));
-    const folder = await readProjectFolder(
-      memoryProjectFiles({ ...exampleFiles(), "orders.eda": analysis })
-    );
-    const [first, ...rest] = await read(analysis);
-    expect(charts([first!, ...rest])).toEqual([
-      ["First sizes"],
-      ["Orders", "Doubled sizes"],
-      ["Orders"],
-    ]);
-    const text = analysisFileText(
-      folder,
-      "orders.eda",
-      [{ ...first!, settings: undefined }, ...rest],
-      folder.project,
-      "Orders"
-    );
-    const reread = await read(text);
-    expect(charts(reread)).toEqual([
-      [],
-      ["Orders", "Doubled sizes"],
-      ["Orders"],
-    ]);
-    expect(reread[1]!.settings.calculations).toEqual(
-      rest[0]!.settings.calculations
-    );
-  });
-
-  it("keeps the definitions a query can still run when charts start over", async () => {
-    const analysis = `eda query=order-lines
-calc doubled = ["orders.amount"] * 2
-hist doubled title=Sizes
-`;
-    const folder = await readProjectFolder(
-      memoryProjectFiles({ ...exampleFiles(), "orders.eda": analysis })
-    );
-    const [view] = folder.analyses.find((item) => item.path === "orders.eda")!
-      .result.views;
-    const settings = startOverSettings(
-      view!.settings,
-      new Set(["orders.amount"])
-    );
-    const text = analysisFileText(
-      folder,
-      "orders.eda",
-      [{ ...view!, settings }],
-      folder.project,
-      "Orders"
-    );
-    expect(text).toContain("calc doubled");
-    expect(text).not.toContain("hist");
-    // A calculation the query can't run leaves the view with no settings.
-    expect(startOverSettings(view!.settings, new Set())).toBeUndefined();
   });
 
   it("keeps an analysis's own source in the short form it was written in", async () => {

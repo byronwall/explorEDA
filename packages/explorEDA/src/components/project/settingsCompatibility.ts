@@ -110,6 +110,7 @@ export function settingsFieldUsage(
     });
     add(aggregate.groupField, place("group"));
     add(aggregate.measureField, place("measure"));
+    add(aggregate.denominatorField, place("denominator"));
     add(aggregate.entityField, place("entity"));
   }
   const calculations = settings.calculations.map((calculation) => {
@@ -161,21 +162,17 @@ export function incompatibleSettingsFields(
 }
 
 /**
- * A view's settings after its charts start over: no charts, with the fields,
- * calculations, color scales, and grouped summaries it had. Undefined when it
- * has none of those, or when the query can't run all of them.
+ * A view's settings after its charts start over: no charts, Rows setup, or
+ * filters, with the same fields, calculations, color scales, and grouped
+ * summaries. Undefined when the query can't run those calculations and
+ * summaries, because starting over would then lose them from the file.
  */
 export function startOverSettings(
   settings: SavedDataStructure,
-  availableFields: Set<string>
+  availableFields: Set<string>,
+  rowCount: number
 ): SavedDataStructure | undefined {
   const { calculations, colorScales, fieldSettings, aggregates } = settings;
-  const defined = [
-    calculations,
-    colorScales,
-    aggregates ?? [],
-    Object.keys(fieldSettings ?? {}),
-  ].some((list) => list.length > 0);
   const next: SavedDataStructure = {
     ...EMPTY_SETTINGS,
     metadata: settings.metadata,
@@ -184,7 +181,11 @@ export function startOverSettings(
     fieldSettings,
     aggregates,
   };
-  return defined && !incompatibleSettingsFields(next, availableFields).length
-    ? next
-    : undefined;
+  // With no rows, calculations and summaries can't find their fields.
+  if (!rowCount && (calculations.length || aggregates?.length)) {
+    return undefined;
+  }
+  return incompatibleSettingsFields(next, availableFields).length
+    ? undefined
+    : next;
 }

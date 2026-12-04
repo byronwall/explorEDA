@@ -20,8 +20,7 @@ import {
   type DslChartResult,
   type DslDiagnostic,
 } from "@/lib/dsl";
-import { EMPTY_SETTINGS, viewHeaders } from "@/lib/dsl/compile";
-import { SHARED_KEYS } from "@/lib/dsl/views";
+import { viewHeaders } from "@/lib/dsl/compile";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { encodeScalar } from "@/lib/dsl/paths";
 
@@ -33,11 +32,6 @@ export interface AnalysisTextView {
   bindings?: Record<string, AnalysisScalar>;
   settings: SavedDataStructure;
 }
-
-/** A view to write. One without settings, whose charts start over, has none. */
-export type WrittenView = Omit<AnalysisTextView, "settings"> & {
-  settings?: SavedDataStructure;
-};
 
 export interface AnalysisTextResult {
   name: string;
@@ -219,7 +213,7 @@ function bindTokens(bindings: Record<string, AnalysisScalar> | undefined) {
  * charts another names its own.
  */
 export function exportAnalysisText(
-  views: WrittenView[],
+  views: AnalysisTextView[],
   context: AnalysisTextContext
 ): { text: string; omitted: string[] } {
   const first = views[0];
@@ -238,18 +232,8 @@ export function exportAnalysisText(
       return [];
     }
   })();
-  // A view whose charts start over keeps the definitions its siblings use.
-  const withSettings = views.find((view) => view.settings)?.settings;
-  const empty: SavedDataStructure = {
-    ...EMPTY_SETTINGS,
-    ...(withSettings &&
-      Object.fromEntries(SHARED_KEYS.map((key) => [key, withSettings[key]]))),
-  };
   const exported = exportViews(
-    views.map((view) => ({
-      name: view.name,
-      settings: view.settings ?? empty,
-    })),
+    views.map((view) => ({ name: view.name, settings: view.settings })),
     { rows, name: context.name }
   );
   // The first view's query is the file's; other views name their own.

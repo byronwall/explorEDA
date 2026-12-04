@@ -165,11 +165,18 @@ export function ProjectQueryPanel({
               This view’s charts use fields this query does not have:{" "}
               {incompatibleFields.join(", ")}. They are hidden until it matches.
             </p>
-            {onResetSettings && !readOnly && (
-              <Button size="sm" variant="outline" onClick={onResetSettings}>
-                Start this view’s charts over
-              </Button>
-            )}
+            {!readOnly &&
+              (onResetSettings ? (
+                <Button size="sm" variant="outline" onClick={onResetSettings}>
+                  Start this view’s charts over
+                </Button>
+              ) : (
+                <p>
+                  The view’s calculations or grouped summaries can’t run on this
+                  query, so its charts can’t start over here. Choose a query
+                  that can run them.
+                </p>
+              ))}
           </div>
         )}
         {unresolvedRowKeys > 0 && (
