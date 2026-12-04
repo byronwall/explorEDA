@@ -1,13 +1,16 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
+import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import type { AnalysisWorker } from "@/lib/analysis/useAnalysisEvaluation";
 import { memoryProjectFiles } from "@/lib/project/files";
 import { readProjectFolder } from "@/lib/project/folder";
 import { analysisFileText } from "@/lib/project/writeFolder";
 import type { AnalysisView } from "@/types/AnalysisProject";
 import { ExplorEdaProject } from "../ExplorEdaProject";
+import { startOverSettings } from "./settingsCompatibility";
 
 const exampleDir = path.resolve(__dirname, "../../../examples/shop");
 
@@ -103,5 +106,64 @@ describe("starting a view's charts over", () => {
     expect(saved[1]!.settings.calculations).toEqual(
       second.settings!.calculations
     );
+  });
+
+  it("waits for the query that is running before it offers to", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const view: AnalysisView = {
+      ...folder.analyses[0]!.result.views[0]!,
+      id: "v",
+      queryId: "orders",
+    };
+    // A worker that answers only when the test says so.
+    let answer = () => {};
+    const worker: AnalysisWorker = {
+      onmessage: null,
+      onerror: null,
+      terminate() {},
+      postMessage(request) {
+        if (request.type !== "evaluate") return;
+        answer = () =>
+          worker.onmessage!({
+            data: {
+              type: "result",
+              requestId: request.requestId,
+              evaluation: evaluateAnalysisQuery(
+                folder.project,
+                folder.tables,
+                request.queryId
+              ),
+            },
+          } as MessageEvent);
+      },
+    };
+    const show = (project = folder.project) => (
+      <ExplorEdaProject
+        project={project}
+        tables={folder.tables}
+        view={view}
+        createWorker={() => worker}
+        onProjectChange={() => {}}
+      />
+    );
+    const { rerender } = render(show());
+    act(() => answer());
+    fireEvent.click(screen.getByRole("button", { name: "Query" }));
+    const button = await screen.findByRole("button", { name: /charts over/ });
+    expect(button).toBeEnabled();
+    rerender(show({ ...folder.project }));
+    expect(screen.getByRole("button", { name: /charts over/ })).toBeDisabled();
+  });
+
+  it("is not offered when a kept calculation has the name of a query field", () => {
+    const settings = {
+      charts: [],
+      calculations: [{ resultColumnName: "doubled", expression: "1 + 1" }],
+      colorScales: [],
+    } as unknown as Parameters<typeof startOverSettings>[0];
+    const rows = [{ __ID: 0, doubled: 2 }];
+    expect(
+      startOverSettings(settings, new Set(["doubled"]), rows)
+    ).toBeUndefined();
   });
 });

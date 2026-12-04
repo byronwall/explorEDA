@@ -166,8 +166,14 @@ export function ProjectQueryPanel({
               {incompatibleFields.join(", ")}. They are hidden until it matches.
             </p>
             {!readOnly &&
-              (onResetSettings ? (
-                <Button size="sm" variant="outline" onClick={onResetSettings}>
+              // While the query runs, its fields and rows aren't known yet.
+              (pending || onResetSettings ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={onResetSettings}
+                >
                   Start this view’s charts over
                 </Button>
               ) : (

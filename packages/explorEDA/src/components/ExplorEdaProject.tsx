@@ -243,10 +243,10 @@ export const ExplorEdaProject = forwardRef<
   const hasPreset = Boolean(queryPresets?.[shownView.queryId]);
   const startedOver = useMemo(
     () =>
-      hasPreset || !settings
+      hasPreset || !settings || settingsCompatible
         ? undefined
-        : startOverSettings(settings, new Set(fieldNames), data.length),
-    [hasPreset, settings, fieldNames, data]
+        : startOverSettings(settings, new Set(fieldNames), data),
+    [hasPreset, settings, settingsCompatible, fieldNames, data]
   );
   const canStartOver = hasPreset || startedOver !== undefined;
   /** Settings to report: only what differs from the declared fields. */

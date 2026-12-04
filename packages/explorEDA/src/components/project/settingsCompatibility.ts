@@ -1,6 +1,8 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { ChartSettings } from "@/types/ChartTypes";
+import type { DatumObject, HasId } from "@/providers/DataLayerProvider";
 import { getChartFields } from "@/components/charts/chartAccessibility";
+import { CalculationManager } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
 
@@ -170,7 +172,7 @@ export function incompatibleSettingsFields(
 export function startOverSettings(
   settings: SavedDataStructure,
   availableFields: Set<string>,
-  rowCount: number
+  rows: DatumObject[]
 ): SavedDataStructure | undefined {
   const { calculations, colorScales, fieldSettings, aggregates } = settings;
   const next: SavedDataStructure = {
@@ -182,10 +184,23 @@ export function startOverSettings(
     aggregates,
   };
   // With no rows, calculations and summaries can't find their fields.
-  if (!rowCount && (calculations.length || aggregates?.length)) {
+  if (
+    (!rows.length && (calculations.length || aggregates?.length)) ||
+    incompatibleSettingsFields(next, availableFields).length
+  ) {
     return undefined;
   }
-  return incompatibleSettingsFields(next, availableFields).length
-    ? undefined
-    : next;
+  try {
+    // The check a restore runs, such as for a calculation named like a field.
+    new CalculationManager(
+      rows as (DatumObject & HasId)[],
+      calculations.map(({ resultColumnName, expression }) => ({
+        resultColumnName,
+        expression: parseExpression(expression),
+      }))
+    );
+  } catch {
+    return undefined;
+  }
+  return next;
 }
