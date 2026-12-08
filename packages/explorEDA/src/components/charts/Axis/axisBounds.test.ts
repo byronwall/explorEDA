@@ -9,6 +9,7 @@ import {
   boundsInverted,
   hasAxisBounds,
   hiddenByBounds,
+  logDomain,
 } from "./axisBounds";
 
 beforeAll(() => registerAllCharts());
@@ -35,10 +36,57 @@ describe("boundedDomain", () => {
     expect(boundedDomain([0, 10], { limits: { max: -5 } })).toEqual([-15, -5]);
   });
 
+  it("keeps the data's span beside a limit exactly at the other side", () => {
+    expect(boundedDomain([0, 10], { limits: { max: 0 } })).toEqual([-10, 0]);
+    expect(boundedDomain([0, 10], { limits: { min: 10 } })).toEqual([10, 20]);
+  });
+
   it("ignores inverted limits, which the settings never apply", () => {
     const axis = { limits: { min: 5, max: 5 } };
     expect(boundsInverted(axis)).toBe(true);
     expect(boundedDomain([0, 10], axis)).toEqual([0, 10]);
+  });
+});
+
+describe("logDomain", () => {
+  // 1 to 100 spans two decades; the 0.1 pad adds 0.2 of a decade each side.
+  const expectDomain = (
+    domain: [number, number],
+    low: number,
+    high: number
+  ) => {
+    expect(domain[0]).toBeCloseTo(low, 9);
+    expect(domain[1]).toBeCloseTo(high, 9);
+  };
+
+  it("pads the positive values' span in log space", () => {
+    expectDomain(logDomain([10, 1, 100]), 10 ** -0.2, 10 ** 2.2);
+  });
+
+  it("skips zero, negative, and non-finite values", () => {
+    expectDomain(
+      logDomain([0, 10, -5, Infinity, 1, NaN, 100, -Infinity]),
+      10 ** -0.2,
+      10 ** 2.2
+    );
+  });
+
+  it("shows one decade without a positive value", () => {
+    expect(logDomain([])).toEqual([1, 10]);
+    expect(logDomain([0, -3, Infinity])).toEqual([1, 10]);
+  });
+
+  it("ignores bounds at or below zero", () => {
+    expectDomain(
+      logDomain([1, 100], { limits: { min: 0, max: 1000 } }),
+      10 ** -0.2,
+      1000
+    );
+  });
+
+  it("keeps a decade under a maximum below the data", () => {
+    // max - span would fall below zero, so the axis shows 5 to 50.
+    expect(logDomain([100, 1000], { limits: { max: 50 } })).toEqual([5, 50]);
   });
 });
 
