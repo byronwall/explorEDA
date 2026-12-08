@@ -299,6 +299,16 @@ describe("MCP tools", () => {
     expect(brief.length).toBeLessThan(full.length);
   });
 
+  it("reports a bad quoted value as a problem, not a crash", async () => {
+    const result = await check(shop(), {
+      path: "x.eda",
+      text: 'eda query=order-lines\nscale @regions field=customer.region map=West:"#34"x\nmetric @total sum("orders.amount"x)\nrow customer.region colorScale=regions\n',
+    });
+    expect(result.complete).toBe(false);
+    expect(result.problems.map((item) => item.line)).toEqual([2, 3]);
+    expect(result.problems[0]?.fix).toMatch(/Quote a value/);
+  });
+
   it("says to bracket a dotted field in a calc", async () => {
     const { problems } = await check(shop(), {
       path: "x.eda",

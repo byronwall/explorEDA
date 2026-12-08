@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { catalogue } from "./catalogue";
 import { DocsSite } from "./DocsSite";
+import { captureId, docsTopic } from "./paths";
 
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -27,6 +28,40 @@ function renderAt(path: string) {
 }
 
 describe("docs routes", () => {
+  it("shows not found for a path with a bad escape", () => {
+    renderAt("/docs/%");
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "That page does not exist",
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("reads any path segment without throwing", () => {
+    const alphabet = ["%", "2", "0", "E", "a", "/"];
+    let segments = [""];
+    for (let length = 1; length <= 4; length++) {
+      segments = segments.concat(
+        segments
+          .filter((text) => text.length === length - 1)
+          .flatMap((text) => alphabet.map((char) => text + char))
+      );
+    }
+    const throws = segments.filter((segment) => {
+      try {
+        docsTopic(`/docs/${segment}`);
+        captureId(`/docs/_capture/${segment}`);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(throws).toEqual([]);
+    expect(docsTopic("/docs/%")).toBe("%");
+    expect(docsTopic("/docs/chart%20builder")).toBe("chart builder");
+  });
+
   it("lists each guide on the index", () => {
     renderAt("/docs");
     expect(

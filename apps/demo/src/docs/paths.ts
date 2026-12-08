@@ -10,7 +10,7 @@ export function docsTopic(pathname: string): string | null {
   }
   const match = /^\/docs\/([^/]+)\/?$/.exec(pathname);
   const topic = match?.[1];
-  return topic ? decodeURIComponent(topic) : null;
+  return topic ? decodeSegment(topic) : null;
 }
 
 /** True for any docs URL, including screenshot capture routes. */
@@ -21,7 +21,16 @@ export function isDocsPath(pathname: string) {
 /** The live example a capture route shows, or null. */
 export function captureId(pathname: string): string | null {
   const id = /^\/docs\/_capture\/([^/]+)\/?$/.exec(pathname)?.[1];
-  return id ? decodeURIComponent(id) : null;
+  return id ? decodeSegment(id) : null;
+}
+
+/** A path segment decoded, or as written when it has a bad escape like %. */
+function decodeSegment(segment: string) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 /** Below this viewport width a live example shows its screenshot. */

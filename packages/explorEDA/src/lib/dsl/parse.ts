@@ -166,6 +166,16 @@ function unquote(text: string): string {
     );
 }
 
+/** A JSON string literal's text, or undefined when it isn't one. */
+export function readQuoted(text: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Splits at commas outside quotes, keeping whether each item was quoted. */
 export function parseValue(raw: string): DslValue {
   const items: DslItem[] = [];

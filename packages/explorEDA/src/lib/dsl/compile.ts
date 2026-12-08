@@ -73,6 +73,7 @@ import {
 } from "./settingKeys";
 import {
   parseDocument,
+  readQuoted,
   type DslDeclaration,
   type DslPair,
   type DslPositional,
@@ -3289,9 +3290,7 @@ function isChartDeclaration(declaration: DslDeclaration) {
 
 /** A name as written: an override line may quote it, as in "Order band". */
 function unquoted(text: string) {
-  return text.startsWith('"') && text.endsWith('"') && text.length > 1
-    ? (JSON.parse(text) as string)
-    : text;
+  return (text.startsWith('"') ? readQuoted(text) : undefined) ?? text;
 }
 
 /** The names a layout block's cells use. */
@@ -3302,11 +3301,11 @@ function layoutNames(layout: DslDeclaration): string[] {
         cell.value.raw
       );
       if (!match) return [];
-      return match[1] !== undefined
-        ? [JSON.parse(`"${match[1]}"`) as string]
-        : match[2] === "."
-          ? []
-          : [match[2]!];
+      if (match[1] !== undefined) {
+        const name = readQuoted(`"${match[1]}"`);
+        return name === undefined ? [] : [name];
+      }
+      return match[2] === "." ? [] : [match[2]!];
     })
   );
 }
@@ -3414,10 +3413,9 @@ export function aggregateCall(
     return undefined;
   }
   const inner = match[2]!.trim();
-  const field = inner.startsWith('"')
-    ? (JSON.parse(inner) as string)
-    : inner || undefined;
-  return { aggregation, field };
+  if (!inner.startsWith('"')) return { aggregation, field: inner || undefined };
+  const field = readQuoted(inner);
+  return field === undefined ? undefined : { aggregation, field };
 }
 
 /**

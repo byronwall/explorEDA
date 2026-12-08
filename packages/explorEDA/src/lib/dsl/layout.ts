@@ -10,7 +10,7 @@
  *   }
  */
 import type { ChartLayout } from "@/types/ChartTypes";
-import type { DslDeclaration, DslSpan } from "./parse";
+import { readQuoted, type DslDeclaration, type DslSpan } from "./parse";
 
 export interface LayoutCell {
   /** The chart's name, or undefined for an empty cell. */
@@ -67,7 +67,9 @@ export function parseLayout(
     let valid = true;
     for (const item of child.positional) {
       const match = CELL.exec(item.value.raw);
-      if (!match) {
+      const quoted =
+        match?.[1] === undefined ? undefined : readQuoted(`"${match[1]}"`);
+      if (!match || (match[1] !== undefined && quoted === undefined)) {
         problems.push({
           message: `${item.value.raw} is not a layout cell.`,
           span: item.span,
@@ -79,7 +81,7 @@ export function parseLayout(
       }
       const name =
         match[1] !== undefined
-          ? JSON.parse(`"${match[1]}"`)
+          ? quoted
           : match[2] === "."
             ? undefined
             : match[2];
