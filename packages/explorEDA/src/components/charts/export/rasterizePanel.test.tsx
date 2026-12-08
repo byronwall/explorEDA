@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseFaces } from "./embedFonts";
 import { panelSvg, registerCanvasReader } from "./rasterizePanel";
 
 function panelWith(html: string) {
@@ -81,5 +82,33 @@ describe("panelSvg", () => {
     expect(seen).toContain("");
     expect(panel.hasAttribute("data-exporting")).toBe(false);
     panel.remove();
+  });
+});
+
+describe("parseFaces", () => {
+  const base = "https://example.com/css/site.css";
+
+  it("keeps a data-URI font whole and drops only its src", () => {
+    const data = "data:font/woff2;base64,AAAA;BBBB";
+    const [face] = parseFaces(
+      `@font-face { font-family: "Inter"; font-weight: 400; src: url("${data}") format("woff2"); font-display: swap }`,
+      base
+    );
+    expect(face).toEqual({
+      family: "inter",
+      declarations: 'font-family: "Inter";font-weight: 400;font-display: swap',
+      url: data,
+    });
+  });
+
+  it("resolves a relative file and skips a url() it can't read", () => {
+    const faces = parseFaces(
+      `@font-face { font-family: Bad; src: url(http://) }
+@font-face { font-family: Good; src: url(../fonts/good.woff2) }`,
+      base
+    );
+    expect(faces.map((face) => [face.family, face.url])).toEqual([
+      ["good", "https://example.com/fonts/good.woff2"],
+    ]);
   });
 });

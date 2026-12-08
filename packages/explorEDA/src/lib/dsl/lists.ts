@@ -16,7 +16,7 @@
  * record's default are left out.
  */
 import { DEFAULT_SERIES_SETTINGS } from "@/components/charts/LineChart/definition";
-import type { DslDeclaration, DslPair } from "./parse";
+import { readQuoted, type DslDeclaration, type DslPair } from "./parse";
 import { encodeValue } from "./composition";
 
 type Record_ = Record<string, unknown>;
@@ -185,9 +185,8 @@ export function lowerListChild(
     const match = /^(\w+)\((.*)\)$/.exec(raw.raw);
     if (match) {
       record[child.call] = match[1];
-      name = match[2]!.startsWith('"')
-        ? (JSON.parse(match[2]!) as string)
-        : match[2]!;
+      const inner = match[2]!;
+      name = (inner.startsWith('"') ? readQuoted(inner) : undefined) ?? inner;
     }
   }
   // Records name their field, or are keyed by it, as `series actual` keys

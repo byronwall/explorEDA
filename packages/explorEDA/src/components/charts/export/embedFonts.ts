@@ -62,23 +62,65 @@ interface FontFace {
 
 const FACE = /@font-face\s*{([^}]*)}/g;
 
-function parseFaces(css: string, base: string): FontFace[] {
+/** A rule body's declarations: split at `;` outside quotes and parentheses. */
+function declarationList(body: string) {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let index = 0; index < body.length; index++) {
+    const char = body[index];
+    if (quote) {
+      if (char === "\\") index++;
+      else if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(") {
+      depth++;
+    } else if (char === ")") {
+      depth = Math.max(0, depth - 1);
+    } else if (char === ";" && depth === 0) {
+      parts.push(body.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(body.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+function absoluteUrl(url: string, base: string) {
+  try {
+    return new URL(url, base).href;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The faces in a style sheet's text, each with its first font file. A face
+ * without a family, or whose file URL can't be read, is left out.
+ */
+export function parseFaces(css: string, base: string): FontFace[] {
   const faces: FontFace[] = [];
   for (const [, body = ""] of css.matchAll(FACE)) {
-    const family = /font-family\s*:\s*([^;]+)/i.exec(body)?.[1];
-    const url = /url\(\s*["']?([^"')]+)["']?\s*\)/i.exec(body)?.[1];
+    const parts = declarationList(body);
+    const nameOf = (part: string) =>
+      part.slice(0, part.indexOf(":")).trim().toLowerCase();
+    const value = (name: string) => {
+      const part = parts.find((item) => nameOf(item) === name);
+      return part?.slice(part.indexOf(":") + 1).trim();
+    };
+    const family = value("font-family");
+    const src = value("src");
+    const raw = src && /url\(\s*["']?([^"')]+)["']?\s*\)/i.exec(src)?.[1];
+    const url = raw && absoluteUrl(raw.trim(), base);
     if (!family || !url) {
       continue;
     }
-    const declarations = body
-      .split(";")
-      .map((part) => part.trim())
-      .filter((part) => part && !/^src\s*:/i.test(part))
-      .join(";");
     faces.push({
       family: familyNames(family)[0] ?? "",
-      declarations,
-      url: new URL(url, base).href,
+      declarations: parts.filter((part) => nameOf(part) !== "src").join(";"),
+      url,
     });
   }
   return faces;

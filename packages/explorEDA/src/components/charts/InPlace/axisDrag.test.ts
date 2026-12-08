@@ -79,6 +79,18 @@ describe("dragDomain", () => {
     ).toEqual([16.7, 100]);
   });
 
+  it("refuses a domain or range with no span", () => {
+    for (const mode of ["pan", "min", "max"] as const) {
+      const drag = { scaleType: "linear", mode, start: 250, current: 300 };
+      expect(
+        dragDomain({ ...drag, domain: [5, 5], range: [0, 500] })
+      ).toBeUndefined();
+      expect(
+        dragDomain({ ...drag, domain: [0, 100], range: [250, 250] })
+      ).toBeUndefined();
+    }
+  });
+
   it("refuses to fold an end past the fixed one", () => {
     expect(
       dragDomain({

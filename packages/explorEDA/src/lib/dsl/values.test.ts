@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import type { SavedChartSettings } from "@/types/SavedDataTypes";
-import { compileDocument } from "./compile";
+import { splitColon } from "./annotations";
+import { aggregateCall, compileDocument } from "./compile";
 import { exportDocument } from "./export";
+import { readQuoted } from "./parse";
 
 beforeAll(() => registerAllCharts());
 
@@ -168,6 +170,58 @@ row Region group=byRegion`);
       "scale @regions field=Region map=West:#3479a8,East:#c77a45"
     );
     expect(rebuilt.settings.colorScales).toEqual(result.settings.colorScales);
+  });
+
+  it("warns about a map= entry without a colon and keeps the rest", () => {
+    const { result } = build(
+      "scale @regions field=Region map=West,East:#c77a45\nrow Region colorScale=regions"
+    );
+    expect(result.diagnostics.map((item) => item.effect)).toEqual([
+      "setting-ignored",
+    ]);
+    expect(result.settings.colorScales[0]).toMatchObject({
+      mapping: [["East", "#c77a45"]],
+    });
+    expect(splitColon("West")).toBeUndefined();
+  });
+
+  it("reports a bad quoted value in place instead of throwing", () => {
+    const { result } = build(`scale @regions field=Region map=West:"#34"x
+metric @total sum("Revenue"x)
+group @byRegion avg("Units"x) by=Region
+row Region colorScale=regions group=byRegion`);
+    expect(
+      result.diagnostics.map((item) => [item.line, item.severity])
+    ).toEqual([
+      [1, "warning"],
+      [2, "error"],
+      [3, "warning"],
+    ]);
+  });
+
+  it("never throws on any short text", () => {
+    // Every string up to four characters long from the characters that
+    // quoting, escapes, and calls care about.
+    const alphabet = ['"', "\\", ":", ",", "(", ")", "u", "1", "a", " "];
+    let texts = [""];
+    for (let length = 1; length <= 4; length++) {
+      const longer = texts
+        .filter((text) => text.length === length - 1)
+        .flatMap((text) => alphabet.map((char) => text + char));
+      texts = texts.concat(longer);
+    }
+    const throws = texts.filter((text) => {
+      try {
+        splitColon(text);
+        readQuoted(text);
+        aggregateCall(text);
+        aggregateCall(`sum(${text})`);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(throws).toEqual([]);
   });
 
   it("keeps [] on an empty list inside a list's records", () => {

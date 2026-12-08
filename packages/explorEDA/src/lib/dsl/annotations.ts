@@ -16,7 +16,13 @@
  */
 import type { ChartAnnotation } from "@/lib/annotations/types";
 import { parseDateText } from "@/lib/valueParsing";
-import type { DslDeclaration, DslPair, DslSpan, DslValue } from "./parse";
+import {
+  readQuoted,
+  type DslDeclaration,
+  type DslPair,
+  type DslSpan,
+  type DslValue,
+} from "./parse";
 import { encodeValue } from "./composition";
 
 export const ANNOTATION_KEYWORDS: Record<string, ChartAnnotation["type"]> = {
@@ -238,6 +244,15 @@ function readRange(text: string): [number, number] | undefined {
   return low === undefined || high === undefined ? undefined : [low, high];
 }
 
+function readJsonArray(text: string): unknown[] | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function readKey(text: string): string | number {
   const number = Number(text);
   return text.trim() !== "" && Number.isFinite(number) ? number : text;
@@ -261,13 +276,11 @@ export function splitColon(raw: string): [string, string | number] | undefined {
     }
   }
   if (at < 0) return undefined;
-  const read = (text: string) =>
-    text.startsWith('"') ? (JSON.parse(text) as string) : text;
-  const value = raw.slice(at + 1);
-  return [
-    read(raw.slice(0, at)),
-    value.startsWith('"') ? read(value) : readKey(value),
-  ];
+  const head = raw.slice(0, at);
+  const tail = raw.slice(at + 1);
+  const key = head.startsWith('"') ? readQuoted(head) : head;
+  const value = tail.startsWith('"') ? readQuoted(tail) : readKey(tail);
+  return key === undefined || value === undefined ? undefined : [key, value];
 }
 
 /** Splits a value at commas outside quotes, keeping each piece's raw text. */
@@ -492,17 +505,19 @@ export function lowerAnnotation(
         );
       }
       const keyFields = on.value.items.map((item) => fieldOf(item.text));
-      annotation = {
-        id,
-        type,
-        keyFields,
-        keys:
-          keyFields.length === 1
-            ? keys.value.items.map((item) => [
-                item.quoted ? item.text : readKey(item.text),
-              ])
-            : (JSON.parse(single(keys.value)) as unknown[]),
-      };
+      const keyRows =
+        keyFields.length === 1
+          ? keys.value.items.map((item) => [
+              item.quoted ? item.text : readKey(item.text),
+            ])
+          : readJsonArray(single(keys.value));
+      if (!keyRows) {
+        return fail(
+          "Records with several key fields list their keys as JSON.",
+          'Write them as records "Slow days" on=Day,Region keys="[[31,\\"West\\"]]".'
+        );
+      }
+      annotation = { id, type, keyFields, keys: keyRows };
       if (text !== undefined) annotation.label = text;
       const yField = take("yField");
       if (yField) annotation.yField = fieldOf(single(yField.value));

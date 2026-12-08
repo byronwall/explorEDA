@@ -27,7 +27,13 @@ import {
   type CompositionDefinition,
 } from "@/components/charts/Composition/compositionTypes";
 import { isCompositionDefinition } from "@/components/charts/Composition/validateComposition";
-import type { DslDeclaration, DslPair, DslSpan, DslValue } from "./parse";
+import {
+  readQuoted,
+  type DslDeclaration,
+  type DslPair,
+  type DslSpan,
+  type DslValue,
+} from "./parse";
 import { diffPaths, encodeScalar, parsePath, setPath } from "./paths";
 import { block } from "./print";
 
@@ -1638,8 +1644,10 @@ function splitKeyed(raw: string): { ref: string; key: string } | undefined {
     /^("(?:[^"\\]|\\.)*"|[^[\]"]+)\[("(?:[^"\\]|\\.)*"|[^\]]*)\]$/.exec(raw);
   if (!match) return undefined;
   const read = (text: string) =>
-    text.startsWith('"') ? (JSON.parse(text) as string) : text;
-  return { ref: read(match[1]!), key: read(match[2]!) };
+    text.startsWith('"') ? readQuoted(text) : text;
+  const ref = read(match[1]!);
+  const key = read(match[2]!);
+  return ref === undefined || key === undefined ? undefined : { ref, key };
 }
 
 function lowerPart(
@@ -1966,7 +1974,9 @@ export function lowerComposition(
     if (child.keyword === "measure") {
       const call = child.positional.shift();
       const match = call && /^(\w+)\((.*)\)$/.exec(call.value.raw);
-      if (!match) {
+      const inner = match?.[2] ?? "";
+      const field = inner.startsWith('"') ? readQuoted(inner) : inner;
+      if (!match || field === undefined) {
         problems.push({
           message:
             "A measure starts with its aggregation, so this one was skipped.",
@@ -1978,11 +1988,7 @@ export function lowerComposition(
       }
       const part = lowerPart(MEASURE_SPEC, child, lower, pending);
       part.aggregation = match[1];
-      if (match[2]) {
-        part.field = match[2].startsWith('"')
-          ? (JSON.parse(match[2]) as string)
-          : match[2];
-      }
+      if (field) part.field = field;
       // Defaults that read the aggregation and field.
       const defaults = MEASURE_SPEC.defaults(part, context);
       if (child.pairs.every((pair) => pair.key !== "name")) {
