@@ -1,7 +1,10 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { ChartSettings } from "@/types/ChartTypes";
+import type { DatumObject, HasId } from "@/providers/DataLayerProvider";
 import { getChartFields } from "@/components/charts/chartAccessibility";
+import { CalculationManager } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
+import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
 
 /** Where saved settings read a field. */
 export type FieldUsePlace =
@@ -109,6 +112,7 @@ export function settingsFieldUsage(
     });
     add(aggregate.groupField, place("group"));
     add(aggregate.measureField, place("measure"));
+    add(aggregate.denominatorField, place("denominator"));
     add(aggregate.entityField, place("entity"));
   }
   const calculations = settings.calculations.map((calculation) => {
@@ -157,4 +161,46 @@ export function incompatibleSettingsFields(
       .filter((calculation) => calculation.error)
       .map((calculation) => calculation.name),
   ];
+}
+
+/**
+ * A view's settings after its charts start over: no charts, Rows setup, or
+ * filters, with the same fields, calculations, color scales, and grouped
+ * summaries. Undefined when the query can't run those calculations and
+ * summaries, because starting over would then lose them from the file.
+ */
+export function startOverSettings(
+  settings: SavedDataStructure,
+  availableFields: Set<string>,
+  rows: DatumObject[]
+): SavedDataStructure | undefined {
+  const { calculations, colorScales, fieldSettings, aggregates } = settings;
+  const next: SavedDataStructure = {
+    ...EMPTY_SETTINGS,
+    metadata: settings.metadata,
+    calculations,
+    colorScales,
+    fieldSettings,
+    aggregates,
+  };
+  // With no rows, calculations and summaries can't find their fields.
+  if (
+    (!rows.length && (calculations.length || aggregates?.length)) ||
+    incompatibleSettingsFields(next, availableFields).length
+  ) {
+    return undefined;
+  }
+  try {
+    // The check a restore runs, such as for a calculation named like a field.
+    new CalculationManager(
+      rows as (DatumObject & HasId)[],
+      calculations.map(({ resultColumnName, expression }) => ({
+        resultColumnName,
+        expression: parseExpression(expression),
+      }))
+    );
+  } catch {
+    return undefined;
+  }
+  return next;
 }
