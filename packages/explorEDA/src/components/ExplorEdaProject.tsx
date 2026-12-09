@@ -12,6 +12,7 @@ import {
   ExplorEda,
   type ExplorEdaHandle,
   type ExplorEdaSidePanel,
+  type ExplorEdaStateChange,
   type SavedDataStructure,
 } from "./ExplorEda";
 import type {
@@ -100,7 +101,10 @@ export interface ExplorEdaProjectProps {
   /** A definition or view change: query, inputs, inspection, relationships. */
   onProjectChange: (change: ExplorEdaProjectChange) => void;
   /** Chart and filter edits for the view, like `ExplorEda`'s callback. */
-  onStateChange?: (settings: SavedDataStructure) => void;
+  onStateChange?: (
+    settings: SavedDataStructure,
+    change: ExplorEdaStateChange
+  ) => void;
   /** Open a new view, with the project it needs when it adds a query. */
   onOpenView?: (
     view: AnalysisView,
@@ -512,7 +516,7 @@ export const ExplorEdaProject = forwardRef<
           onStateChange={
             readOnly || !settingsCompatible
               ? undefined
-              : (next) => onStateChange?.(reported(next))
+              : (next, change) => onStateChange?.(reported(next), change)
           }
           sidePanels={[...sidePanels, schemaPanel, queryPanel]}
           schema={{

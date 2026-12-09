@@ -79,6 +79,14 @@ export function CalculationEditorProvider({
   children: ReactNode;
 }) {
   const data = useDataLayer((state) => state.data);
+  // The table's own fields. Rows that are read again, or settings restored
+  // over them, keep these; another table has others.
+  const tableFields = useDataLayer((state) =>
+    (state.fieldNames?.length
+      ? state.fieldNames
+      : Object.keys(state.rawData[0] ?? {})
+    ).join("\u0000")
+  );
   const calculations = useDataLayer((state) => state.calculations);
   const savedManager = useDataLayer((state) => state.calculationManager);
   const charts = useDataLayer((state) => state.charts);
@@ -129,10 +137,11 @@ export function CalculationEditorProvider({
     [calculations, openMap, openFormula]
   );
   const editor = useMemo(() => ({ open, openMap }), [open, openMap]);
+  // Drafts last while the workspace shows the same table.
   useEffect(() => {
     setDrafts({});
     setVisible(false);
-  }, [data]);
+  }, [tableFields]);
 
   const key = selected ?? "";
   const calculation = calculations.find(
