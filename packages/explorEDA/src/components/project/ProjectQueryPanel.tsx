@@ -43,6 +43,7 @@ export function ProjectQueryPanel({
   unresolvedRowKeys,
   focusRowKeys,
   readOnly,
+  fixedQuery = false,
   onChange,
   onClearFocus,
   onResetSettings,
@@ -59,6 +60,8 @@ export function ProjectQueryPanel({
   unresolvedRowKeys: number;
   focusRowKeys?: string[];
   readOnly: boolean;
+  /** The view stays on its query: the panel names it and offers no other. */
+  fixedQuery?: boolean;
   onChange: (project: AnalysisProject, view: AnalysisView) => void;
   onClearFocus: () => void;
   onResetSettings?: () => void;
@@ -137,12 +140,21 @@ export function ProjectQueryPanel({
   return (
     <div className="space-y-5 p-3 text-sm">
       <section className="space-y-2">
-        <QueryPicker
-          project={project}
-          value={view.queryId}
-          onChange={selectQuery}
-          disabled={readOnly}
-        />
+        {fixedQuery ? (
+          <p className="flex min-h-7 items-center font-medium">
+            <span aria-hidden="true" className="mr-1">
+              {query.glyph}
+            </span>
+            {query.name}
+          </p>
+        ) : (
+          <QueryPicker
+            project={project}
+            value={view.queryId}
+            onChange={selectQuery}
+            disabled={readOnly}
+          />
+        )}
         <p className="text-xs text-muted-foreground">
           Rows are {query.frameLabel} ·{" "}
           {evaluation.counts.output.toLocaleString()}

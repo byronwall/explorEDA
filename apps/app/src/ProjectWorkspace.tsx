@@ -749,6 +749,7 @@ export function ProjectWorkspace({
             views={allViews}
             onProjectChange={onProjectChange}
             onStateChange={onStateChange}
+            fixedQuery={exploring}
             onOpenView={
               readOnly
                 ? undefined

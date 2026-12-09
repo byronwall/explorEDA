@@ -109,6 +109,11 @@ export interface ExplorEdaProjectProps {
   ) => void;
   readOnly?: boolean;
   /**
+   * Keeps the view on its query. The Query panel names the query and offers
+   * no other, for a host that shows one query only, such as a source's own.
+   */
+  fixedQuery?: boolean;
+  /**
    * Runs queries in a worker so large projects keep input responsive. Pass
    * `createAnalysisWorker` from `exploreda/analysis`; without it, queries run
    * on the main thread.
@@ -144,6 +149,7 @@ export const ExplorEdaProject = forwardRef<
     onStateChange,
     onOpenView,
     readOnly = false,
+    fixedQuery = false,
     createWorker,
     toolbarStart,
     toolbarEnd,
@@ -387,6 +393,7 @@ export const ExplorEdaProject = forwardRef<
         unresolvedRowKeys={unresolvedAnalysisRowKeys(shownView.settings).length}
         focusRowKeys={focusRowKeys}
         readOnly={readOnly}
+        fixedQuery={fixedQuery}
         onChange={update}
         onClearFocus={() => setFocusRowKeys(undefined)}
         onResetSettings={
