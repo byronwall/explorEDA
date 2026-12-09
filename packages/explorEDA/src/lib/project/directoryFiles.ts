@@ -6,6 +6,7 @@
  * every few seconds.
  */
 import {
+  checkVersion,
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
@@ -119,8 +120,19 @@ export function directoryProjectFiles(
       seen.set(normalizeProjectPath(path)!, file.lastModified);
       return file.text();
     },
-    async write(path, text) {
+    async write(path, text, ifVersion) {
       const names = parts(path, true);
+      if (ifVersion !== undefined) {
+        const current = await fileHandle(path)
+          .then(async (handle) => (await handle.getFile()).text())
+          .catch((error: unknown) => {
+            if (error instanceof ProjectFileError && error.code === "missing") {
+              return undefined;
+            }
+            throw error;
+          });
+        checkVersion(path, current, text, ifVersion);
+      }
       const folder = await folderOf(names.slice(0, -1), true);
       const handle = await folder.getFileHandle(names.at(-1)!, {
         create: true,

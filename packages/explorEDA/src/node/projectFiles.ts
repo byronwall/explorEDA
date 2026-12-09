@@ -12,6 +12,7 @@ import {
   ProjectFileError,
   SERVER_FILE,
   SKIPPED_FOLDERS,
+  checkVersion,
   type ProjectFiles,
 } from "../lib/project/files";
 
@@ -112,13 +113,29 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
         );
       }
     },
-    async write(projectPath, text) {
+    async write(projectPath, text, ifVersion) {
       const target = await writable(projectPath);
       await fs.mkdir(path.dirname(target), { recursive: true });
       // Write beside the file, then rename, so a reader never sees half.
       const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
-      written.set(normalizeProjectPath(projectPath)!, hash(text));
       await fs.writeFile(temporary, text, "utf8");
+      if (ifVersion !== undefined) {
+        // Checked last, so another program's save has the least time to
+        // land between this check and the rename.
+        try {
+          const current = await fs
+            .readFile(target, "utf8")
+            .catch((error: NodeJS.ErrnoException) => {
+              if (error.code === "ENOENT") return undefined;
+              throw error;
+            });
+          checkVersion(projectPath, current, text, ifVersion);
+        } catch (error) {
+          await fs.rm(temporary, { force: true });
+          throw error;
+        }
+      }
+      written.set(normalizeProjectPath(projectPath)!, hash(text));
       await fs.rename(temporary, target);
     },
     async remove(projectPath) {

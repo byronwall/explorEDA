@@ -98,7 +98,8 @@ export function sendError(res: ServerResponse, error: unknown) {
     return;
   }
   if (error instanceof ProjectFileError) {
-    send(res, error.code === "missing" ? 404 : 403, {
+    const status = { missing: 404, conflict: 409 }[error.code as string];
+    send(res, status ?? 403, {
       code: error.code,
       path: error.path,
       error: error.message,
@@ -109,6 +110,12 @@ export function sendError(res: ServerResponse, error: unknown) {
     error: error instanceof Error ? error.message : String(error),
   });
 }
+
+/**
+ * On a save, the version of the text the page last read from the file (see
+ * `textVersion`). The save is refused when the file holds something else.
+ */
+export const IF_VERSION_HEADER = "x-exploreda-if-version";
 
 export interface FileRouteOptions {
   /** False refuses writes and removals. */
@@ -153,7 +160,12 @@ export async function fileRoutes(
     return true;
   }
   if (req.method === "PUT") {
-    await files.write(filePath, await readBody(req));
+    const ifVersion = req.headers[IF_VERSION_HEADER];
+    await files.write(
+      filePath,
+      await readBody(req),
+      Array.isArray(ifVersion) ? ifVersion[0] : ifVersion
+    );
     onWrite?.([filePath]);
     send(res, 200, { saved: filePath });
   } else {
