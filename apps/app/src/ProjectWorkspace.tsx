@@ -600,11 +600,18 @@ export function ProjectWorkspace({
     : undefined;
   const saveExplored = () => {
     if (!view || !source) return;
-    const settings = workspace.current?.getSettings() ?? view.settings;
+    // The inputs and charts on screen, from one finished query result: an
+    // input that still runs isn't drawn yet, so it isn't saved either.
+    const shown = workspace.current?.getShown?.() ?? view;
     const name = savedName(source.name, names.values());
     // Written against the project as it is now; the project's own text
     // saves through the saver, as any edit does.
-    void actions.openView({ ...view, settings }, name, undefined, project);
+    void actions.openView(
+      { ...view, bindings: shown.bindings, settings: shown.settings },
+      name,
+      undefined,
+      project
+    );
   };
   const exploreHead = source && (
     <div className="app-explore-head">
