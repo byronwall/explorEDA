@@ -323,6 +323,40 @@ view "Aster in spring" query=customer-orders bind.customer=C01 bind.from=2025-03
   });
 });
 
+describe("analysis text for a query with no rows", () => {
+  it("reads and writes a view the same as when its query has rows", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    const spring = `eda query=customer-orders
+dashboard "orders"
+
+calc doubled = ["orders.amount"] * 2
+
+view Aster bind.customer=C01 bind.from=2025-03-01 bind.until=2025-05-31 {
+  metric @revenue sum(orders.amount) title=Revenue
+  hist doubled title="Doubled order size"
+  row orders.channel title="By channel"
+  line @trend x=orders.orderedAt y=orders.amount title="Over time"
+}
+`;
+    const withRows = readAnalysisText(spring, context);
+    expect(withRows.diagnostics).toEqual([]);
+    const saved = exportAnalysisText(withRows.views, context).text;
+    // Aster ordered nothing in 1999. The query still declares its fields.
+    const empty = saved.replaceAll("2025-", "1999-");
+    const read = readAnalysisText(empty, context);
+    expect(read.diagnostics).toEqual([]);
+    expect(read.views[0]!.settings.calculations).toEqual(
+      withRows.views[0]!.settings.calculations
+    );
+    expect(exportAnalysisText(read.views, context).text).toBe(empty);
+  });
+});
+
 describe("project files", () => {
   it("keeps paths inside the folder", () => {
     expect(normalizeProjectPath("data\\orders.csv")).toBe("data/orders.csv");
