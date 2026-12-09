@@ -9,6 +9,7 @@ import type {
   AnalysisScalar,
   AnalysisSourceRow,
 } from "@/types/AnalysisProject";
+import type { datum } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import {
   aggregatedBy,
@@ -220,21 +221,35 @@ export function exportAnalysisText(
   if (!first) {
     return { text: "", omitted: [] };
   }
-  const rows = (() => {
-    try {
-      return evaluateAnalysisQuery(
-        context.project,
-        context.tables,
-        first.queryId,
-        first.bindings ?? {}
-      ).rows.map((row) => row.data);
-    } catch {
-      return [];
+  // Each view is written against its own query's rows: a sibling view's
+  // query may name the same data differently, or lack it.
+  const results = new Map<string, Array<Record<string, datum>>>();
+  const rowsOf = (view: AnalysisTextView) => {
+    const key = JSON.stringify([view.queryId, view.bindings ?? {}]);
+    if (!results.has(key)) {
+      try {
+        results.set(
+          key,
+          evaluateAnalysisQuery(
+            context.project,
+            context.tables,
+            view.queryId,
+            view.bindings ?? {}
+          ).rows.map((row) => row.data)
+        );
+      } catch {
+        results.set(key, []);
+      }
     }
-  })();
+    return results.get(key)!;
+  };
   const exported = exportViews(
     views.map((view) => ({ name: view.name, settings: view.settings })),
-    { rows, name: context.name }
+    { rows: rowsOf(first), name: context.name },
+    (index) => ({
+      rows: rowsOf(views[index]!),
+      source: views[index]!.queryId,
+    })
   );
   // The first view's query is the file's; other views name their own.
   const shared = first.queryId;

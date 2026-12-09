@@ -996,6 +996,34 @@ export function compileDocument(
     }
     try {
       const expression = parseExpression(rewritten.text);
+      // A bracket reference, such as ["orders.amount"], names a field too.
+      // Each calculation is checked by itself, so one that this view's rows
+      // can't run leaves the others running.
+      const missing = expression.dependencies.filter(
+        (field) =>
+          !sourceSet.has(field) &&
+          !calcNames.has(field) &&
+          field !== ROW_ID_FIELD
+      );
+      if (missing.length) {
+        skippedCalcs.add(name);
+        for (const field of missing) {
+          const near = closestName(field, knownNames());
+          report(
+            "error",
+            "calculation-skipped",
+            span,
+            `${subject} uses ${field}, which is not a field, alias, or calculation, so it was skipped.`,
+            {
+              subject,
+              suggestion: near
+                ? `Did you mean ${near}?`
+                : "Name a source field, an alias, or another calculation.",
+            }
+          );
+        }
+        continue;
+      }
       parsedCalcs.set(name, {
         declaration,
         expression: rewritten.text,
