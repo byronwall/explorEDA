@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { createRef } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
+import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import type { AnalysisWorker } from "@/lib/analysis/useAnalysisEvaluation";
 import {
   exportAnalysisText,
   readAnalysisText,
@@ -107,5 +109,57 @@ describe("a view of a query result", () => {
     const fromFile = readAnalysisText(live, context);
     expect(fromFile.diagnostics).toEqual([]);
     expect(exportAnalysisText(fromFile.views, context).text).toBe(live);
+  });
+
+  it("reports the inputs its charts show while a changed input still runs", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const [read] = readAnalysisText(spring, {
+      project: folder.project,
+      tables: folder.tables,
+    }).views;
+    // A worker that answers only when the test says so.
+    let answer = () => {};
+    const worker: AnalysisWorker = {
+      onmessage: null,
+      onerror: null,
+      terminate() {},
+      postMessage(request) {
+        if (request.type !== "evaluate") return;
+        answer = () =>
+          worker.onmessage!({
+            data: {
+              type: "result",
+              requestId: request.requestId,
+              evaluation: evaluateAnalysisQuery(
+                folder.project,
+                folder.tables,
+                request.queryId,
+                request.bindings
+              ),
+            },
+          } as MessageEvent);
+      },
+    };
+    const handle = createRef<ExplorEdaProjectHandle>();
+    const show = (bindings: AnalysisView["bindings"]) => (
+      <ExplorEdaProject
+        ref={handle}
+        project={folder.project}
+        tables={folder.tables}
+        view={{ ...read!, id: "v", bindings }}
+        createWorker={() => worker}
+        onProjectChange={() => {}}
+      />
+    );
+    const springInputs = read!.bindings;
+    const summerInputs = { ...springInputs, until: "2025-08-31" };
+    const { rerender } = render(show(springInputs));
+    act(() => answer());
+    expect(handle.current!.getShown!().bindings).toEqual(springInputs);
+    // The input changes; the charts still show spring until the query ends.
+    rerender(show(summerInputs));
+    expect(handle.current!.getShown!().bindings).toEqual(springInputs);
+    act(() => answer());
+    expect(handle.current!.getShown!().bindings).toEqual(summerInputs);
   });
 });
