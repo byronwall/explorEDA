@@ -191,6 +191,41 @@ view Everything {
     expect(everything!.settings.charts).toHaveLength(3);
   });
 
+  it("keeps shared charts out of a view whose own charts overlap", () => {
+    // Overlapping charts are written with at= and no layout block.
+    const start = compileViews(
+      `view Stacked {
+  hist @size Revenue at=0,0,6,4
+  row @local Channel at=2,2,6,4
+}
+
+view North {
+  row @region Channel title=Region
+}
+
+view South {
+  row @region Channel title=Region
+}`,
+      { rows }
+    );
+    expect(start.diagnostics).toEqual([]);
+    const { text } = exportViews(start.views, { rows, name: "Sales" });
+    // Region is written once, above the views that share it.
+    expect(text.match(/^row @region/gm)).toHaveLength(1);
+    const rebuilt = compileViews(text, { rows });
+    expect(rebuilt.diagnostics).toEqual([]);
+    expect(
+      rebuilt.views.map((view) =>
+        view.settings.charts.map((chart) => [chart.id, chart.layout])
+      )
+    ).toEqual(
+      start.views.map((view) =>
+        view.settings.charts.map((chart) => [chart.id, chart.layout])
+      )
+    );
+    expect(exportViews(rebuilt.views, { rows, name: "Sales" }).text).toBe(text);
+  });
+
   it("writes charts several views share once, and each view's changes", () => {
     const start = compileViews(SHARED, { rows });
     const { text } = exportViews(start.views, { rows, name: "Sales" });
