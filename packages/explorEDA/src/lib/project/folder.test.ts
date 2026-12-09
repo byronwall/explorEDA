@@ -257,6 +257,72 @@ describe("analysis text", () => {
   });
 });
 
+describe("analysis text with views on two queries", () => {
+  const titles = (view: { settings: { charts: { title?: string }[] } }) =>
+    view.settings.charts.map((chart) => chart.title);
+
+  it("keeps a sibling view's charts when the first view's query changes", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const [overview, aster] = folder.analyses[0]!.result.views;
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    // Aster in spring still reads customer-orders, whose fields item-lines
+    // names differently.
+    const { text } = exportAnalysisText(
+      [{ ...overview!, queryId: "item-lines" }, aster!],
+      context
+    );
+    const again = readAnalysisText(text, context);
+    expect(again.views[1]!.queryId).toBe("customer-orders");
+    expect(titles(again.views[1]!)).toEqual(titles(aster!));
+  });
+
+  it("keeps a calculation that only a sibling view's query can run", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    // item-lines has no orders.amount, so only the second view runs these.
+    const text = `eda query=item-lines
+dashboard "Orders"
+
+calc doubled = ["orders.amount"] * 2
+calc units = ["items.quantity"] + 0
+
+view Overview {
+  hist units title="Units"
+}
+
+view "Aster in spring" query=customer-orders bind.customer=C01 bind.from=2025-03-01 bind.until=2025-05-31 {
+  metric @spring-count count title=Orders
+  hist doubled title="Doubled order size"
+}
+`;
+    const read = readAnalysisText(text, context);
+    const calcs = (view: (typeof read.views)[number]) =>
+      view.settings.calculations.map((calc) => calc.resultColumnName);
+    // Each view keeps the calculations its own query can run.
+    expect(read.views.map(calcs)).toEqual([["units"], ["doubled"]]);
+    expect(read.views.map(titles)).toEqual([
+      ["Units"],
+      ["Orders", "Doubled order size"],
+    ]);
+    const saved = exportAnalysisText(read.views, context).text;
+    expect(saved).toContain('calc doubled = ["orders.amount"] * 2');
+    expect(saved).toContain('calc units = ["items.quantity"] + 0');
+    const again = readAnalysisText(saved, context);
+    expect(again.views.map(calcs)).toEqual([["units"], ["doubled"]]);
+    expect(again.views.map(titles)).toEqual(read.views.map(titles));
+    // The next save writes the same file.
+    expect(exportAnalysisText(again.views, context).text).toBe(saved);
+  });
+});
+
 describe("project files", () => {
   it("keeps paths inside the folder", () => {
     expect(normalizeProjectPath("data\\orders.csv")).toBe("data/orders.csv");
