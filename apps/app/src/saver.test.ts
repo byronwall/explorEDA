@@ -109,6 +109,81 @@ describe("FolderSaver", () => {
     expect(write).toHaveBeenCalledOnce();
   });
 
+  // What the app does when the folder watcher reports an outside edit.
+  const reloadAfterOutsideEdit = async (saver: FolderSaver, path: string) => {
+    const hold = saver.hold();
+    saver.cancel(path);
+    await saver.flush();
+    return hold;
+  };
+
+  it("drops a queued write when its file changes outside", async () => {
+    const files = memoryProjectFiles({ p: "P0", "a.eda": "A0" });
+    let release = () => {};
+    const write = files.write;
+    const saver = new FolderSaver(
+      {
+        ...files,
+        write: async (path, ...rest) => {
+          if (path === "p") {
+            await new Promise<void>((resolve) => (release = resolve));
+          }
+          await write(path, ...rest);
+        },
+      },
+      () => {},
+      0
+    );
+    saver.known("p", "P0");
+    saver.known("a.eda", "A0");
+    // A slow save holds the queue, and an Undo of the analysis waits in it.
+    saver.queue("p", "P1");
+    saver.queue("a.eda", "undo");
+    const first = saver.flush();
+    await Promise.resolve();
+    files.editOutside("a.eda", "outside");
+    const reload = reloadAfterOutsideEdit(saver, "a.eda");
+    release();
+    await Promise.all([first, reload]);
+    expect(files.snapshot()).toEqual({ p: "P1", "a.eda": "outside" });
+  });
+
+  it("keeps an outside edit that lands while a write is at the file", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0" });
+    let release = () => {};
+    const write = files.write;
+    const states: SaveState["status"][] = [];
+    const saver = new FolderSaver(
+      {
+        ...files,
+        // The request is on its way when the other program saves.
+        write: async (...args) => {
+          await new Promise<void>((resolve) => (release = resolve));
+          await write(...args);
+        },
+      },
+      (state) => states.push(state.status),
+      0
+    );
+    const conflicts: string[] = [];
+    saver.onConflict = (path) => conflicts.push(path);
+    saver.known("a.eda", "A0");
+    saver.queue("a.eda", "mine");
+    const flushed = saver.flush();
+    await Promise.resolve();
+    files.editOutside("a.eda", "outside");
+    release();
+    await flushed;
+    expect(files.snapshot()["a.eda"]).toBe("outside");
+    // The page is behind the file: the app reads the folder again.
+    expect(conflicts).toEqual(["a.eda"]);
+    expect(states.at(-1)).toBe("saved");
+    // Until it has, a later edit to the file can't write over it either.
+    saver.queue("a.eda", "mine again");
+    await saver.flush();
+    expect(files.snapshot()["a.eda"]).toBe("outside");
+  });
+
   it("reports a refused save with its file", async () => {
     const files = memoryProjectFiles({}, { refuse: () => true });
     let last: SaveState | undefined;
