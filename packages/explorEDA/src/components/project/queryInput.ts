@@ -2,7 +2,8 @@ import type { DatumObject } from "@/providers/DataLayerProvider";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { AnalysisEvaluation } from "@/types/AnalysisProject";
 
-const FIELD_TYPES = {
+/** The chart type each declared field type reads as. */
+export const FIELD_TYPES = {
   number: "numeric",
   string: "categorical",
   boolean: "boolean",

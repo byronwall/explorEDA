@@ -9,7 +9,6 @@ import type {
   AnalysisScalar,
   AnalysisSourceRow,
 } from "@/types/AnalysisProject";
-import type { datum } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import {
   aggregatedBy,
@@ -21,11 +20,43 @@ import {
   type DslChartResult,
   type DslDiagnostic,
 } from "@/lib/dsl";
-import { viewHeaders } from "@/lib/dsl/compile";
+import { viewHeaders, type DslCompileOptions } from "@/lib/dsl/compile";
+import { FIELD_TYPES } from "@/components/project/queryInput";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { encodeScalar } from "@/lib/dsl/paths";
 
 const BIND = "bind.";
+
+type QueryResult = Pick<DslCompileOptions, "rows" | "fields">;
+
+/**
+ * A query's rows and the fields it declares, which a result with no rows
+ * still has. Reading and writing both start here, so they agree on what a
+ * view can chart.
+ */
+function queryResult(
+  context: Pick<AnalysisTextContext, "project" | "tables">,
+  queryId: string,
+  bindings: Record<string, AnalysisScalar> = {}
+): Required<QueryResult> {
+  const evaluation = evaluateAnalysisQuery(
+    context.project,
+    context.tables,
+    queryId,
+    bindings
+  );
+  return {
+    rows: evaluation.rows.map((row) => row.data),
+    fields: evaluation.fields.map((field) => ({
+      name: field.id,
+      ...(field.type && field.type !== "unknown"
+        ? { type: FIELD_TYPES[field.type] }
+        : {}),
+    })),
+  };
+}
+
+const NO_RESULT: Required<QueryResult> = { rows: [], fields: [] };
 
 export interface AnalysisTextView {
   name: string;
@@ -117,7 +148,7 @@ export function readAnalysisText(
   const targets = analysisViewQueries(text, fallback);
   const headers = viewHeaders(parseDocument(text).declarations);
   const problems: DslDiagnostic[] = [];
-  const rowsFor = targets.map((target, index) => {
+  const resultFor = targets.map((target, index): QueryResult => {
     const line = headers[index]?.span.line ?? 1;
     const query = project.queries.find((item) => item.id === target.queryId);
     if (!query) {
@@ -134,15 +165,10 @@ export function readAnalysisText(
           ? `Use query=${project.queries.map((item) => item.id).join(", query=")}.`
           : "Add a source with path= so the analysis has rows.",
       });
-      return [];
+      return NO_RESULT;
     }
     try {
-      return evaluateAnalysisQuery(
-        project,
-        tables,
-        query.id,
-        target.bindings ?? {}
-      ).rows.map((row) => row.data);
+      return queryResult(context, query.id, target.bindings);
     } catch (error) {
       problems.push({
         severity: "error",
@@ -152,16 +178,20 @@ export function readAnalysisText(
         column: 1,
         length: 4,
       });
-      return [];
+      return NO_RESULT;
     }
   });
   const oneRowPer = (index: number) =>
     aggregatedBy(project, targets[index]?.queryId);
   const result = compileViews(
     text,
-    { rows: rowsFor[0] ?? [], name: context.name, oneRowPer: oneRowPer(0) },
+    {
+      ...(resultFor[0] ?? NO_RESULT),
+      name: context.name,
+      oneRowPer: oneRowPer(0),
+    },
     (index) => ({
-      rows: rowsFor[index] ?? [],
+      ...(resultFor[index] ?? NO_RESULT),
       name: context.name,
       oneRowPer: oneRowPer(index),
     })
@@ -223,31 +253,23 @@ export function exportAnalysisText(
   }
   // Each view is written against its own query's rows: a sibling view's
   // query may name the same data differently, or lack it.
-  const results = new Map<string, Array<Record<string, datum>>>();
-  const rowsOf = (view: AnalysisTextView) => {
+  const results = new Map<string, QueryResult>();
+  const resultOf = (view: AnalysisTextView) => {
     const key = JSON.stringify([view.queryId, view.bindings ?? {}]);
     if (!results.has(key)) {
       try {
-        results.set(
-          key,
-          evaluateAnalysisQuery(
-            context.project,
-            context.tables,
-            view.queryId,
-            view.bindings ?? {}
-          ).rows.map((row) => row.data)
-        );
+        results.set(key, queryResult(context, view.queryId, view.bindings));
       } catch {
-        results.set(key, []);
+        results.set(key, NO_RESULT);
       }
     }
     return results.get(key)!;
   };
   const exported = exportViews(
     views.map((view) => ({ name: view.name, settings: view.settings })),
-    { rows: rowsOf(first), name: context.name },
+    { ...resultOf(first), name: context.name },
     (index) => ({
-      rows: rowsOf(views[index]!),
+      ...resultOf(views[index]!),
       source: views[index]!.queryId,
     })
   );

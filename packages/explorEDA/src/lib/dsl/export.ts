@@ -1,10 +1,9 @@
-import { buildFieldProfiles } from "@/lib/fieldProfiles";
 import type { datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { FieldSettings } from "@/lib/fieldSettings";
 import type { GridSettings, SavedChartSettings } from "@/types/SavedDataTypes";
-import { compileDocument } from "./compile";
+import { compileDocument, rowFieldTypes, type DslField } from "./compile";
 import { normalizeChart } from "./normalize";
 import {
   diffPaths,
@@ -25,6 +24,8 @@ import { FIELD_SETTING_WORDS, GRID_SETTING_WORDS } from "./settingKeys";
 export interface DslExportOptions {
   /** The rows the dashboard shows; text is checked against their fields. */
   rows: Array<Record<string, datum>>;
+  /** The fields the rows have, as `compileDocument` takes them. */
+  fields?: readonly DslField[];
 }
 
 export interface DslExportResult {
@@ -395,10 +396,7 @@ export function exportParts(
   options: DslExportOptions
 ): DslExportParts {
   const omitted: string[] = [];
-  const profiles = buildFieldProfiles(options.rows);
-  const types = Object.fromEntries(
-    profiles.map((profile) => [profile.name, profile.dataType])
-  );
+  const types = rowFieldTypes(options.rows, options.fields);
   const calcNames = new Set(
     settings.calculations.map((calc) => calc.resultColumnName)
   );
@@ -512,10 +510,7 @@ export function exportParts(
     };
   });
   // Shared definitions keep their IDs, so charts can point at them.
-  const known = new Set([
-    ...profiles.map((profile) => profile.name),
-    ...calcNames,
-  ]);
+  const known = new Set([...Object.keys(types), ...calcNames]);
   const scaleHeads = settings.colorScales.map((scale) => {
     const field =
       scale.sourceField && known.has(scale.sourceField)
@@ -546,7 +541,11 @@ export function exportParts(
   ].join("\n");
   const base = compileDocument(
     skeleton,
-    { rows: options.rows, geometryAssets: settings.geometryAssets },
+    {
+      rows: options.rows,
+      fields: options.fields,
+      geometryAssets: settings.geometryAssets,
+    },
     { keepIncomplete: true }
   );
   const record = (value: unknown) => value as Record<string, unknown>;

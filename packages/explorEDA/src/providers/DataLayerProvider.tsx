@@ -443,7 +443,9 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
   data: T[],
   fieldGetter?: (name: string) => Record<IdType, datum>,
   charts?: ChartSettings[],
-  localSelections = false
+  localSelections = false,
+  /** Fields the rows are known to have, even when none holds a value. */
+  fieldNames: Iterable<string> = []
 ): Partial<DataLayerState<T>> {
   const { dataWithIds, emptyColumn } = initializeData(data);
   const newCrossFilter = new CrossfilterWrapper<T & HasId>(
@@ -468,7 +470,7 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
     crossfilterWrapper: newCrossFilter,
     charts: charts ?? [],
     colorScales: [],
-    calculationManager: new CalculationManager<T>(dataWithIds),
+    calculationManager: new CalculationManager<T>(dataWithIds, [], fieldNames),
     calculations: [],
   };
 }
@@ -552,7 +554,8 @@ const getInitialStoreState = <T extends DatumObject>(
     runtimeData,
     undefined,
     undefined,
-    initProps?.localSelections
+    initProps?.localSelections,
+    fieldNames
   );
   const fieldProfiles = buildFieldProfiles(
     runtimeData,
@@ -722,7 +725,8 @@ const createDataLayerStore = <T extends DatumObject>(
           runtimeData,
           get().getColumnData,
           undefined,
-          get().localSelections
+          get().localSelections,
+          fieldNames
         );
         const fieldProfiles = buildFieldProfiles(
           runtimeData,
@@ -848,7 +852,8 @@ const createDataLayerStore = <T extends DatumObject>(
         );
         const nextManager = new CalculationManager(
           nextData.dataWithIds,
-          get().calculations
+          get().calculations,
+          get().fieldNames
         );
         set((state) => ({
           fieldSettings: nextFieldSettingsMap,
@@ -1413,7 +1418,8 @@ const createDataLayerStore = <T extends DatumObject>(
           runtimeData,
           undefined,
           undefined,
-          get().localSelections
+          get().localSelections,
+          get().fieldNames
         );
         const nextData = next.data;
         const nextCrossfilter = next.crossfilterWrapper;
@@ -1431,7 +1437,8 @@ const createDataLayerStore = <T extends DatumObject>(
         );
         const calculationManager = new CalculationManager(
           nextData,
-          calculations
+          calculations,
+          get().fieldNames
         );
         const fieldProfiles = buildFieldProfiles(
           runtimeData,

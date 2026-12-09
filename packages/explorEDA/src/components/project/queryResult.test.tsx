@@ -89,11 +89,18 @@ describe("a view of a query result", () => {
         onProjectChange={() => {}}
       />
     );
-    expect(await screen.findByText("Doubled order size")).toBeTruthy();
+    // The page shows the view, with every chart and its calculation.
+    expect(screen.getByText("One customer's orders")).toBeTruthy();
+    const shown = handle.current!.getSettings();
+    expect(shown.charts.map((chart) => chart.title)).toEqual([
+      "Revenue",
+      "Doubled order size",
+      "By channel",
+    ]);
     // The page and the file agree: what the page would save is what the
     // file reader builds from the same text.
     const live = exportAnalysisText(
-      [{ ...view, settings: handle.current!.getSettings() }],
+      [{ ...view, settings: shown }],
       context
     ).text;
     expect(live).toContain('calc doubled = ["orders.amount"] * 2');
