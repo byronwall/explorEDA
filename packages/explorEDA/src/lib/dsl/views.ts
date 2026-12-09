@@ -277,9 +277,13 @@ export function exportViews(
         ...part.context,
         ...viewCharts(part),
         ...part.layout,
-        // A view body with no charts reads as every shared chart; an empty
-        // layout keeps a view with none empty.
-        ...(!part.charts.length && !part.layout.length && library.length
+        // A view body that names no shared chart, by line or layout, reads
+        // as every shared chart. An empty layout keeps them out of a view
+        // that shows none: one with no charts, or with only its own charts
+        // at explicit positions, which overlapping charts are written with.
+        ...(!part.layout.length &&
+        library.length &&
+        !part.charts.some((chart) => shared.has(chart.id))
           ? ["layout {", "}"]
           : []),
       ].map((line) => `  ${line}`),
