@@ -205,7 +205,8 @@ export function ProjectWorkspace({
   // left. The host keeps them while the folder reloads under it.
   const [draft, setDraftState] = useState<ExploreDraft | undefined>(() => {
     const kept = exploreMemory?.current;
-    // A draft made for a query that has since changed on disk starts over.
+    // A draft made for a query, or for fields, that have since changed on
+    // disk starts over: a renamed column leaves the query's text as it was.
     return kept &&
       kept.source === selected.source &&
       kept.query === ownQuery(folder.project, kept.source)

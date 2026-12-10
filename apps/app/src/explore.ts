@@ -4,14 +4,15 @@ import {
   type AnalysisSourceRow,
   type AnalysisView,
 } from "exploreda";
+import { evaluateAnalysisQuery } from "exploreda/analysis";
 
 /** The ID of the unsaved view that explores a source. */
 export const exploreId = (sourceId: string) => `explore:${sourceId}`;
 
 /**
  * What changed in an explored source's unsaved view: its charts, filters,
- * inputs, and inspection. It holds only while the source's query is as it
- * was, so `query` keeps that query's text to compare.
+ * inputs, and inspection. It holds only while the source's query and the
+ * fields it gives are as they were, so `query` keeps them to compare.
  */
 export interface ExploreDraft {
   source: string;
@@ -19,9 +20,34 @@ export interface ExploreDraft {
   view: Partial<AnalysisView>;
 }
 
-/** The source's own query as text, to tell when it changed. */
+/**
+ * The fields the source's query gives. They come from empty tables, so a
+ * query with no rows, or one that waits on an input, still has them.
+ */
+function outputFields(project: AnalysisProject, sourceId: string) {
+  const empty = Object.fromEntries(
+    project.sources.map((source) => [source.id, []])
+  );
+  try {
+    return evaluateAnalysisQuery(project, empty, sourceId).fields;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The source's own query and the fields it gives, as text, to tell when
+ * either changed. A column renamed outside the app keeps the query's text
+ * but changes its fields.
+ */
 export const ownQuery = (project: AnalysisProject, sourceId: string) =>
-  JSON.stringify(project.queries.find((query) => query.id === sourceId));
+  JSON.stringify({
+    query: project.queries.find((query) => query.id === sourceId),
+    fields: outputFields(project, sourceId).map((field) => [
+      field.id,
+      field.type,
+    ]),
+  });
 
 /**
  * Dashboard text for exploring one source: the summary of every field
@@ -68,16 +94,15 @@ export function exploreView(
     readAnalysisText(text, { project, tables: from, defaultQueryId: sourceId })
       .views[0]?.settings;
   let settings = read(tables);
-  // A table with no rows still lists its declared fields: they come from
+  // A query with no rows still lists the fields it gives: they come from
   // one empty row, while the view itself reads the real rows.
+  const fields = outputFields(project, sourceId);
   if (
     settings &&
     !settings.charts.some((chart) => chart.type === "data-table") &&
-    source.fields.length
+    fields.length
   ) {
-    const empty = Object.fromEntries(
-      source.fields.map((field) => [field.id, null])
-    );
+    const empty = Object.fromEntries(fields.map((field) => [field.id, null]));
     settings = read({ ...tables, [sourceId]: [empty] }) ?? settings;
   }
   return settings
