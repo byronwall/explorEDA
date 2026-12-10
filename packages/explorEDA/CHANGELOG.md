@@ -1,5 +1,18 @@
 # exploreda
 
+## 0.8.0
+
+### Minor Changes
+
+- 196edf2: onStateChange now gets a second argument, { cause }: "layout" when the chart grid only lifted charts into empty rows of the settings it was given, "edit" otherwise, so a host can keep such reports out of its undo history. ExplorEdaProject takes fixedQuery to name a view's query without offering another, and a calculation formula you typed but did not apply now survives a settings change such as an undo.
+
+### Patch Changes
+
+- 5943187: Bad quoted values in dashboard text, such as `map=West:"#34"x` or `sum("Revenue"x)`, now show a problem on their line instead of crashing `exploreda-dsl check` and the MCP tools. PNG and SVG export now keeps data-URI fonts whole and skips a font with an unreadable `url()`.
+- 3832870: Map categories opens a large saved mapping much faster, because it no longer parses the formula again. Checkboxes now follow the theme in light and dark mode, and the Map categories header box shows a partial state when only some values are selected.
+- 0240b64: Saves no longer write over a file another program changed: each write names the text it replaces, and the file adapters and the server refuse it with a conflict when the file holds other text. Saved analyses now reopen with every view's charts and calculations, including views on a second query, a query that returns no rows, and a view with only its own charts.
+- b7bad2a: The folder app no longer crashes when you choose Start this view's charts over. The view now keeps its calculations, color scales, field settings, and grouped summaries, and the button is replaced by an explanation when the query can't run them.
+
 ## 0.7.0
 
 ### Minor Changes
