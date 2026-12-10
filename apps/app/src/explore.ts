@@ -90,22 +90,12 @@ export function exploreView(
   if (!source || !project.queries.some((query) => query.id === sourceId)) {
     return undefined;
   }
-  const text = exploreText(sourceId, source.name);
-  const read = (from: typeof tables) =>
-    readAnalysisText(text, { project, tables: from, defaultQueryId: sourceId })
-      .views[0]?.settings;
-  let settings = read(tables);
-  // A query with no rows still lists the fields it gives: they come from
-  // one empty row, while the view itself reads the real rows.
-  const fields = outputFields(project, sourceId);
-  if (
-    settings &&
-    !settings.charts.some((chart) => chart.type === "data-table") &&
-    fields.length
-  ) {
-    const empty = Object.fromEntries(fields.map((field) => [field.id, null]));
-    settings = read({ ...tables, [sourceId]: [empty] }) ?? settings;
-  }
+  // The compiler lists the query's fields even when it returns no rows.
+  const settings = readAnalysisText(exploreText(sourceId, source.name), {
+    project,
+    tables,
+    defaultQueryId: sourceId,
+  }).views[0]?.settings;
   return settings
     ? {
         id: exploreId(sourceId),

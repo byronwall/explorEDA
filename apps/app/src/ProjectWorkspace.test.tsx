@@ -281,6 +281,26 @@ query @sales "Sales" glyph=S {
       ),
     ].map((header) => header.textContent);
 
+  it("lists the query's fields in Rows when the query returns no rows", async () => {
+    openApp({
+      "data/sales.csv": SALES,
+      "exploreda.eda": `project @shop
+
+source @sales path=data/sales.csv
+
+query @sales "Sales" glyph=S {
+  source sales
+  filter @chosen sales.customer = $customer
+}
+
+param @customer string required
+`,
+    });
+    await explore("Sales");
+    await screen.findByText("Fields");
+    expect(rowsColumns().join(" ")).toMatch(/revenue/i);
+  });
+
   it("starts a draft over when a column it reads is renamed outside the app", async () => {
     const memory = openApp({
       "data/sales.csv": SALES,
