@@ -240,4 +240,21 @@ describe("FolderSaver", () => {
     expect(write).not.toHaveBeenCalled();
     expect(states).toEqual([]);
   });
+
+  // The page knows a file in the form it writes, which drops comments and
+  // spacing a person added by hand. The file's own text decides a conflict.
+  it("saves an edit to a file written by hand, and to a missing file", async () => {
+    const files = memoryProjectFiles({ "a.eda": "# note\nA0\n" });
+    const conflicts: string[] = [];
+    const saver = new FolderSaver(files, () => {}, 0);
+    saver.onConflict = (path) => conflicts.push(path);
+    saver.known("a.eda", "A0\n", "# note\nA0\n");
+    saver.known("p.eda", "", undefined);
+    saver.queue("a.eda", "A1\n");
+    saver.queue("p.eda", "P1\n");
+    await saver.flush();
+    expect(conflicts).toEqual([]);
+    expect(files.snapshot()["a.eda"]).toBe("A1\n");
+    expect(files.snapshot()["p.eda"]).toBe("P1\n");
+  });
 });
