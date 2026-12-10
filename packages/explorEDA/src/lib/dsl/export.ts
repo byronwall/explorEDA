@@ -1,10 +1,9 @@
-import { buildFieldProfiles } from "@/lib/fieldProfiles";
 import type { datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { FieldSettings } from "@/lib/fieldSettings";
 import type { GridSettings, SavedChartSettings } from "@/types/SavedDataTypes";
-import { compileDocument } from "./compile";
+import { compileDocument, rowFieldTypes, type DslField } from "./compile";
 import { normalizeChart } from "./normalize";
 import {
   diffPaths,
@@ -25,6 +24,8 @@ import { FIELD_SETTING_WORDS, GRID_SETTING_WORDS } from "./settingKeys";
 export interface DslExportOptions {
   /** The rows the dashboard shows; text is checked against their fields. */
   rows: Array<Record<string, datum>>;
+  /** The fields the rows have, as `compileDocument` takes them. */
+  fields?: readonly DslField[];
 }
 
 export interface DslExportResult {
@@ -316,7 +317,7 @@ export interface DslExportParts {
   /** The `dashboard name=` line. */
   name: string;
   /** Field settings, calculations, color scales, and grouped summaries. */
-  shared: string[][];
+  shared: DslSharedPart[];
   /** The grid, the Rows view, and the charts. */
   view: string[][];
   /** The Rows view and workspace filter lines. */
@@ -326,6 +327,33 @@ export interface DslExportParts {
   /** The layout block. */
   layout: string[];
   omitted: string[];
+}
+
+/** One shared definition's lines, so views' definitions can merge. */
+export interface DslSharedPart {
+  kind: (typeof SHARED_KINDS)[number];
+  /** The field, calculation, scale, or summary the lines define. */
+  name: string;
+  lines: string[];
+}
+
+/**
+ * The order shared definitions are written in: source fields; calculations
+ * and their settings; color scales and grouped summaries.
+ */
+const SHARED_KINDS = ["field", "calc", "calcField", "scale", "group"] as const;
+
+/** Shared definitions as the blocks the text shows, a blank line between. */
+export function sharedBlocks(parts: DslSharedPart[]): string[][] {
+  const lines = (...kinds: DslSharedPart["kind"][]) =>
+    kinds.flatMap((kind) =>
+      parts.filter((part) => part.kind === kind).flatMap((part) => part.lines)
+    );
+  return [
+    lines("field"),
+    lines("calc", "calcField"),
+    lines("scale", "group"),
+  ].filter((block) => block.length);
 }
 
 /** One chart's declaration, in pieces, so views can share charts. */
@@ -354,7 +382,7 @@ export function exportDocument(
   const parts = exportParts(settings, options);
   const blocks = [
     [parts.name, ...(parts.view[0] ?? [])],
-    ...parts.shared,
+    ...sharedBlocks(parts.shared),
     ...parts.view.slice(1),
   ].filter((block) => block.length);
   return {
@@ -368,10 +396,7 @@ export function exportParts(
   options: DslExportOptions
 ): DslExportParts {
   const omitted: string[] = [];
-  const profiles = buildFieldProfiles(options.rows);
-  const types = Object.fromEntries(
-    profiles.map((profile) => [profile.name, profile.dataType])
-  );
+  const types = rowFieldTypes(options.rows, options.fields);
   const calcNames = new Set(
     settings.calculations.map((calc) => calc.resultColumnName)
   );
@@ -394,7 +419,10 @@ export function exportParts(
     workspace.push(`theme ${settings.theme.id}`);
   }
 
-  const fieldLines = (names: string[]) =>
+  const fieldParts = (
+    names: string[],
+    kind: "field" | "calcField"
+  ): DslSharedPart[] =>
     names.flatMap((field) => {
       const value = settings.fieldSettings?.[field];
       if (!value || !Object.keys(value).length) {
@@ -423,11 +451,16 @@ export function exportParts(
           `${word}=${typeof item === "string" ? encodeValue(item) : item}`,
         ];
       });
-      return block(`field ${encodeScalar(field)}`, pairs);
+      const lines = block(`field ${encodeScalar(field)}`, pairs);
+      return lines.length ? [{ kind, name: field, lines }] : [];
     });
   const sourceSettings = Object.keys(settings.fieldSettings ?? {}).filter(
     (field) => !calcNames.has(field)
   );
+  const sourceFieldParts = fieldParts(sourceSettings, "field");
+  const calcFieldParts = fieldParts([...calcNames], "calcField");
+  const linesOf = (parts: DslSharedPart[]) =>
+    parts.flatMap((part) => part.lines);
   const calcLines = settings.calculations.flatMap((calc) => [
     `calc ${IDENTIFIER.test(calc.resultColumnName) ? calc.resultColumnName : JSON.stringify(calc.resultColumnName)} = ${calc.expression.replace(/\s*\n\s*/g, " ")}`,
   ]);
@@ -477,10 +510,7 @@ export function exportParts(
     };
   });
   // Shared definitions keep their IDs, so charts can point at them.
-  const known = new Set([
-    ...profiles.map((profile) => profile.name),
-    ...calcNames,
-  ]);
+  const known = new Set([...Object.keys(types), ...calcNames]);
   const scaleHeads = settings.colorScales.map((scale) => {
     const field =
       scale.sourceField && known.has(scale.sourceField)
@@ -501,9 +531,9 @@ export function exportParts(
   );
   const skeleton = [
     ...workspace,
-    ...fieldLines(sourceSettings),
+    ...linesOf(sourceFieldParts),
     ...calcLines,
-    ...fieldLines([...calcNames]),
+    ...linesOf(calcFieldParts),
     ...scaleHeads,
     ...groupHeads,
     "rows",
@@ -511,7 +541,11 @@ export function exportParts(
   ].join("\n");
   const base = compileDocument(
     skeleton,
-    { rows: options.rows, geometryAssets: settings.geometryAssets },
+    {
+      rows: options.rows,
+      fields: options.fields,
+      geometryAssets: settings.geometryAssets,
+    },
     { keepIncomplete: true }
   );
   const record = (value: unknown) => value as Record<string, unknown>;
@@ -521,21 +555,33 @@ export function exportParts(
       .flatMap((key) =>
         diffPaths(record(built)[key], record(next)[key], [key])
       );
-  const scaleLines = settings.colorScales.flatMap((scale, index) => {
+  const scaleParts = settings.colorScales.map((scale, index): DslSharedPart => {
     const built = base.settings.colorScales.find(
       (item) => item.id === scale.id
     );
-    return block(
-      scaleHeads[index]!,
-      diffRecord(built ?? {}, scale, ["id"]).map((pair) =>
-        toWord("", pair, built)
-      )
-    );
+    return {
+      kind: "scale",
+      name: scale.id,
+      lines: block(
+        scaleHeads[index]!,
+        diffRecord(built ?? {}, scale, ["id"]).map((pair) =>
+          toWord("", pair, built)
+        )
+      ),
+    };
   });
-  const groupLines = (settings.aggregates ?? []).flatMap((spec, index) => {
-    const built = base.settings.aggregates?.find((item) => item.id === spec.id);
-    return block(groupHeads[index]!, diffRecord(built ?? {}, spec, ["id"]));
-  });
+  const groupParts = (settings.aggregates ?? []).map(
+    (spec, index): DslSharedPart => {
+      const built = base.settings.aggregates?.find(
+        (item) => item.id === spec.id
+      );
+      return {
+        kind: "group",
+        name: spec.id,
+        lines: block(groupHeads[index]!, diffRecord(built ?? {}, spec, ["id"])),
+      };
+    }
+  );
   // The Rows view reads like a table: where. filters and column lines.
   const rows = settings.rowsSettings;
   const rowsFilters = rows?.filters.length
@@ -643,10 +689,18 @@ export function exportParts(
   return {
     name: workspace[0]!,
     shared: [
-      fieldLines(sourceSettings),
-      [...calcLines, ...fieldLines([...calcNames])],
-      [...scaleLines, ...groupLines],
-    ].filter((block) => block.length),
+      ...sourceFieldParts,
+      ...settings.calculations.map(
+        (calc, index): DslSharedPart => ({
+          kind: "calc",
+          name: calc.resultColumnName,
+          lines: [calcLines[index]!],
+        })
+      ),
+      ...calcFieldParts,
+      ...scaleParts,
+      ...groupParts,
+    ],
     // The grid line rides with the name in a single-view export.
     view: [
       workspace.slice(1),

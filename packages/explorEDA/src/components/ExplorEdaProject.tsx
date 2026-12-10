@@ -16,6 +16,7 @@ import {
 } from "./ExplorEda";
 import type {
   AnalysisProject,
+  AnalysisScalar,
   AnalysisSourceRow,
   AnalysisView,
 } from "@/types/AnalysisProject";
@@ -50,6 +51,17 @@ export interface ExplorEdaProjectHandle extends ExplorEdaHandle {
    * `ExplorEdaHandle` ref fits.
    */
   openSchema?: (focus?: { sourceId?: string; viewId?: string }) => void;
+  /**
+   * The query inputs and settings on screen, both from the last query
+   * result that finished. While a changed input still runs, the view's
+   * `bindings` hold the new value and the charts still show the old one,
+   * so a host that saves what is on screen reads both from here. Before
+   * any result has finished, these are the view's own.
+   */
+  getShown?: () => {
+    bindings?: Record<string, AnalysisScalar>;
+    settings: SavedDataStructure;
+  };
 }
 
 export interface ExplorEdaProjectChange {
@@ -281,8 +293,8 @@ export const ExplorEdaProject = forwardRef<
 
   useImperativeHandle(
     ref,
-    () => ({
-      getSettings: () => {
+    () => {
+      const getSettings = () => {
         if (settings && !settingsCompatible) {
           return settings;
         }
@@ -293,16 +305,34 @@ export const ExplorEdaProject = forwardRef<
           throw new Error("Workspace settings are not ready.");
         }
         return reported(chartRef.current.getSettings());
-      },
-      openSchema: openDiagram,
-      exportChartPng: (chartId, options) =>
-        chartRef.current
-          ? chartRef.current.exportChartPng(chartId, options)
-          : Promise.reject(new Error("Chart is not rendered.")),
-    }),
+      };
+      return {
+        getSettings,
+        getShown: () => ({
+          // A view without inputs runs with none, and has none to report.
+          bindings:
+            appliedBindings === EMPTY_BINDINGS
+              ? undefined
+              : (appliedBindings ?? shownView.bindings),
+          settings: getSettings(),
+        }),
+        openSchema: openDiagram,
+        exportChartPng: (chartId, options) =>
+          chartRef.current
+            ? chartRef.current.exportChartPng(chartId, options)
+            : Promise.reject(new Error("Chart is not rendered.")),
+      };
+    },
     // reported reads keysById and declared, listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keysById, declared, settings, settingsCompatible]
+    [
+      keysById,
+      declared,
+      settings,
+      settingsCompatible,
+      appliedBindings,
+      shownView.bindings,
+    ]
   );
 
   const update = (nextProject: AnalysisProject, nextView: AnalysisView) => {

@@ -3,6 +3,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { textVersion } from "../lib/project/files";
 import { nodeProjectFiles } from "../node/projectFiles";
 import { memorySecretStore } from "../node/secrets";
 import { writeContractSqlite } from "./sources/fixtures/sqliteContract";
@@ -115,6 +116,28 @@ describe("local server", () => {
     expect(
       (await get("/api/file?path=../escape.eda", auth, "PUT", "x")).status
     ).toBe(403);
+    // A save names the text the page read; the file holds other text now.
+    const stale = await get(
+      "/api/file?path=sales.eda",
+      { ...auth, "x-exploreda-if-version": textVersion("row region\n") },
+      "PUT",
+      "mine\n"
+    );
+    expect(stale.status).toBe(409);
+    expect(JSON.parse(stale.body).code).toBe("conflict");
+    expect(readFileSync(path.join(root, "sales.eda"), "utf8")).toBe(
+      "hist revenue\n"
+    );
+    expect(
+      (
+        await get(
+          "/api/file?path=sales.eda",
+          { ...auth, "x-exploreda-if-version": textVersion("hist revenue\n") },
+          "PUT",
+          "mine\n"
+        )
+      ).status
+    ).toBe(200);
     expect((await get("/api/file?path=sales.eda", auth, "DELETE")).status).toBe(
       200
     );

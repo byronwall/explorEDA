@@ -27,15 +27,27 @@ export class CalculationManager<T extends DatumObject> {
   private results = new Map<string, Map<number, datum>>();
   private errors = new Map<string, Map<number, string>>();
 
+  private fieldNames: string[];
+
   constructor(
     private data: (T & HasId)[],
-    calculations: CalculationDefinition[] = []
+    calculations: CalculationDefinition[] = [],
+    /**
+     * Fields the rows are known to have, such as a query's output. A
+     * calculation may name one even when no row holds it, as when the
+     * query returns no rows.
+     */
+    fieldNames: Iterable<string> = []
   ) {
+    this.fieldNames = [...fieldNames];
     this.setCalculations(calculations);
   }
 
   setCalculations(calculations: CalculationDefinition[]): Set<string> {
-    const sourceFields = new Set(this.data.flatMap((row) => Object.keys(row)));
+    const sourceFields = new Set(this.fieldNames);
+    for (const row of this.data) {
+      for (const field of Object.keys(row)) sourceFields.add(field);
+    }
     const names = calculations.map((calc) => calc.resultColumnName);
     for (const name of names) {
       if (!name.trim()) throw new Error("Enter a result column name");

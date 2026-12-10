@@ -289,12 +289,20 @@ export function ProjectWorkspace({
   useEffect(() => {
     const initial = { project: folder.project, views: folderViews(folder) };
     for (const analysis of folder.analyses) {
-      saver.known(analysis.path, fileText(analysis.path, initial));
+      saver.known(
+        analysis.path,
+        fileText(analysis.path, initial),
+        analysis.text
+      );
     }
     // Missing project text that would say nothing new stays unwritten.
-    saver.known(projectPath, fileText(projectPath, initial));
+    saver.known(
+      projectPath,
+      fileText(projectPath, initial),
+      folder.projectText
+    );
     for (const item of folder.notebooks) {
-      saver.known(item.path, item.text);
+      saver.known(item.path, item.text, item.text);
     }
     // A reload held the saver until this workspace showed what it read.
     saver.release(hold);
@@ -600,11 +608,18 @@ export function ProjectWorkspace({
     : undefined;
   const saveExplored = () => {
     if (!view || !source) return;
-    const settings = workspace.current?.getSettings() ?? view.settings;
+    // The inputs and charts on screen, from one finished query result: an
+    // input that still runs isn't drawn yet, so it isn't saved either.
+    const shown = workspace.current?.getShown?.() ?? view;
     const name = savedName(source.name, names.values());
     // Written against the project as it is now; the project's own text
     // saves through the saver, as any edit does.
-    void actions.openView({ ...view, settings }, name, undefined, project);
+    void actions.openView(
+      { ...view, bindings: shown.bindings, settings: shown.settings },
+      name,
+      undefined,
+      project
+    );
   };
   const exploreHead = source && (
     <div className="app-explore-head">

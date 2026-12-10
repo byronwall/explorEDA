@@ -46,7 +46,7 @@ import {
   type FindingDefinition,
   type MetricFinding,
 } from "@/lib/notebook/findings";
-import { parseDateText } from "@/lib/valueParsing";
+import { isMissingValue, parseDateText } from "@/lib/valueParsing";
 import { parsePath, setPath } from "./paths";
 import { canonicalPattern } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { settingWords } from "./schema";
@@ -123,9 +123,46 @@ export interface DslCompileResult {
   complete: boolean;
 }
 
+/** A field the host knows its rows have, such as one a query declares. */
+export interface DslField {
+  name: string;
+  /** Its type, used when no row holds a value to read one from. */
+  type?: DataType;
+}
+
+/**
+ * Each field's type. A type is read from the rows' values; a declared type
+ * stands in only for a field no row holds a value for. So text for a result
+ * with no rows builds the same charts and calculations as with rows.
+ */
+export function rowFieldTypes(
+  rows: Array<Record<string, datum>>,
+  fields: readonly DslField[] = []
+): Record<string, DataType> {
+  const declared: Record<string, DataType> = {};
+  for (const { name, type } of fields) {
+    if (type && rows.every((row) => isMissingValue(row[name]))) {
+      declared[name] = type;
+    }
+  }
+  return Object.fromEntries(
+    buildFieldProfiles(
+      rows,
+      declared,
+      fields.map((field) => field.name)
+    ).map((profile) => [profile.name, profile.dataType])
+  );
+}
+
 export interface DslCompileOptions {
   /** The source rows the dashboard will show. They stay with the host. */
   rows: Array<Record<string, datum>>;
+  /**
+   * The fields the rows have, when the host knows them apart from the rows,
+   * as a query declares its output. Without them, the fields are the ones
+   * the rows hold, and rows that number zero have none.
+   */
+  fields?: readonly DslField[];
   /** Name the host gives its rows, checked against a `source` line. */
   sourceName?: string;
   /** Dashboard name when the text has no `dashboard name=` line. */
@@ -508,9 +545,7 @@ export function compileDocument(
   }
 
   const rows = options.rows;
-  const inferred = Object.fromEntries(
-    buildFieldProfiles(rows).map((profile) => [profile.name, profile.dataType])
-  );
+  const inferred = rowFieldTypes(rows, options.fields);
   const sourceFields = Object.keys(inferred);
   const sourceSet = new Set(sourceFields);
 
@@ -996,6 +1031,34 @@ export function compileDocument(
     }
     try {
       const expression = parseExpression(rewritten.text);
+      // A bracket reference, such as ["orders.amount"], names a field too.
+      // Each calculation is checked by itself, so one that this view's rows
+      // can't run leaves the others running.
+      const missing = expression.dependencies.filter(
+        (field) =>
+          !sourceSet.has(field) &&
+          !calcNames.has(field) &&
+          field !== ROW_ID_FIELD
+      );
+      if (missing.length) {
+        skippedCalcs.add(name);
+        for (const field of missing) {
+          const near = closestName(field, knownNames());
+          report(
+            "error",
+            "calculation-skipped",
+            span,
+            `${subject} uses ${field}, which is not a field, alias, or calculation, so it was skipped.`,
+            {
+              subject,
+              suggestion: near
+                ? `Did you mean ${near}?`
+                : "Name a source field, an alias, or another calculation.",
+            }
+          );
+        }
+        continue;
+      }
       parsedCalcs.set(name, {
         declaration,
         expression: rewritten.text,
@@ -1161,7 +1224,7 @@ export function compileDocument(
   // Evaluate with the native engine on the converted rows, like the app does.
   const runtimeRows = applyFieldSettings(rows, fieldSettings, inferred);
   const { dataWithIds } = initializeData(runtimeRows);
-  const manager = new CalculationManager(dataWithIds);
+  const manager = new CalculationManager(dataWithIds, [], sourceFields);
   const columns = new Map<string, Record<number, datum>>();
   try {
     manager.setCalculations(

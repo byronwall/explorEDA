@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ProjectFiles } from "@/lib/project/files";
+import { textVersion, type ProjectFiles } from "@/lib/project/files";
 
 /**
  * What every project file adapter must do. `create` makes an adapter over
@@ -44,6 +44,24 @@ export function projectFilesContract(
         code: "refused",
       });
     }
+  });
+
+  it("refuses a write when the file changed since the version given", async () => {
+    const files = await create({ "a.eda": "one\n" });
+    await files.write("a.eda", "two\n", textVersion("one\n"));
+    // Another program's text is there now, not the text the caller read.
+    await expect(
+      files.write("a.eda", "three\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(await files.read("a.eda")).toBe("two\n");
+    // A save that already landed is not a conflict when sent again.
+    await files.write("a.eda", "two\n", textVersion("one\n"));
+    // A file that should be there but isn't was removed by someone else.
+    await expect(
+      files.write("gone.eda", "x\n", textVersion("was here\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    await files.write("new.eda", "x\n", textVersion(undefined));
+    expect(await files.list()).toEqual(["a.eda", "new.eda"]);
   });
 
   it("removes files", async () => {

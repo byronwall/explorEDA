@@ -248,21 +248,17 @@ export function App({
   // and read the folder again.
   useEffect(() => {
     let reloading = Promise.resolve();
-    const stop = files.watch?.((paths, by) => {
-      const changed = paths.filter((path) => {
-        const asked = ownSnapshots.current.get(path);
-        if (asked !== undefined && Date.now() - asked < 10_000) {
-          ownSnapshots.current.delete(path);
-          return false;
-        }
-        return affectsProject(path);
-      });
-      if (!changed.length) {
-        return;
+    const outside = (changed: string[], by?: string) => {
+      // At once, so a write of these files that waits behind a slow save,
+      // or behind a reload still under way, never starts.
+      for (const path of changed) {
+        saver.cancel(path);
       }
       reloading = reloading.then(async () => {
         // The new workspace releases the saver once it mounts.
         const hold = saver.hold();
+        // Again: a reload that just ended read these files before they
+        // changed, and its workspace took that text as what they hold.
         for (const path of changed) {
           saver.cancel(path);
         }
@@ -297,8 +293,27 @@ export function App({
       // A read that failed leaves the page as it was; the next change on
       // disk reads the folder again.
       reloading = reloading.catch(() => {});
+    };
+    // A save the folder refused, because its file changed first, is an
+    // outside edit the watcher hasn't reported yet.
+    saver.onConflict = (path) => outside([path]);
+    const stop = files.watch?.((paths, by) => {
+      const changed = paths.filter((path) => {
+        const asked = ownSnapshots.current.get(path);
+        if (asked !== undefined && Date.now() - asked < 10_000) {
+          ownSnapshots.current.delete(path);
+          return false;
+        }
+        return affectsProject(path);
+      });
+      if (changed.length) {
+        outside(changed, by);
+      }
     });
-    return stop;
+    return () => {
+      saver.onConflict = undefined;
+      stop?.();
+    };
   }, [files, saver]);
 
   // A notice about a reload fades after a few seconds.

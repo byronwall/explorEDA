@@ -257,6 +257,135 @@ describe("analysis text", () => {
   });
 });
 
+describe("analysis text with views on two queries", () => {
+  const titles = (view: { settings: { charts: { title?: string }[] } }) =>
+    view.settings.charts.map((chart) => chart.title);
+
+  it("keeps a sibling view's charts when the first view's query changes", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const [overview, aster] = folder.analyses[0]!.result.views;
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    // Aster in spring still reads customer-orders, whose fields item-lines
+    // names differently.
+    const { text } = exportAnalysisText(
+      [{ ...overview!, queryId: "item-lines" }, aster!],
+      context
+    );
+    const again = readAnalysisText(text, context);
+    expect(again.views[1]!.queryId).toBe("customer-orders");
+    expect(titles(again.views[1]!)).toEqual(titles(aster!));
+  });
+
+  it("keeps a calculation that only a sibling view's query can run", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    // item-lines has no orders.amount, so only the second view runs these.
+    const text = `eda query=item-lines
+dashboard "Orders"
+
+calc doubled = ["orders.amount"] * 2
+calc units = ["items.quantity"] + 0
+
+view Overview {
+  hist units title="Units"
+}
+
+view "Aster in spring" query=customer-orders bind.customer=C01 bind.from=2025-03-01 bind.until=2025-05-31 {
+  metric @spring-count count title=Orders
+  hist doubled title="Doubled order size"
+}
+`;
+    const read = readAnalysisText(text, context);
+    const calcs = (view: (typeof read.views)[number]) =>
+      view.settings.calculations.map((calc) => calc.resultColumnName);
+    // Each view keeps the calculations its own query can run.
+    expect(read.views.map(calcs)).toEqual([["units"], ["doubled"]]);
+    expect(read.views.map(titles)).toEqual([
+      ["Units"],
+      ["Orders", "Doubled order size"],
+    ]);
+    const saved = exportAnalysisText(read.views, context).text;
+    expect(saved).toContain('calc doubled = ["orders.amount"] * 2');
+    expect(saved).toContain('calc units = ["items.quantity"] + 0');
+    const again = readAnalysisText(saved, context);
+    expect(again.views.map(calcs)).toEqual([["units"], ["doubled"]]);
+    expect(again.views.map(titles)).toEqual(read.views.map(titles));
+    // The next save writes the same file.
+    expect(exportAnalysisText(again.views, context).text).toBe(saved);
+  });
+});
+
+describe("analysis text for a query with no rows", () => {
+  it("reads and writes a view the same as when its query has rows", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const context = {
+      project: folder.project,
+      tables: folder.tables,
+      name: "orders",
+    };
+    const spring = `eda query=customer-orders
+dashboard "orders"
+
+calc doubled = ["orders.amount"] * 2
+
+view Aster bind.customer=C01 bind.from=2025-03-01 bind.until=2025-05-31 {
+  metric @revenue sum(orders.amount) title=Revenue
+  hist doubled title="Doubled order size"
+  row orders.channel title="By channel"
+  line @trend x=orders.orderedAt y=orders.amount title="Over time"
+}
+`;
+    const withRows = readAnalysisText(spring, context);
+    expect(withRows.diagnostics).toEqual([]);
+    const saved = exportAnalysisText(withRows.views, context).text;
+    // Aster ordered nothing in 1999. The query still declares its fields.
+    const empty = saved.replaceAll("2025-", "1999-");
+    const read = readAnalysisText(empty, context);
+    expect(read.diagnostics).toEqual([]);
+    expect(read.views[0]!.settings.calculations).toEqual(
+      withRows.views[0]!.settings.calculations
+    );
+    expect(exportAnalysisText(read.views, context).text).toBe(empty);
+  });
+
+  it("saves and reopens a Rows table for a source with only a header", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda":
+          "project @mine\nsource @a key=id path=a.csv {\n  field id string\n  field region string\n}\n",
+        "a.csv": "id,region\n",
+      })
+    );
+    expect(folder.tables.a).toEqual([]);
+    const context = { project: folder.project, tables: folder.tables };
+    // The source explorer's text: a summary beside every row (#718).
+    const text = `eda query=a
+dashboard "a"
+summary @fields title=Fields
+table @rows title=Rows
+`;
+    const read = readAnalysisText(text, context);
+    expect(read.diagnostics).toEqual([]);
+    const types = read.views[0]!.settings.charts.map((chart) => chart.type);
+    expect(types).toEqual(["summary", "data-table"]);
+    const saved = exportAnalysisText(read.views, context).text;
+    expect(saved).toContain("table @rows a.id,a.region");
+    const reopened = readAnalysisText(saved, context);
+    expect(reopened.diagnostics).toEqual([]);
+    expect(
+      reopened.views[0]!.settings.charts.map((chart) => chart.type)
+    ).toEqual(types);
+  });
+});
+
 describe("project files", () => {
   it("keeps paths inside the folder", () => {
     expect(normalizeProjectPath("data\\orders.csv")).toBe("data/orders.csv");

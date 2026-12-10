@@ -1,4 +1,8 @@
-import type { ProjectFiles } from "exploreda";
+import {
+  textVersion,
+  type ProjectFileError,
+  type ProjectFiles,
+} from "exploreda";
 
 export type SaveState =
   | { status: "saved" }
@@ -14,9 +18,16 @@ export type SaveState =
  * Writes run one at a time, in the order files were queued, so a project
  * file queued before an analysis that reads it is on disk first. A write
  * that fails keeps its text, and the next flush tries it again.
+ *
+ * Another program's edit to a file wins over the page's. Each write names
+ * the text the page last knew the file to hold, and the file adapter
+ * refuses it when the file holds something else. The saver then drops the
+ * page's change and asks for the folder to be read again (`onConflict`).
  */
 export class FolderSaver {
   private readonly onDisk = new Map<string, string>();
+  /** The version of each file's own text, which a write names. */
+  private readonly versions = new Map<string, string>();
   private readonly pending = new Map<
     string,
     { text: string; timer?: ReturnType<typeof setTimeout> }
@@ -24,6 +35,15 @@ export class FolderSaver {
   /** The last write sent to each file that hasn't finished. */
   private readonly inFlight = new Map<string, { id: number; text: string }>();
   private writes = 0;
+  /** Each cancelled file's newest write at that time; it and older ones are void. */
+  private readonly dropped = new Map<string, number>();
+  /** Files that changed on disk since the page read them. */
+  private readonly stale = new Set<string>();
+  /**
+   * Called when a file changed on disk under a change the page made. The
+   * change is dropped; the host reads the folder again.
+   */
+  onConflict?: (path: string) => void;
   private holds = 0;
   /** The reload that holds the saver now, or 0. */
   private held = 0;
@@ -38,9 +58,15 @@ export class FolderSaver {
     private readonly readOnly = false
   ) {}
 
-  /** Records the text a file already holds. */
-  known(path: string, text: string) {
+  /**
+   * Records what a file holds: `text` in the form a save would write it,
+   * and `disk`, the file's own text (undefined when it doesn't exist).
+   * They differ when a person wrote the file by hand.
+   */
+  known(path: string, text: string, disk: string | undefined) {
     this.onDisk.set(path, text);
+    this.versions.set(path, textVersion(disk));
+    this.stale.delete(path);
   }
 
   /**
@@ -67,6 +93,12 @@ export class FolderSaver {
     if (this.readOnly || this.held) {
       return;
     }
+    // The page shows this file as it was before it changed on disk, so an
+    // edit to it has nothing current to save over.
+    if (this.stale.has(path)) {
+      this.onConflict?.(path);
+      return;
+    }
     const waiting = this.pending.get(path);
     if (waiting) {
       clearTimeout(waiting.timer);
@@ -87,14 +119,23 @@ export class FolderSaver {
     });
   }
 
-  /** Drops an unsaved change, as when the file changed on disk. */
+  /**
+   * Drops a file's unsaved change, as when the file changed on disk: the
+   * change still waiting, and every write of it in the queue. A write
+   * already at the file adapter is refused there unless it got in first.
+   * Later changes to the file are ignored until `known` gives its new text.
+   */
   cancel(path: string) {
     const waiting = this.pending.get(path);
     if (waiting) {
       clearTimeout(waiting.timer);
       this.pending.delete(path);
     }
+    this.dropped.set(path, this.writes);
+    this.inFlight.delete(path);
+    this.stale.add(path);
     this.onDisk.delete(path);
+    this.versions.delete(path);
     if (this.failure?.path === path) {
       this.failure = undefined;
     }
@@ -133,13 +174,30 @@ export class FolderSaver {
 
   private async write(path: string, text: string, id: number) {
     const latest = () => this.inFlight.get(path)?.id === id;
+    // Cancelled since it was queued: the file belongs to whoever changed it.
+    const dropped = () => id <= (this.dropped.get(path) ?? 0);
     try {
-      await this.files.write(path, text);
+      if (dropped()) {
+        return;
+      }
+      await this.files.write(path, text, this.versions.get(path));
+      if (dropped()) {
+        return;
+      }
       this.onDisk.set(path, text);
+      this.versions.set(path, textVersion(text));
       if (this.failure?.path === path) {
         this.failure = undefined;
       }
     } catch (error) {
+      if (dropped()) {
+        return;
+      }
+      if ((error as Partial<ProjectFileError>).code === "conflict") {
+        this.cancel(path);
+        this.onConflict?.(path);
+        return;
+      }
       const message = error instanceof Error ? error.message : String(error);
       this.failure = { path, message };
       // A newer edit to the file replaces this text; otherwise keep it.

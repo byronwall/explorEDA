@@ -1,6 +1,7 @@
 import {
   ProjectFileError,
   type ForeignKey,
+  type ProjectFileErrorCode,
   type ProjectFiles,
   type SnapshotInfo,
 } from "exploreda";
@@ -8,6 +9,8 @@ import { readWatch, type ReadWatch, type RunningRead } from "./readProgress";
 
 /** Must match the server's TOKEN_HEADER. */
 const TOKEN_HEADER = "x-exploreda-token";
+/** Must match the server's IF_VERSION_HEADER. */
+const IF_VERSION_HEADER = "x-exploreda-if-version";
 
 export interface ServerInfo {
   name: string;
@@ -115,7 +118,7 @@ function createHttpFiles({ api, headers, events, config }: HttpFilesOptions) {
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as {
-        code?: "missing" | "refused" | "unreadable";
+        code?: ProjectFileErrorCode;
         error?: string;
       };
       throw new ProjectFileError(
@@ -155,10 +158,13 @@ function createHttpFiles({ api, headers, events, config }: HttpFilesOptions) {
         await call(`${api}/file?path=${encodeURIComponent(path)}`, path)
       ).text();
     },
-    async write(path, text) {
+    async write(path, text, ifVersion) {
       await call(`${api}/file?path=${encodeURIComponent(path)}`, path, {
         method: "PUT",
         body: text,
+        ...(ifVersion === undefined
+          ? {}
+          : { headers: { [IF_VERSION_HEADER]: ifVersion } }),
       });
     },
     async remove(path) {

@@ -9,13 +9,23 @@ export interface ProjectFiles {
   list(): Promise<string[]>;
   /** Throws a `ProjectFileError` with code `missing` when there is none. */
   read(path: string): Promise<string>;
-  write(path: string, text: string): Promise<void>;
+  /**
+   * With `ifVersion`, the write happens only while the file still holds the
+   * text that version names (see `textVersion`), or already holds `text`.
+   * Otherwise another program changed the file, and the write throws a
+   * `ProjectFileError` with code `conflict` and leaves the file alone.
+   */
+  write(path: string, text: string, ifVersion?: string): Promise<void>;
   remove(path: string): Promise<void>;
   /** Calls back with the paths that changed outside this adapter's writes. */
   watch?(onChange: (paths: string[]) => void): () => void;
 }
 
-export type ProjectFileErrorCode = "missing" | "refused" | "unreadable";
+export type ProjectFileErrorCode =
+  | "missing"
+  | "refused"
+  | "unreadable"
+  | "conflict";
 
 export class ProjectFileError extends Error {
   constructor(
@@ -25,6 +35,59 @@ export class ProjectFileError extends Error {
   ) {
     super(message);
     this.name = "ProjectFileError";
+  }
+}
+
+/**
+ * A short tag for a file's text, to tell whether the file changed. Texts
+ * that differ get different tags, but for a chance far below one in a
+ * billion. A missing file has its own tag. A leading byte order mark doesn't
+ * count: a browser drops it from the text it reads.
+ */
+export function textVersion(text: string | undefined): string {
+  if (text === undefined) {
+    return "none";
+  }
+  let high = 0xdeadbeef;
+  let low = 0x41c6ce57;
+  for (
+    let index = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+    index < text.length;
+    index++
+  ) {
+    const code = text.charCodeAt(index);
+    high = Math.imul(high ^ code, 2654435761);
+    low = Math.imul(low ^ code, 1597334677);
+  }
+  high =
+    Math.imul(high ^ (high >>> 16), 2246822507) ^
+    Math.imul(low ^ (low >>> 13), 3266489909);
+  low =
+    Math.imul(low ^ (low >>> 16), 2246822507) ^
+    Math.imul(high ^ (high >>> 13), 3266489909);
+  return `${text.length}.${(high >>> 0).toString(36)}.${(low >>> 0).toString(36)}`;
+}
+
+/**
+ * Throws a `conflict` when `current`, the text a file holds now, is neither
+ * the text `ifVersion` names nor the text about to be written.
+ */
+export function checkVersion(
+  path: string,
+  current: string | undefined,
+  text: string,
+  ifVersion: string | undefined
+) {
+  if (ifVersion === undefined) {
+    return;
+  }
+  const version = textVersion(current);
+  if (version !== ifVersion && version !== textVersion(text)) {
+    throw new ProjectFileError(
+      "conflict",
+      path,
+      `${path} changed on disk, so it wasn't saved over.`
+    );
   }
 }
 
@@ -133,8 +196,10 @@ export function memoryProjectFiles(
       }
       return text;
     },
-    async write(path, text) {
-      files.set(writable(path), text);
+    async write(path, text, ifVersion) {
+      const key = writable(path);
+      checkVersion(path, files.get(key), text, ifVersion);
+      files.set(key, text);
     },
     async remove(path) {
       files.delete(writable(path));

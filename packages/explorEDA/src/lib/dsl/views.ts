@@ -8,9 +8,11 @@ import {
 } from "./compile";
 import {
   exportParts,
+  sharedBlocks,
   type DslChartPart,
   type DslExportOptions,
   type DslExportParts,
+  type DslSharedPart,
 } from "./export";
 import { block } from "./print";
 import { parseDocument } from "./parse";
@@ -43,6 +45,17 @@ export interface DslViewsResult {
 export interface DslViewsExportOptions extends DslExportOptions {
   /** Names the set of views. Defaults to the first view's name. */
   name?: string;
+}
+
+/** What one view is written against, when views read different rows. */
+export interface DslViewExportOptions extends DslExportOptions {
+  /**
+   * What the view's rows come from, such as its query. Views of one source
+   * share their definitions, which the first of them gives. The text holds
+   * every source's definitions, since a view of another source may be the
+   * only one that can run a calculation.
+   */
+  source?: string;
 }
 
 /** The parts of a saved view that every view shares. */
@@ -139,33 +152,58 @@ export function compileViews(
  */
 export function exportViews(
   views: DslView[],
-  options: DslViewsExportOptions
+  options: DslViewsExportOptions,
+  /** Options for one view, such as rows from that view's own query. */
+  optionsFor?: (view: number) => DslViewExportOptions
 ): { text: string; omitted: string[] } {
   const first = views[0];
   if (!first) {
     return { text: "", omitted: [] };
   }
   const omitted: string[] = [];
-  const signature = sharedSignature(first.settings);
-  const parts = views.map((view) => {
-    if (sharedSignature(view.settings) !== signature) {
+  // The first view of each source gives that source's shared definitions.
+  const leaders = new Map<string | undefined, number>();
+  const parts = views.map((view, index) => {
+    const own: DslViewExportOptions = optionsFor?.(index) ?? options;
+    if (!leaders.has(own.source)) {
+      leaders.set(own.source, index);
+    }
+    const leader = views[leaders.get(own.source)!]!;
+    if (sharedSignature(view.settings) !== sharedSignature(leader.settings)) {
       omitted.push(
-        `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${first.name}`
+        `${view.name}: its own fields, calculations, color scales, or grouped summaries; the text gives it those of ${leader.name}`
       );
     }
-    // Every view writes against the shared definitions of the first one.
+    // A view writes against the definitions its rows can run, not those
+    // of a view on other rows.
     const result = exportParts(
       {
         ...view.settings,
         ...Object.fromEntries(
-          SHARED_KEYS.map((key) => [key, first.settings[key]])
+          SHARED_KEYS.map((key) => [key, leader.settings[key]])
         ),
       },
-      options
+      own
     );
     omitted.push(...result.omitted.map((item) => `${view.name}: ${item}`));
     return result;
   });
+  // Every source's definitions, each once. The first source to define a
+  // name wins, as the first view does within a source.
+  const definitions = new Map<string, DslSharedPart>();
+  for (const index of leaders.values()) {
+    for (const part of parts[index]!.shared) {
+      const key = `${part.kind} ${part.name}`;
+      const kept = definitions.get(key);
+      if (!kept) {
+        definitions.set(key, part);
+      } else if (kept.lines.join("\n") !== part.lines.join("\n")) {
+        omitted.push(
+          `${views[index]!.name}: its own ${part.name}; the text keeps the one an earlier view defines`
+        );
+      }
+    }
+  }
 
   // A grid every view shares is written once; a view's own grid overrides it.
   const gridOf = (part: DslExportParts) =>
@@ -228,7 +266,7 @@ export function exportViews(
 
   const blocks = [
     [`dashboard ${JSON.stringify(name)}`, ...sharedGrid],
-    ...parts[0]!.shared,
+    ...sharedBlocks([...definitions.values()]),
     library,
     ...parts.map((part, index) => [
       `view ${encodeScalar(views[index]!.name)} {`,
@@ -239,9 +277,13 @@ export function exportViews(
         ...part.context,
         ...viewCharts(part),
         ...part.layout,
-        // A view body with no charts reads as every shared chart; an empty
-        // layout keeps a view with none empty.
-        ...(!part.charts.length && !part.layout.length && library.length
+        // A view body that names no shared chart, by line or layout, reads
+        // as every shared chart. An empty layout keeps them out of a view
+        // that shows none: one with no charts, or with only its own charts
+        // at explicit positions, which overlapping charts are written with.
+        ...(!part.layout.length &&
+        library.length &&
+        !part.charts.some((chart) => shared.has(chart.id))
           ? ["layout {", "}"]
           : []),
       ].map((line) => `  ${line}`),
