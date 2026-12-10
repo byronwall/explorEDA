@@ -70,6 +70,8 @@ export interface ProjectFolder {
   layout: ProjectLayout;
   /** The project text's path; undefined until the first save writes one. */
   projectPath?: string;
+  /** The project file's text as read, before any save rewrites it. */
+  projectText?: string;
   project: AnalysisProject;
   /** Source ID to the path its declaration names. */
   paths: Record<string, string>;
@@ -250,8 +252,10 @@ export async function readProjectFolder(
   let connections: ConnectionDefinition[] = [];
   let databases: Record<string, DatabaseSource> = {};
   let spans = new Map<object, DslSpan>();
+  let projectText: string | undefined;
   if (projectPath) {
-    const compiled = compileProjectText(await files.read(projectPath));
+    projectText = await files.read(projectPath);
+    const compiled = compileProjectText(projectText);
     project = compiled.project;
     Object.assign(paths, compiled.paths);
     connections = compiled.connections;
@@ -519,7 +523,7 @@ export async function readProjectFolder(
 
   return {
     layout,
-    ...(projectPath ? { projectPath } : {}),
+    ...(projectPath ? { projectPath, projectText } : {}),
     project,
     paths,
     connections,

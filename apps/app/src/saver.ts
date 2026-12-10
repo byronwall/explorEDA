@@ -26,6 +26,8 @@ export type SaveState =
  */
 export class FolderSaver {
   private readonly onDisk = new Map<string, string>();
+  /** The version of each file's own text, which a write names. */
+  private readonly versions = new Map<string, string>();
   private readonly pending = new Map<
     string,
     { text: string; timer?: ReturnType<typeof setTimeout> }
@@ -56,9 +58,14 @@ export class FolderSaver {
     private readonly readOnly = false
   ) {}
 
-  /** Records the text a file already holds. */
-  known(path: string, text: string) {
+  /**
+   * Records what a file holds: `text` in the form a save would write it,
+   * and `disk`, the file's own text (undefined when it doesn't exist).
+   * They differ when a person wrote the file by hand.
+   */
+  known(path: string, text: string, disk: string | undefined) {
     this.onDisk.set(path, text);
+    this.versions.set(path, textVersion(disk));
     this.stale.delete(path);
   }
 
@@ -128,6 +135,7 @@ export class FolderSaver {
     this.inFlight.delete(path);
     this.stale.add(path);
     this.onDisk.delete(path);
+    this.versions.delete(path);
     if (this.failure?.path === path) {
       this.failure = undefined;
     }
@@ -172,16 +180,12 @@ export class FolderSaver {
       if (dropped()) {
         return;
       }
-      const known = this.onDisk.get(path);
-      await this.files.write(
-        path,
-        text,
-        known === undefined ? undefined : textVersion(known)
-      );
+      await this.files.write(path, text, this.versions.get(path));
       if (dropped()) {
         return;
       }
       this.onDisk.set(path, text);
+      this.versions.set(path, textVersion(text));
       if (this.failure?.path === path) {
         this.failure = undefined;
       }

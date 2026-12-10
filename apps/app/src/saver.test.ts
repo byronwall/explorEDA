@@ -8,7 +8,7 @@ describe("FolderSaver", () => {
     const files = memoryProjectFiles({ "a.eda": "one\n" });
     const states: SaveState["status"][] = [];
     const saver = new FolderSaver(files, (state) => states.push(state.status));
-    saver.known("a.eda", "one\n");
+    saver.known("a.eda", "one\n", "one\n");
     saver.queue("a.eda", "two\n");
     saver.queue("a.eda", "three\n");
     await vi.advanceTimersByTimeAsync(1000);
@@ -24,7 +24,7 @@ describe("FolderSaver", () => {
       () => {},
       0
     );
-    saver.known("a.eda", "same\n");
+    saver.known("a.eda", "same\n", "same\n");
     saver.queue("a.eda", "same\n");
     await saver.flush();
     expect(write).not.toHaveBeenCalled();
@@ -47,7 +47,7 @@ describe("FolderSaver", () => {
       () => {},
       0
     );
-    saver.known("a.eda", "one\n");
+    saver.known("a.eda", "one\n", "one\n");
     saver.queue("a.eda", "two\n");
     const first = saver.flush();
     await Promise.resolve();
@@ -74,7 +74,7 @@ describe("FolderSaver", () => {
       () => {},
       0
     );
-    saver.known("a.eda", "A");
+    saver.known("a.eda", "A", "A");
     // Undo and Redo back and forth while the first write hangs.
     for (const text of ["B", "A", "B"]) {
       saver.queue("a.eda", text);
@@ -134,8 +134,8 @@ describe("FolderSaver", () => {
       () => {},
       0
     );
-    saver.known("p", "P0");
-    saver.known("a.eda", "A0");
+    saver.known("p", "P0", "P0");
+    saver.known("a.eda", "A0", "A0");
     // A slow save holds the queue, and an Undo of the analysis waits in it.
     saver.queue("p", "P1");
     saver.queue("a.eda", "undo");
@@ -167,7 +167,7 @@ describe("FolderSaver", () => {
     );
     const conflicts: string[] = [];
     saver.onConflict = (path) => conflicts.push(path);
-    saver.known("a.eda", "A0");
+    saver.known("a.eda", "A0", "A0");
     saver.queue("a.eda", "mine");
     const flushed = saver.flush();
     await Promise.resolve();
@@ -234,7 +234,7 @@ describe("FolderSaver", () => {
       0,
       true
     );
-    saver.known("a.eda", "one\n");
+    saver.known("a.eda", "one\n", "one\n");
     saver.queue("a.eda", "two\n");
     await saver.flush();
     expect(write).not.toHaveBeenCalled();

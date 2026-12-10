@@ -289,12 +289,20 @@ export function ProjectWorkspace({
   useEffect(() => {
     const initial = { project: folder.project, views: folderViews(folder) };
     for (const analysis of folder.analyses) {
-      saver.known(analysis.path, fileText(analysis.path, initial));
+      saver.known(
+        analysis.path,
+        fileText(analysis.path, initial),
+        analysis.text
+      );
     }
     // Missing project text that would say nothing new stays unwritten.
-    saver.known(projectPath, fileText(projectPath, initial));
+    saver.known(
+      projectPath,
+      fileText(projectPath, initial),
+      folder.projectText
+    );
     for (const item of folder.notebooks) {
-      saver.known(item.path, item.text);
+      saver.known(item.path, item.text, item.text);
     }
     // A reload held the saver until this workspace showed what it read.
     saver.release(hold);
