@@ -355,6 +355,35 @@ view Aster bind.customer=C01 bind.from=2025-03-01 bind.until=2025-05-31 {
     );
     expect(exportAnalysisText(read.views, context).text).toBe(empty);
   });
+
+  it("saves and reopens a Rows table for a source with only a header", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda":
+          "project @mine\nsource @a key=id path=a.csv {\n  field id string\n  field region string\n}\n",
+        "a.csv": "id,region\n",
+      })
+    );
+    expect(folder.tables.a).toEqual([]);
+    const context = { project: folder.project, tables: folder.tables };
+    // The source explorer's text: a summary beside every row (#718).
+    const text = `eda query=a
+dashboard "a"
+summary @fields title=Fields
+table @rows title=Rows
+`;
+    const read = readAnalysisText(text, context);
+    expect(read.diagnostics).toEqual([]);
+    const types = read.views[0]!.settings.charts.map((chart) => chart.type);
+    expect(types).toEqual(["summary", "data-table"]);
+    const saved = exportAnalysisText(read.views, context).text;
+    expect(saved).toContain("table @rows a.id,a.region");
+    const reopened = readAnalysisText(saved, context);
+    expect(reopened.diagnostics).toEqual([]);
+    expect(
+      reopened.views[0]!.settings.charts.map((chart) => chart.type)
+    ).toEqual(types);
+  });
 });
 
 describe("project files", () => {
