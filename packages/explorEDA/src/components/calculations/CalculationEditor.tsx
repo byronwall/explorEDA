@@ -216,10 +216,11 @@ export function CalculationEditorProvider({
   );
   const canApply = Boolean(dirty && current?.manager && current.calculation);
   const errorCount = current?.manager?.getErrors(draft.name.trim()).size ?? 0;
-  const removeDraft = () =>
+  /** Drops the drafts of these calculations, by name ("" for a new one). */
+  const removeDraft = (...names: string[]) =>
     setDrafts((previous) => {
       const next = { ...previous };
-      delete next[key];
+      for (const name of names) delete next[name];
       return next;
     });
   const apply = async () => {
@@ -227,8 +228,10 @@ export function CalculationEditorProvider({
     try {
       if (selected) updateCalculation(selected, current.calculation);
       else await addCalculation(current.calculation);
-      removeDraft();
       const name = current.calculation.resultColumnName;
+      // A draft can outlive its calculation through an Undo. The one just
+      // applied is what the name means now, so an older draft of it goes.
+      removeDraft(key, name);
       setSelected(name);
       if (!root || root === selected) setRoot(name);
       setSaveError("");
@@ -327,7 +330,7 @@ export function CalculationEditorProvider({
             }
             onApply={apply}
             onDiscard={() => {
-              removeDraft();
+              removeDraft(key);
               setSaveError("");
               setSavedMessage("");
             }}

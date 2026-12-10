@@ -193,6 +193,44 @@ row customer.region title="By region" at=0,10,12,5
       (await screen.findByLabelText<HTMLTextAreaElement>("Formula")).value
     ).toBe('["orders.amount"] * 2');
   });
+
+  it("shows a new calculation's formula, not an old draft of its name", async () => {
+    const memory = openApp(shopFiles());
+    const editor = async (name: string, formula: string) => {
+      if (!screen.queryByRole("button", { name: "New calculation" })) {
+        fireEvent.click(await button("Calculations"));
+      }
+      fireEvent.click(await button("New calculation"));
+      fireEvent.change(await screen.findByLabelText("Field name"), {
+        target: { value: name },
+      });
+      fireEvent.change(screen.getByLabelText("Formula"), {
+        target: { value: formula },
+      });
+      const create = await button(/Create calculation/);
+      await waitFor(() => expect(create.disabled).toBe(false));
+      fireEvent.click(create);
+      await waitFor(() =>
+        expect(memory.snapshot()["orders.eda"]).toContain(formula)
+      );
+    };
+    await editor("Tripled", '["orders.amount"] * 2');
+    // An edit to it that is closed without Apply stays as a draft.
+    const formula = screen.getByLabelText<HTMLTextAreaElement>("Formula");
+    fireEvent.change(formula, { target: { value: '["orders.amount"] * 3' } });
+    fireEvent.click(
+      within(formula.closest("form")!).getByRole("button", { name: "Close" })
+    );
+    fireEvent.click(await button("Undo"));
+    await waitFor(() =>
+      expect(memory.snapshot()["orders.eda"]).not.toContain("Tripled")
+    );
+
+    await editor("Tripled", '["orders.amount"] * 10');
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Formula").value).toBe(
+      '["orders.amount"] * 10'
+    );
+  });
 });
 
 /** Opens a source from the rail's Data list. */
@@ -263,5 +301,21 @@ query @sales "Sales" glyph=S {
     await waitFor(() => expect(rowsColumns().join(" ")).toMatch(/level/i));
     expect(rowsColumns().join(" ")).not.toMatch(/tier/i);
     expect(chartCount()).toBe(2);
+  });
+
+  it("keeps a draft when the source's columns only move", async () => {
+    const memory = openApp({
+      "data/sales.csv": SALES,
+      "data/customers.csv": CUSTOMERS,
+      "exploreda.eda": PROJECT,
+    });
+    await explore("Sales");
+    fireEvent.click(await button("Duplicate Fields"));
+    await waitFor(() => expect(chartCount()).toBe(3));
+
+    memory.editOutside("data/customers.csv", "tier,id\nGold,C1\nSilver,C2\n");
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(rowsColumns().join(" ")).toMatch(/tier/i));
+    expect(chartCount()).toBe(3);
   });
 });

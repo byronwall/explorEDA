@@ -43,10 +43,11 @@ function outputFields(project: AnalysisProject, sourceId: string) {
 export const ownQuery = (project: AnalysisProject, sourceId: string) =>
   JSON.stringify({
     query: project.queries.find((query) => query.id === sourceId),
-    fields: outputFields(project, sourceId).map((field) => [
-      field.id,
-      field.type,
-    ]),
+    // By ID: columns that only move in the file change nothing the draft
+    // reads.
+    fields: outputFields(project, sourceId)
+      .map((field) => [field.id, field.type ?? ""])
+      .sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0)),
   });
 
 /**
