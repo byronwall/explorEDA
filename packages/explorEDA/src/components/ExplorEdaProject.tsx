@@ -12,6 +12,7 @@ import {
   ExplorEda,
   type ExplorEdaHandle,
   type ExplorEdaSidePanel,
+  type ExplorEdaStateChange,
   type SavedDataStructure,
 } from "./ExplorEda";
 import type {
@@ -100,7 +101,10 @@ export interface ExplorEdaProjectProps {
   /** A definition or view change: query, inputs, inspection, relationships. */
   onProjectChange: (change: ExplorEdaProjectChange) => void;
   /** Chart and filter edits for the view, like `ExplorEda`'s callback. */
-  onStateChange?: (settings: SavedDataStructure) => void;
+  onStateChange?: (
+    settings: SavedDataStructure,
+    change: ExplorEdaStateChange
+  ) => void;
   /** Open a new view, with the project it needs when it adds a query. */
   onOpenView?: (
     view: AnalysisView,
@@ -108,6 +112,11 @@ export interface ExplorEdaProjectProps {
     project?: AnalysisProject
   ) => void;
   readOnly?: boolean;
+  /**
+   * Keeps the view on its query. The Query panel names the query and offers
+   * no other, for a host that shows one query only, such as a source's own.
+   */
+  fixedQuery?: boolean;
   /**
    * Runs queries in a worker so large projects keep input responsive. Pass
    * `createAnalysisWorker` from `exploreda/analysis`; without it, queries run
@@ -144,6 +153,7 @@ export const ExplorEdaProject = forwardRef<
     onStateChange,
     onOpenView,
     readOnly = false,
+    fixedQuery = false,
     createWorker,
     toolbarStart,
     toolbarEnd,
@@ -387,6 +397,7 @@ export const ExplorEdaProject = forwardRef<
         unresolvedRowKeys={unresolvedAnalysisRowKeys(shownView.settings).length}
         focusRowKeys={focusRowKeys}
         readOnly={readOnly}
+        fixedQuery={fixedQuery}
         onChange={update}
         onClearFocus={() => setFocusRowKeys(undefined)}
         onResetSettings={
@@ -505,7 +516,7 @@ export const ExplorEdaProject = forwardRef<
           onStateChange={
             readOnly || !settingsCompatible
               ? undefined
-              : (next) => onStateChange?.(reported(next))
+              : (next, change) => onStateChange?.(reported(next), change)
           }
           sidePanels={[...sidePanels, schemaPanel, queryPanel]}
           schema={{

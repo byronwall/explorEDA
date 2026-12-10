@@ -15,6 +15,7 @@ import {
   type AnalysisView,
   type ExplorEdaProjectChange,
   type ExplorEdaProjectHandle,
+  type ExplorEdaStateChange,
   type ProjectFolder,
   type SavedDataStructure,
 } from "exploreda";
@@ -204,7 +205,8 @@ export function ProjectWorkspace({
   // left. The host keeps them while the folder reloads under it.
   const [draft, setDraftState] = useState<ExploreDraft | undefined>(() => {
     const kept = exploreMemory?.current;
-    // A draft made for a query that has since changed on disk starts over.
+    // A draft made for a query, or for fields, that have since changed on
+    // disk starts over: a renamed column leaves the query's text as it was.
     return kept &&
       kept.source === selected.source &&
       kept.query === ownQuery(folder.project, kept.source)
@@ -326,8 +328,6 @@ export function ProjectWorkspace({
   // step never puts back state from before the reload.
   const [past, setPast] = useState<Step[]>([]);
   const [future, setFuture] = useState<Step[]>([]);
-  // Remounts the workspace, so it shows the restored settings.
-  const [revision, setRevision] = useState(0);
   const stepOpen = useRef(false);
   const checkpoint = () => {
     // What one action reports, such as a project change and then its
@@ -355,7 +355,6 @@ export function ProjectWorkspace({
     if (selected.source) {
       setDraft(step.draft?.source === selected.source ? step.draft : undefined);
     }
-    setRevision((value) => value + 1);
   };
   // While the folder reloads, the page is about to be replaced; an undo
   // now would show a state that never saves.
@@ -525,7 +524,14 @@ export function ProjectWorkspace({
     }
     setProject(next);
   };
-  const onStateChange = (settings: SavedDataStructure) => {
+  const onStateChange = (
+    settings: SavedDataStructure,
+    change: ExplorEdaStateChange
+  ) => {
+    // The grid lifts charts into empty rows of any layout it is given: on
+    // open, after an undo, and when a narrow window widens. That is not an
+    // edit, so it is no undo step and it writes no file.
+    if (change.cause === "layout") return;
     // Settings the workspace reports back unchanged are not an edit.
     if (view && JSON.stringify(settings) === JSON.stringify(view.settings)) {
       return;
@@ -742,13 +748,14 @@ export function ProjectWorkspace({
         ) : view ? (
           <ExplorEdaProject
             ref={workspace}
-            key={`${view.id}:${revision}`}
+            key={view.id}
             project={project}
             tables={folder.tables}
             view={view}
             views={allViews}
             onProjectChange={onProjectChange}
             onStateChange={onStateChange}
+            fixedQuery={exploring}
             onOpenView={
               readOnly
                 ? undefined

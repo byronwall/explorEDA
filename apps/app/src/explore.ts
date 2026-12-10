@@ -4,14 +4,15 @@ import {
   type AnalysisSourceRow,
   type AnalysisView,
 } from "exploreda";
+import { evaluateAnalysisQuery } from "exploreda/analysis";
 
 /** The ID of the unsaved view that explores a source. */
 export const exploreId = (sourceId: string) => `explore:${sourceId}`;
 
 /**
  * What changed in an explored source's unsaved view: its charts, filters,
- * inputs, and inspection. It holds only while the source's query is as it
- * was, so `query` keeps that query's text to compare.
+ * inputs, and inspection. It holds only while the source's query and the
+ * fields it gives are as they were, so `query` keeps them to compare.
  */
 export interface ExploreDraft {
   source: string;
@@ -19,9 +20,35 @@ export interface ExploreDraft {
   view: Partial<AnalysisView>;
 }
 
-/** The source's own query as text, to tell when it changed. */
+/**
+ * The fields the source's query gives. They come from empty tables, so a
+ * query with no rows, or one that waits on an input, still has them.
+ */
+function outputFields(project: AnalysisProject, sourceId: string) {
+  const empty = Object.fromEntries(
+    project.sources.map((source) => [source.id, []])
+  );
+  try {
+    return evaluateAnalysisQuery(project, empty, sourceId).fields;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The source's own query and the fields it gives, as text, to tell when
+ * either changed. A column renamed outside the app keeps the query's text
+ * but changes its fields.
+ */
 export const ownQuery = (project: AnalysisProject, sourceId: string) =>
-  JSON.stringify(project.queries.find((query) => query.id === sourceId));
+  JSON.stringify({
+    query: project.queries.find((query) => query.id === sourceId),
+    // By ID: columns that only move in the file change nothing the draft
+    // reads.
+    fields: outputFields(project, sourceId)
+      .map((field) => [field.id, field.type ?? ""])
+      .sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0)),
+  });
 
 /**
  * Dashboard text for exploring one source: the summary of every field
@@ -63,23 +90,12 @@ export function exploreView(
   if (!source || !project.queries.some((query) => query.id === sourceId)) {
     return undefined;
   }
-  const text = exploreText(sourceId, source.name);
-  const read = (from: typeof tables) =>
-    readAnalysisText(text, { project, tables: from, defaultQueryId: sourceId })
-      .views[0]?.settings;
-  let settings = read(tables);
-  // A table with no rows still lists its declared fields: they come from
-  // one empty row, while the view itself reads the real rows.
-  if (
-    settings &&
-    !settings.charts.some((chart) => chart.type === "data-table") &&
-    source.fields.length
-  ) {
-    const empty = Object.fromEntries(
-      source.fields.map((field) => [field.id, null])
-    );
-    settings = read({ ...tables, [sourceId]: [empty] }) ?? settings;
-  }
+  // The compiler lists the query's fields even when it returns no rows.
+  const settings = readAnalysisText(exploreText(sourceId, source.name), {
+    project,
+    tables,
+    defaultQueryId: sourceId,
+  }).views[0]?.settings;
   return settings
     ? {
         id: exploreId(sourceId),

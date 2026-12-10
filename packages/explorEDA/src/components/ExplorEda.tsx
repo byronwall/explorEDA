@@ -74,7 +74,14 @@ import { GlobalAlertDialog } from "./GlobalAlertDialog";
 
 import "../index.css";
 import { CalculationEditorProvider } from "./calculations/CalculationEditor";
-import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { layoutSettling } from "./chartGridCompact";
 import {
   exportWorkspaceChartPng,
   type ExportChartPngOptions,
@@ -96,6 +103,17 @@ export interface ExplorEdaHandle {
   ) => Promise<ChartImage>;
 }
 
+/** What made the workspace report its settings. */
+export interface ExplorEdaStateChange {
+  /**
+   * "layout" when the chart grid only lifted charts into empty rows of the
+   * settings the workspace was last given, as it does when settings load or
+   * are restored. Nobody edited anything, so a host can leave the report out
+   * of its undo history. "edit" for every other report.
+   */
+  cause: "edit" | "layout";
+}
+
 export interface ExplorEdaProps {
   data: DatumObject[];
   /** Declared output columns, including when the result contains no rows. */
@@ -107,7 +125,10 @@ export interface ExplorEdaProps {
    */
   fieldTypes?: Record<string, DeclaredFieldType>;
   savedData?: SavedDataStructure;
-  onStateChange?: (state: SavedDataStructure) => void;
+  onStateChange?: (
+    state: SavedDataStructure,
+    change: ExplorEdaStateChange
+  ) => void;
   /** Host panels on the right edge, each with a toolbar button. */
   sidePanels?: ExplorEdaSidePanel[];
   /** Shows the charts without accepting edits. Host panels stay usable. */
@@ -152,13 +173,18 @@ export const ExplorEda = forwardRef<ExplorEdaHandle, ExplorEdaProps>(
     },
     ref
   ) {
+    const [settling] = useState(layoutSettling);
     return (
       <DataLayerProvider
         data={data}
         fieldNames={fieldNames}
         fieldTypes={fieldTypes}
         savedData={savedData}
-        onStateChange={onStateChange}
+        onSavedDataApplied={settling.applied}
+        onStateChange={
+          onStateChange &&
+          ((state) => onStateChange(state, { cause: settling.cause(state) }))
+        }
       >
         <Workspace
           ref={ref}

@@ -1,0 +1,341 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { memoryProjectFiles } from "exploreda";
+import { evaluateAnalysisQuery } from "exploreda/analysis";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+import type { AppFiles } from "./httpFiles";
+
+const exampleDir = path.resolve(
+  __dirname,
+  "../../../packages/explorEDA/examples/shop"
+);
+
+/** The shop example project, as the files of a folder. */
+function shopFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  const walk = (directory: string, prefix: string) => {
+    for (const name of readdirSync(directory)) {
+      const full = path.join(directory, name);
+      const relative = prefix ? `${prefix}/${name}` : name;
+      if (statSync(full).isDirectory()) walk(full, relative);
+      else files[relative] = readFileSync(full, "utf8");
+    }
+  };
+  walk(exampleDir, "");
+  return files;
+}
+
+/** The folder app over files in memory, saving as soon as it can. */
+function openApp(initial: Record<string, string>) {
+  const memory = memoryProjectFiles(initial);
+  const files: AppFiles = {
+    ...memory,
+    info: async () => ({
+      name: "shop",
+      root: "",
+      version: "test",
+      layout: "visible" as const,
+    }),
+    config: async () => ({ theme: "light" as const }),
+    setConfig: async () => ({ theme: "light" as const }),
+  };
+  render(<App files={files} />);
+  return memory;
+}
+
+const button = (name: string | RegExp) =>
+  screen.findByRole<HTMLButtonElement>("button", { name });
+
+/** How many charts the grid shows. */
+const chartCount = () => document.querySelectorAll("[data-chart-id]").length;
+
+/** Queries the worker holds until the test lets them finish. */
+let held: Array<() => void> | undefined;
+
+/** The query worker, answering in the page as the real one does apart. */
+class PageWorker {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  private tables: Parameters<typeof evaluateAnalysisQuery>[1] = {};
+  terminate() {}
+  postMessage(request: {
+    type: string;
+    tables?: Parameters<typeof evaluateAnalysisQuery>[1];
+    requestId?: number;
+    project?: Parameters<typeof evaluateAnalysisQuery>[0];
+    queryId?: string;
+    bindings?: Parameters<typeof evaluateAnalysisQuery>[3];
+  }) {
+    if (request.type === "sources") {
+      this.tables = request.tables!;
+      return;
+    }
+    const tables = this.tables;
+    const answer = () => {
+      let data: unknown;
+      try {
+        data = {
+          type: "result",
+          requestId: request.requestId,
+          evaluation: evaluateAnalysisQuery(
+            request.project!,
+            tables,
+            request.queryId!,
+            request.bindings
+          ),
+        };
+      } catch (error) {
+        data = {
+          type: "error",
+          requestId: request.requestId,
+          message: error instanceof Error ? error.message : String(error),
+        };
+      }
+      this.onmessage?.({ data } as MessageEvent);
+    };
+    if (held) held.push(answer);
+    else setTimeout(answer);
+  }
+}
+
+beforeAll(() => {
+  vi.stubGlobal("Worker", PageWorker);
+  // jsdom has no layout: every measured element is a wide desktop's.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe() {
+        this.callback(
+          [
+            {
+              contentRect: { width: 1200, height: 800 },
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  // jsdom has no scrolling; a new chart scrolls into view.
+  Element.prototype.scrollIntoView = () => {};
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  held = undefined;
+});
+
+describe("undo in the folder app", () => {
+  it("opens a layout with a gap without an Undo step, and keeps Redo after an Undo", async () => {
+    const memory = openApp({
+      ...shopFiles(),
+      "orders.eda": `eda query=order-lines
+dashboard "Orders"
+row customer.region title="By region" at=0,10,12,5
+`,
+    });
+    await screen.findByText("By region");
+    // The grid lifts the chart to the top. That is not an edit.
+    expect((await button("Undo")).disabled).toBe(true);
+
+    fireEvent.click(await button("Duplicate By region"));
+    await waitFor(() => expect(chartCount()).toBe(2));
+    fireEvent.click(await button("Undo"));
+    await waitFor(() => expect(chartCount()).toBe(1));
+    expect((await button("Redo")).disabled).toBe(false);
+    expect((await button("Undo")).disabled).toBe(true);
+    // The file is as it was written by hand.
+    expect(memory.snapshot()["orders.eda"]).toContain("at=0,10,12,5");
+  });
+
+  it("keeps a formula that was typed and not applied", async () => {
+    openApp(shopFiles());
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await waitFor(() => expect(chartCount()).toBe(8));
+
+    fireEvent.click(await button("Calculations"));
+    fireEvent.click(await button("New calculation"));
+    fireEvent.change(await screen.findByLabelText("Field name"), {
+      target: { value: "Doubled" },
+    });
+    const formula = screen.getByLabelText("Formula");
+    fireEvent.change(formula, { target: { value: '["orders.amount"] * 2' } });
+    fireEvent.click(
+      within(formula.closest("form")!).getByRole("button", { name: "Close" })
+    );
+
+    fireEvent.click(await button("Undo"));
+    await waitFor(() => expect(chartCount()).toBe(7));
+    if (!screen.queryByRole("button", { name: "New calculation" })) {
+      fireEvent.click(await button("Calculations"));
+    }
+    fireEvent.click(await button("New calculation"));
+    expect(
+      (await screen.findByLabelText<HTMLTextAreaElement>("Formula")).value
+    ).toBe('["orders.amount"] * 2');
+  });
+
+  it("shows a new calculation's formula, not an old draft of its name", async () => {
+    const memory = openApp(shopFiles());
+    const editor = async (name: string, formula: string) => {
+      if (!screen.queryByRole("button", { name: "New calculation" })) {
+        fireEvent.click(await button("Calculations"));
+      }
+      fireEvent.click(await button("New calculation"));
+      fireEvent.change(await screen.findByLabelText("Field name"), {
+        target: { value: name },
+      });
+      fireEvent.change(screen.getByLabelText("Formula"), {
+        target: { value: formula },
+      });
+      const create = await button(/Create calculation/);
+      await waitFor(() => expect(create.disabled).toBe(false));
+      fireEvent.click(create);
+      await waitFor(() =>
+        expect(memory.snapshot()["orders.eda"]).toContain(formula)
+      );
+    };
+    await editor("Tripled", '["orders.amount"] * 2');
+    // An edit to it that is closed without Apply stays as a draft.
+    const formula = screen.getByLabelText<HTMLTextAreaElement>("Formula");
+    fireEvent.change(formula, { target: { value: '["orders.amount"] * 3' } });
+    fireEvent.click(
+      within(formula.closest("form")!).getByRole("button", { name: "Close" })
+    );
+    fireEvent.click(await button("Undo"));
+    await waitFor(() =>
+      expect(memory.snapshot()["orders.eda"]).not.toContain("Tripled")
+    );
+
+    await editor("Tripled", '["orders.amount"] * 10');
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Formula").value).toBe(
+      '["orders.amount"] * 10'
+    );
+  });
+});
+
+/** Opens a source from the rail's Data list. */
+async function explore(name: string) {
+  const data = (await screen.findByRole("heading", { name: "Data" })).closest(
+    "section"
+  )!;
+  fireEvent.click(await within(data).findByRole("button", { name }));
+}
+
+describe("the source explorer", () => {
+  it("names its query without offering another, unlike a saved analysis", async () => {
+    openApp(shopFiles());
+    fireEvent.click(await button("Query"));
+    const picker = await screen.findByRole<HTMLButtonElement>("combobox", {
+      name: "Query for this view",
+    });
+    expect(picker.disabled).toBe(false);
+
+    await explore("Customers");
+    await screen.findByText("Fields");
+    fireEvent.click(await button("Query"));
+    await screen.findByText(/Rows are customers/);
+    expect(
+      screen.queryByRole("combobox", { name: "Query for this view" })
+    ).toBeNull();
+  });
+
+  const SALES = "order_id,customer,revenue\nA1,C1,10\nA2,C2,20\nA3,C1,5\n";
+  const CUSTOMERS = "id,tier\nC1,Gold\nC2,Silver\n";
+  const PROJECT = `project @shop
+
+source @sales path=data/sales.csv
+source @customers key=id path=data/customers.csv
+
+relate @sale-customer sales.customer -> customers.id
+
+query @sales "Sales" glyph=S {
+  source sales
+  lookup customer via=sale-customer
+}
+`;
+  /** The fields the Rows table lists, by its column headers. */
+  const rowsColumns = () =>
+    [
+      ...document.querySelectorAll(
+        '[data-chart-id="rows"] [role="columnheader"], [data-chart-id="rows"] th'
+      ),
+    ].map((header) => header.textContent);
+
+  it("lists the query's fields in Rows when the query returns no rows", async () => {
+    openApp({
+      "data/sales.csv": SALES,
+      "exploreda.eda": `project @shop
+
+source @sales path=data/sales.csv
+
+query @sales "Sales" glyph=S {
+  source sales
+  filter @chosen sales.customer = $customer
+}
+
+param @customer string required
+`,
+    });
+    await explore("Sales");
+    await screen.findByText("Fields");
+    expect(rowsColumns().join(" ")).toMatch(/revenue/i);
+  });
+
+  it("starts a draft over when a column it reads is renamed outside the app", async () => {
+    const memory = openApp({
+      "data/sales.csv": SALES,
+      "data/customers.csv": CUSTOMERS,
+      "exploreda.eda": PROJECT,
+    });
+    await explore("Sales");
+    await waitFor(() => expect(rowsColumns().join(" ")).toMatch(/tier/i));
+    // An edit makes a draft that reads customer.tier in its Rows table.
+    fireEvent.click(await button("Duplicate Fields"));
+    await waitFor(() => expect(chartCount()).toBe(3));
+
+    memory.editOutside(
+      "data/customers.csv",
+      CUSTOMERS.replace("tier", "level")
+    );
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(rowsColumns().join(" ")).toMatch(/level/i));
+    expect(rowsColumns().join(" ")).not.toMatch(/tier/i);
+    expect(chartCount()).toBe(2);
+  });
+
+  it("keeps a draft when the source's columns only move", async () => {
+    const memory = openApp({
+      "data/sales.csv": SALES,
+      "data/customers.csv": CUSTOMERS,
+      "exploreda.eda": PROJECT,
+    });
+    await explore("Sales");
+    fireEvent.click(await button("Duplicate Fields"));
+    await waitFor(() => expect(chartCount()).toBe(3));
+
+    memory.editOutside("data/customers.csv", "tier,id\nGold,C1\nSilver,C2\n");
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(rowsColumns().join(" ")).toMatch(/tier/i));
+    expect(chartCount()).toBe(3);
+  });
+});
