@@ -232,6 +232,7 @@ export function StandaloneProvider({
       data={rows}
       savedData={savedData}
       selections={false}
+      lazyProfiles
       onStateChange={onConfigChange ? onStateChange : undefined}
     >
       <ChartEditableContext.Provider value={Boolean(onConfigChange)}>

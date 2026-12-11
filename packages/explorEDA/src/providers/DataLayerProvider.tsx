@@ -21,6 +21,7 @@ import { parseExpression } from "@/lib/calculations/parser/semantics";
 import {
   FieldProfile,
   buildFieldProfiles,
+  buildRowsFieldProfile,
   declaredColumnTypes,
 } from "@/lib/fieldProfiles";
 import { isRecodeExpression } from "@/lib/calculations/recode";
@@ -35,6 +36,7 @@ import {
   applyFieldSettings,
   buildConversionPreview,
   convertFieldValue,
+  convertsValues,
   FieldSettings,
   FieldSettingsMap,
   formatFieldValue as formatValue,
@@ -86,6 +88,48 @@ function typeOverrides(
       Object.entries(settings)
         .filter(([, value]) => value.type)
         .map(([field, value]) => [field, value.type as DataType])
+    ),
+  };
+}
+
+/**
+ * The rows with their field settings applied, and one profile per field.
+ * A field keeps its raw profile unless a setting converts its values; only
+ * those fields are profiled again, from the converted values.
+ */
+function profileRows<T extends DatumObject>(
+  rawData: T[],
+  fieldSettings: FieldSettingsMap,
+  fieldTypes: Record<string, DeclaredFieldType> | undefined,
+  fieldNames: Iterable<string>,
+  lazy = false
+): { runtimeData: T[]; fieldProfiles: FieldProfile[] } {
+  const overrides = typeOverrides(fieldSettings, fieldTypes);
+  const rawProfiles = buildFieldProfiles(rawData, overrides, fieldNames, lazy);
+  const converted = new Set(
+    Object.keys(fieldSettings).filter((field) =>
+      convertsValues(fieldSettings[field])
+    )
+  );
+  if (converted.size === 0) {
+    return { runtimeData: rawData, fieldProfiles: rawProfiles };
+  }
+  const inferredTypes = Object.fromEntries(
+    rawProfiles
+      .filter((profile) => converted.has(profile.name))
+      .map((profile) => [profile.name, profile.dataType])
+  );
+  const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
+  return {
+    runtimeData,
+    fieldProfiles: rawProfiles.map((profile) =>
+      converted.has(profile.name)
+        ? buildRowsFieldProfile(
+            runtimeData,
+            profile.name,
+            overrides[profile.name]
+          )
+        : profile
     ),
   };
 }
@@ -307,6 +351,12 @@ interface DataLayerProps<T extends DatumObject> {
    * `filters` a chart writes. Standalone charts show hover only.
    */
   selections?: boolean;
+  /**
+   * Profiles each field the first time something reads it, not when rows
+   * arrive. A standalone chart reads a few fields of many, so the rest
+   * cost nothing.
+   */
+  lazyProfiles?: boolean;
   /**
    * The settings as the workspace holds them once `savedData` is applied,
    * at mount and after each restore. Edits reported to `onStateChange`
@@ -537,14 +587,13 @@ const getInitialStoreState = <T extends DatumObject>(
   const fieldTypes = initProps?.fieldTypes ?? {};
   const fieldSettings = initProps?.savedData?.fieldSettings ?? {};
   validateFieldSettings(fieldSettings);
-  const inferredTypes = Object.fromEntries(
-    buildFieldProfiles(
-      rawData,
-      typeOverrides(fieldSettings, fieldTypes),
-      fieldNames
-    ).map((profile) => [profile.name, profile.dataType])
+  const { runtimeData, fieldProfiles } = profileRows(
+    rawData,
+    fieldSettings,
+    fieldTypes,
+    fieldNames,
+    initProps?.lazyProfiles
   );
-  const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
   const {
     data: initData,
     emptyColumn: initialEmptyColumn,
@@ -555,11 +604,6 @@ const getInitialStoreState = <T extends DatumObject>(
     undefined,
     undefined,
     initProps?.localSelections,
-    fieldNames
-  );
-  const fieldProfiles = buildFieldProfiles(
-    runtimeData,
-    typeOverrides(fieldSettings, fieldTypes),
     fieldNames
   );
 
@@ -690,6 +734,7 @@ const createDataLayerStore = <T extends DatumObject>(
       ...initialState,
       localSelections: initProps?.localSelections ?? false,
       selections: initProps?.selections ?? true,
+      lazyProfiles: initProps?.lazyProfiles ?? false,
       liveItems: {},
       filterReset: 0,
       stateChangeHolds: 0,
@@ -706,15 +751,13 @@ const createDataLayerStore = <T extends DatumObject>(
       },
       setData: (rawData, fileName, useDefaults = true) => {
         const fieldNames = get().fieldNames ?? [];
-        const fieldTypes = get().fieldTypes;
-        const inferredTypes = Object.fromEntries(
-          buildFieldProfiles(
-            rawData,
-            typeOverrides({}, fieldTypes),
-            fieldNames
-          ).map((profile) => [profile.name, profile.dataType])
+        const { runtimeData, fieldProfiles } = profileRows(
+          rawData,
+          {},
+          get().fieldTypes,
+          fieldNames,
+          get().lazyProfiles
         );
-        const runtimeData = applyFieldSettings(rawData, {}, inferredTypes);
         // Get fresh crossfilter and data with IDs
         const {
           data: newData,
@@ -726,11 +769,6 @@ const createDataLayerStore = <T extends DatumObject>(
           get().getColumnData,
           undefined,
           get().localSelections,
-          fieldNames
-        );
-        const fieldProfiles = buildFieldProfiles(
-          runtimeData,
-          typeOverrides({}, fieldTypes),
           fieldNames
         );
 
@@ -817,16 +855,12 @@ const createDataLayerStore = <T extends DatumObject>(
           return;
         }
 
-        const inferredTypes = Object.fromEntries(
-          buildFieldProfiles(
-            get().rawData,
-            typeOverrides(nextFieldSettingsMap, get().fieldTypes)
-          ).map((profile) => [profile.name, profile.dataType])
-        );
-        const runtimeRows = applyFieldSettings(
+        const { runtimeData: runtimeRows, fieldProfiles } = profileRows(
           get().rawData,
           nextFieldSettingsMap,
-          inferredTypes
+          get().fieldTypes,
+          get().fieldNames ?? [],
+          get().lazyProfiles
         );
         const nextData = initializeData(runtimeRows);
         const nextCrossfilter = new CrossfilterWrapper<T & HasId>(
@@ -859,11 +893,7 @@ const createDataLayerStore = <T extends DatumObject>(
           fieldSettings: nextFieldSettingsMap,
           data: nextData.dataWithIds,
           emptyColumn: nextData.emptyColumn,
-          fieldProfiles: buildFieldProfiles(
-            runtimeRows,
-            typeOverrides(nextFieldSettingsMap, get().fieldTypes),
-            state.fieldNames
-          ),
+          fieldProfiles,
           crossfilterWrapper: nextCrossfilter,
           calculationManager: nextManager,
           charts: nextCharts,
@@ -1402,17 +1432,12 @@ const createDataLayerStore = <T extends DatumObject>(
         const rawData = savedData.data as T[];
         const fieldSettings = savedData.settings.fieldSettings ?? {};
         validateFieldSettings(fieldSettings);
-        const inferredTypes = Object.fromEntries(
-          buildFieldProfiles(
-            rawData,
-            typeOverrides(fieldSettings, get().fieldTypes),
-            get().fieldNames
-          ).map((profile) => [profile.name, profile.dataType])
-        );
-        const runtimeData = applyFieldSettings(
+        const { runtimeData, fieldProfiles } = profileRows(
           rawData,
           fieldSettings,
-          inferredTypes
+          get().fieldTypes,
+          get().fieldNames ?? [],
+          get().lazyProfiles
         );
         const next = getDataAndCrossfilterWrapper(
           runtimeData,
@@ -1438,11 +1463,6 @@ const createDataLayerStore = <T extends DatumObject>(
         const calculationManager = new CalculationManager(
           nextData,
           calculations,
-          get().fieldNames
-        );
-        const fieldProfiles = buildFieldProfiles(
-          runtimeData,
-          typeOverrides(fieldSettings, get().fieldTypes),
           get().fieldNames
         );
         validateAggregateState(
