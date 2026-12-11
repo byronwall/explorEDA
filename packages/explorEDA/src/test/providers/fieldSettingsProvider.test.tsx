@@ -150,4 +150,28 @@ describe("field settings provider", () => {
     render(view([{ amount: "9.999" }], JSON.parse(JSON.stringify(reported))));
     expect(amounts()).toEqual([9999]);
   });
+
+  it("converts and re-profiles a field when it is the only converting setting", async () => {
+    let latest: any;
+    function Probe() {
+      latest = {
+        data: useDataLayer((state) => state.data),
+        profiles: useDataLayer((state) => state.fieldProfiles),
+        update: useDataLayer((state) => state.updateFieldSettings),
+      };
+      return null;
+    }
+    render(
+      <DataLayerProvider
+        data={[{ revenue: "12.5" }, { revenue: "7" }]}
+        charts={[]}
+      >
+        <Probe />
+      </DataLayerProvider>
+    );
+    await act(async () => latest.update("revenue", { type: "numeric" }));
+    expect(latest.data.map((row: any) => row.revenue)).toEqual([12.5, 7]);
+    const profile = latest.profiles.find((p: any) => p.name === "revenue");
+    expect(profile.dataType).toBe("numeric");
+  });
 });

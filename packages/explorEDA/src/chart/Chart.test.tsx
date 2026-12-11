@@ -61,6 +61,12 @@ const FIELD_CONFIGS: Record<string, ChartConfig | string> = {
   "bar grouped sum": "group @u sum(Units) by=Region\nbar Region group=u",
   "row grouped average":
     "group @p average(Price) by=Product\nrow Product group=p",
+  "line with a color split": {
+    type: "line",
+    xField: "Date",
+    seriesField: ["Units"],
+    colorField: "Region",
+  },
   "donut sum": {
     type: "donut",
     field: "Region",

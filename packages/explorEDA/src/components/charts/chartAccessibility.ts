@@ -200,8 +200,9 @@ export function getChartFields(settings: ChartSettings): string[] {
                 ? undefined
                 : settings.time.measureField,
               settings.time.splitField,
+              settings.colorField,
             ]
-          : [settings.xField, ...settings.seriesField];
+          : [settings.xField, ...settings.seriesField, settings.colorField];
       case "map":
         return [
           settings.latitudeField,
