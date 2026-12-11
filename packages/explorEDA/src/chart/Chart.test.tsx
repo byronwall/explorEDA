@@ -363,3 +363,87 @@ describe("Chart", () => {
     expect(api!.read().title).toBe("Kept");
   });
 });
+
+const SAMPLE_3D = CONFIGS["3d-scatter"]!;
+
+// A config may give a settings record in part; the rest takes its defaults.
+describe("Chart with a partly filled settings record", () => {
+  const draw = (config: ChartConfig) =>
+    render(<Chart data={ROWS} config={config} width={480} height={320} />)
+      .container;
+
+  it("counts rows per week from time: { interval: 'week' }", () => {
+    const text = draw({
+      type: "line",
+      xField: "Date",
+      seriesField: [],
+      time: { interval: "week" },
+    }).textContent;
+    expect(text).toContain("Rows by week");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("draws a fit from regression: {}", () => {
+    const container = draw({
+      type: "scatter",
+      xField: "Price",
+      yField: "Rating",
+      regression: {},
+    });
+    expect(container.textContent).not.toContain("can't draw");
+    expect(container.querySelector(".eda-fit-label")).not.toBeNull();
+  });
+
+  it("keeps the default line width and opacity beside a lineColor", () => {
+    const container = draw({
+      type: "line",
+      xField: "Price",
+      seriesField: ["Units"],
+      seriesSettings: { Units: { lineColor: "#ff0000" } },
+    });
+    const line = container.querySelector('path[stroke="#ff0000"]');
+    expect(line?.getAttribute("stroke-width")).toBe("2");
+    expect(line?.getAttribute("stroke-opacity")).toBe("1");
+  });
+});
+
+describe("Chart on a config or page that used to break it", () => {
+  it("asks for stages when a sankey has none", () => {
+    const { container } = render(
+      <Chart data={ROWS} config={{ type: "sankey" }} width={480} height={320} />
+    );
+    expect(container.textContent).toContain(
+      "Choose at least two category fields for the stages"
+    );
+  });
+
+  it("offers no new charts from a summary, which has no workspace", () => {
+    const { container } = render(
+      <Chart
+        data={ROWS}
+        config={{ type: "summary" }}
+        width={480}
+        height={320}
+      />
+    );
+    expect(container.textContent).toContain("Price");
+    expect(
+      container.querySelector('[aria-label^="Create bar chart"]')
+    ).toBeNull();
+  });
+
+  it("says why a 3D chart is blank after the browser drops its context", () => {
+    const { container } = render(
+      <Chart data={ROWS} config={SAMPLE_3D} width={480} height={320} />
+    );
+    const canvas = container.querySelector("canvas")!;
+    act(() => {
+      canvas.dispatchEvent(new Event("webglcontextlost"));
+    });
+    expect(container.textContent).toContain("too many open");
+    act(() => {
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+    });
+    expect(container.textContent).not.toContain("too many open");
+  });
+});

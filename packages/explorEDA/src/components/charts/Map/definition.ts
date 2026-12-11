@@ -4,6 +4,7 @@ import type { BaseChartSettings, ChartDefinition } from "@/types/ChartTypes";
 import { DEFAULT_CHART_SETTINGS } from "@/utils/defaultSettings";
 import { MapChart } from "./MapChart";
 import { MapSettingsPanel } from "./MapSettingsPanel";
+import { WORLD_VIEW } from "./mapGeometry";
 
 export interface MapView {
   /** Geographic degrees, longitude first. Zoom is relative to the world view. */
@@ -61,6 +62,7 @@ export const mapDefinition: ChartDefinition<MapSettings> = {
     layout,
     filters: [],
   }),
+  nestedDefaults: { view: WORLD_VIEW },
   validateSettings: (settings) =>
     settings.mode === "region"
       ? Boolean(

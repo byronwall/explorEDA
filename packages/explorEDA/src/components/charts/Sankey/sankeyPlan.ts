@@ -281,7 +281,8 @@ export function planSankey(input: SankeyPlanInput): SankeyPlan {
     return node;
   };
 
-  for (const id of snapshot.liveIds) {
+  // With no stage, no row has a path to draw.
+  for (const id of stages.length ? snapshot.liveIds : []) {
     const path: SankeyNode[] = [];
     for (let stage = 0; stage < stages.length; stage += 1) {
       const node = nodeFor(stage, snapshot.stageData[stages[stage]!]?.[id]);

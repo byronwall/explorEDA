@@ -117,6 +117,8 @@ export const lineChartDefinition: ChartDefinition<LineChartSettings> = {
     showLegend: true,
     legendPosition: "top",
   }),
+  nestedDefaults: { time: DEFAULT_TIME_SERIES },
+  entryDefaults: { seriesSettings: DEFAULT_SERIES_SETTINGS },
   validateSettings: (settings: LineChartSettings): boolean => {
     return (
       settings.xField !== "" &&

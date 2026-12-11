@@ -127,7 +127,8 @@ export function planHexbins(
     all.set(key, ids);
   }
   const sourceMax = Math.max(0, ...[...all.values()].map((ids) => ids.length));
-  const max = settings.hexbin?.colorMax ?? Math.max(1, sourceMax);
+  // A set maximum under 1, as the settings refuse, would flatten the map.
+  const max = Math.max(1, settings.hexbin?.colorMax ?? sourceMax);
   const facet = snapshot.facetIds ? new Set(snapshot.facetIds) : undefined;
   const live = new Set(snapshot.chartIds);
   const filtered = new Set(snapshot.filteredIds);

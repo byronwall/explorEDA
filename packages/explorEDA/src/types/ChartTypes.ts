@@ -228,6 +228,23 @@ export interface ChartDefinition<
 
   // Settings Management
   createDefaultSettings: (layout: ChartLayout, field?: string) => TSettings;
+  /**
+   * Defaults for optional settings records that a new chart leaves out,
+   * such as a line's `time`. A chart that holds one in part takes the rest
+   * from here (`normalizeChart`, and Dashboard text's first key).
+   */
+  nestedDefaults?: {
+    [K in keyof TSettings]?: NonNullable<TSettings[K]>;
+  };
+  /** Defaults for each entry of a keyed record, such as `seriesSettings`. */
+  entryDefaults?: {
+    [K in keyof TSettings]?: NonNullable<TSettings[K]> extends Record<
+      string,
+      infer V
+    >
+      ? V
+      : never;
+  };
   validateSettings: (settings: TSettings) => boolean;
 
   getFilterFunction: (

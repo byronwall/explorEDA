@@ -227,6 +227,12 @@ export interface InputRule {
   requirement: "present" | "finite";
 }
 
+/** A rule that names no fields: every row meets it. */
+export const DEFAULT_INPUT_RULE: InputRule = {
+  fields: [],
+  requirement: "present",
+};
+
 /** Tests whether a row meets the rule; with no fields, every row does. */
 export function inputTest(
   rule: InputRule,
