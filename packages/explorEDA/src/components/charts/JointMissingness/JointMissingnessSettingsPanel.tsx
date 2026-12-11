@@ -7,6 +7,7 @@ import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { ChartSettingsPanelProps } from "@/types/ChartTypes";
 import type { JointMissingnessSettings } from "./definition";
 import {
+  DEFAULT_INPUT_RULE,
   MAX_MISSINGNESS_FIELDS,
   MIN_MISSINGNESS_FIELDS,
 } from "./jointMissingnessPlan";
@@ -42,10 +43,7 @@ export function JointMissingnessSettingsPanel({
       ),
     });
   };
-  const rule = settings.eligibility ?? {
-    fields: [],
-    requirement: "present" as const,
-  };
+  const rule = settings.eligibility ?? DEFAULT_INPUT_RULE;
   const setRule = (next: typeof rule) =>
     onSettingsChange({
       ...settings,

@@ -36,6 +36,11 @@ export interface ScatterConnectSettings {
   labels?: "end" | "both";
 }
 
+/** What the Fit method control writes when a fit is turned on. */
+export const DEFAULT_REGRESSION: ScatterRegressionSettings = Object.freeze({
+  method: "linear",
+});
+
 export interface ScatterPlotSettings extends BaseChartSettings {
   type: "scatter";
   /** Density is rectangular bins; contour is smoothed 2D density. */
@@ -87,6 +92,7 @@ export const scatterPlotDefinition: ChartDefinition<ScatterPlotSettings> = {
     yField: field ?? "",
     filters: [],
   }),
+  nestedDefaults: { regression: DEFAULT_REGRESSION },
 
   validateSettings: (settings) => {
     return !!settings.xField && !!settings.yField;

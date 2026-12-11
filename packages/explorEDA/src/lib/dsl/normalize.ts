@@ -30,15 +30,33 @@ function fill(base: unknown, value: unknown): unknown {
  * A saved chart with every setting its type defines, taking the type's
  * default wherever the chart leaves one out. A chart saved with a partial
  * axis, such as `xAxis: { grid: true }`, draws the same as its normalized
- * form, so text describes the normalized chart and stays short.
+ * form, so text describes the normalized chart and stays short. An optional
+ * record the chart holds in part, such as a line's `time`, and each entry of
+ * a keyed record, such as `seriesSettings`, take the rest from the type's
+ * `nestedDefaults` and `entryDefaults`.
  */
 export function normalizeChart<T extends SavedChart>(chart: T): T {
   if (!chartRegistry.has(chart.type as ChartType)) {
     return chart;
   }
-  const defaults = getChartDefinition(
-    chart.type as ChartType
-  ).createDefaultSettings(chart.layout, chart.field || undefined);
+  const definition = getChartDefinition(chart.type as ChartType);
+  const defaults: Record<string, unknown> = {
+    ...definition.createDefaultSettings(chart.layout, chart.field || undefined),
+  };
+  const saved = chart as Record<string, unknown>;
+  for (const [key, base] of Object.entries(definition.nestedDefaults ?? {})) {
+    if (isRecord(saved[key])) {
+      defaults[key] = base;
+    }
+  }
+  for (const [key, base] of Object.entries(definition.entryDefaults ?? {})) {
+    const entries = saved[key];
+    if (isRecord(entries)) {
+      defaults[key] = Object.fromEntries(
+        Object.keys(entries).map((name) => [name, base])
+      );
+    }
+  }
   const filled = fill(defaults, chart) as T;
   return {
     ...filled,

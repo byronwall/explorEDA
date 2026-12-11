@@ -363,3 +363,44 @@ describe("Chart", () => {
     expect(api!.read().title).toBe("Kept");
   });
 });
+
+// A config may give a settings record in part; the rest takes its defaults.
+describe("Chart with a partly filled settings record", () => {
+  const draw = (config: ChartConfig) =>
+    render(<Chart data={ROWS} config={config} width={480} height={320} />)
+      .container;
+
+  it("counts rows per week from time: { interval: 'week' }", () => {
+    const text = draw({
+      type: "line",
+      xField: "Date",
+      seriesField: [],
+      time: { interval: "week" },
+    }).textContent;
+    expect(text).toContain("Rows by week");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("draws a fit from regression: {}", () => {
+    const container = draw({
+      type: "scatter",
+      xField: "Price",
+      yField: "Rating",
+      regression: {},
+    });
+    expect(container.textContent).not.toContain("can't draw");
+    expect(container.querySelector(".eda-fit-label")).not.toBeNull();
+  });
+
+  it("keeps the default line width and opacity beside a lineColor", () => {
+    const container = draw({
+      type: "line",
+      xField: "Price",
+      seriesField: ["Units"],
+      seriesSettings: { Units: { lineColor: "#ff0000" } },
+    });
+    const line = container.querySelector('path[stroke="#ff0000"]');
+    expect(line?.getAttribute("stroke-width")).toBe("2");
+    expect(line?.getAttribute("stroke-opacity")).toBe("1");
+  });
+});
