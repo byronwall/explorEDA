@@ -199,14 +199,16 @@ export function StandaloneProvider({
     { source }: { source: StateChangeSource }
   ) => {
     const chart = state.charts[0];
-    if (!chart || !onChange.current) return;
+    if (!chart) return;
     const next = shortConfig(chart as ChartSettings);
     const text = sortedText(next);
+    // Kept also while editing is off, so a host that turns it on later
+    // does not get the fill with the first edit.
     if (source === "defaults") {
       settled.current = { config: current.current, text };
       return;
     }
-    if (text === current.current) return;
+    if (!onChange.current || text === current.current) return;
     if (
       settled.current.config === current.current &&
       text === settled.current.text
@@ -235,7 +237,7 @@ export function StandaloneProvider({
       savedData={savedData}
       selections={false}
       lazyProfiles
-      onStateChange={onConfigChange ? onStateChange : undefined}
+      onStateChange={onStateChange}
     >
       <ChartEditableContext.Provider value={Boolean(onConfigChange)}>
         {children}

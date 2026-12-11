@@ -80,28 +80,37 @@ function Page({
   start,
   next = start,
   hidden = false,
+  locked = false,
   onChange,
 }: {
   start: ChartConfig;
   next?: ChartConfig;
   hidden?: boolean;
+  /** Editing stays off until `edit` is pressed. */
+  locked?: boolean;
   onChange: (config: ChartConfig) => void;
 }) {
   const [config, setConfig] = useState(start);
   const [shown, setShown] = useState(!hidden);
+  const [editing, setEditing] = useState(!locked);
   return (
     <div>
       <h1>Host</h1>
       <button onClick={() => setShown(true)}>open</button>
       <button onClick={() => setConfig(next)}>switch</button>
+      <button onClick={() => setEditing(true)}>edit</button>
       {shown && (
         <Chart
           data={SAMPLE_ROWS}
           config={config}
-          onConfigChange={(edit) => {
-            onChange(edit);
-            setConfig(edit);
-          }}
+          onConfigChange={
+            editing
+              ? (edit) => {
+                  onChange(edit);
+                  setConfig(edit);
+                }
+              : undefined
+          }
           width={400}
           height={240}
         />
@@ -326,24 +335,33 @@ describe("editing a standalone chart", () => {
     expect(binWidth(onChange.mock.calls[1]![0])).toBe(5);
   });
 
-  it("reports one edit when a settled line chart is split by a field", async () => {
-    const onChange = vi.fn();
-    render(<Page start={LINE} onChange={onChange} />);
-    await settle();
-    act(() =>
-      fireEvent.click(screen.getByRole("button", { name: /configure/i }))
-    );
-    // Splitting creates a color scale first, which changes no chart setting.
-    const split = screen
-      .getAllByRole("combobox")
-      .find((box) => /one line per value/i.test(box.textContent ?? ""))!;
-    act(() => fireEvent.click(split));
-    const list = await screen.findByRole("listbox");
-    act(() => fireEvent.click(within(list).getByText("Region")));
-    await settle();
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange.mock.calls[0]![0]).toMatchObject({ colorField: "Region" });
-  });
+  it.each([
+    ["with editing on", false],
+    ["after the host turns editing on", true],
+  ])(
+    "reports one edit when a settled line chart is split by a field %s",
+    async (_, locked) => {
+      const onChange = vi.fn();
+      render(<Page start={LINE} locked={locked} onChange={onChange} />);
+      await settle();
+      if (locked) press("edit");
+      act(() =>
+        fireEvent.click(screen.getByRole("button", { name: /configure/i }))
+      );
+      // Splitting creates a color scale first, which changes no chart setting.
+      const split = screen
+        .getAllByRole("combobox")
+        .find((box) => /one line per value/i.test(box.textContent ?? ""))!;
+      act(() => fireEvent.click(split));
+      const list = await screen.findByRole("listbox");
+      act(() => fireEvent.click(within(list).getByText("Region")));
+      await settle();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0]![0]).toMatchObject({
+        colorField: "Region",
+      });
+    }
+  );
 
   it("reports nothing when the host moves a 3D chart's camera", async () => {
     const onChange = vi.fn();
