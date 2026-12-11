@@ -27,37 +27,42 @@ export function ColorLegendChart({
     useColorScales();
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const updateChart = useDataLayer((state) => state.updateChart);
+  const fillDefaults = useDataLayer((state) => state.fillDefaults);
   const rowCount = useDataLayer((state) => state.data.length);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const formatFieldValue = useDataLayer((state) => state.formatFieldValue);
   const liveIds = useGetLiveIds(settings);
 
+  // The legend picks a scale for each field it shows: defaults, not edits.
   useEffect(() => {
-    for (const field of settings.fields) {
-      if (
-        settings.fields.length === 1 &&
-        settings.colorScaleId &&
-        colorScales.some((item) => item.id === settings.colorScaleId)
-      ) {
-        continue;
+    fillDefaults(() => {
+      for (const field of settings.fields) {
+        if (
+          settings.fields.length === 1 &&
+          settings.colorScaleId &&
+          colorScales.some((item) => item.id === settings.colorScaleId)
+        ) {
+          continue;
+        }
+        const scale = colorScales.find((item) => item.sourceField === field);
+        const scaleId = scale?.id ?? getOrCreateScaleForField(field);
+        if (
+          settings.fields.length === 1 &&
+          settings.colorScaleId !== scaleId &&
+          colorScales.some((item) => item.id === scaleId)
+        ) {
+          updateChart(settings.id, { colorScaleId: scaleId });
+        }
       }
-      const scale = colorScales.find((item) => item.sourceField === field);
-      const scaleId = scale?.id ?? getOrCreateScaleForField(field);
-      if (
-        settings.fields.length === 1 &&
-        settings.colorScaleId !== scaleId &&
-        colorScales.some((item) => item.id === scaleId)
-      ) {
-        updateChart(settings.id, { colorScaleId: scaleId });
-      }
-    }
+    });
   }, [
     settings.fields,
     settings.colorScaleId,
     colorScales,
     getOrCreateScaleForField,
     updateChart,
+    fillDefaults,
   ]);
 
   const fieldCounts = useMemo(() => {

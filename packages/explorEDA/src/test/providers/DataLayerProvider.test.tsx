@@ -851,6 +851,90 @@ describe("DataLayerProvider", () => {
     expect(onStateChange).not.toHaveBeenCalled();
   });
 
+  /** The store actions a source test drives, read from inside a provider. */
+  function sourceProbe() {
+    const layer = {} as {
+      charts: { id: string }[];
+      updateChart: (id: string, settings: { title: string }) => void;
+      fillDefaults: (write: () => void) => void;
+      holdStateChanges: () => () => void;
+      saveToStructure: () => SavedDataStructure;
+    };
+    function Grab() {
+      Object.assign(layer, {
+        charts: useDataLayer((state) => state.charts),
+        updateChart: useDataLayer((state) => state.updateChart),
+        fillDefaults: useDataLayer((state) => state.fillDefaults),
+        holdStateChanges: useDataLayer((state) => state.holdStateChanges),
+        saveToStructure: useDataLayer((state) => state.saveToStructure),
+      });
+      return null;
+    }
+    const onStateChange = vi.fn();
+    const sources = () =>
+      onStateChange.mock.calls.map(([, change]) => change.source);
+    return { layer, Grab, onStateChange, sources };
+  }
+
+  it("names who made each reported change, also across a held edit", () => {
+    const { layer, Grab, onStateChange, sources } = sourceProbe();
+    render(
+      <DataLayerProvider data={data} onStateChange={onStateChange}>
+        <Grab />
+      </DataLayerProvider>
+    );
+    const id = layer.charts[0]!.id;
+
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "A" })));
+    act(() => layer.updateChart(id, { title: "B" }));
+    expect(sources()).toEqual(["defaults", "person"]);
+
+    // A fill alone inside a hold stays a fill.
+    let release = layer.holdStateChanges();
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "C" })));
+    act(() => release());
+    expect(sources()).toEqual(["defaults", "person", "defaults"]);
+
+    // A person's change and a fill in one hold report once, as the person's.
+    release = layer.holdStateChanges();
+    act(() => layer.updateChart(id, { title: "D" }));
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "E" })));
+    expect(sources()).toHaveLength(3);
+    act(() => release());
+    expect(sources()).toEqual(["defaults", "person", "defaults", "person"]);
+  });
+
+  it("forgets a held change the host's savedData replaced", () => {
+    const { layer, Grab, onStateChange, sources } = sourceProbe();
+    const view = render(
+      <DataLayerProvider data={data} onStateChange={onStateChange}>
+        <Grab />
+      </DataLayerProvider>
+    );
+    const id = layer.charts[0]!.id;
+    const release = layer.holdStateChanges();
+    act(() => layer.updateChart(id, { title: "Typed" }));
+    const hosted = layer.saveToStructure();
+    view.rerender(
+      <DataLayerProvider
+        data={data}
+        savedData={{
+          ...hosted,
+          charts: hosted.charts.map((chart) => ({ ...chart, title: "Host" })),
+        }}
+        onStateChange={onStateChange}
+      >
+        <Grab />
+      </DataLayerProvider>
+    );
+    // The chart fills a default while the field still holds its edit.
+    act(() =>
+      layer.fillDefaults(() => layer.updateChart(id, { title: "Fill" }))
+    );
+    act(() => release());
+    expect(sources()).toEqual(["defaults"]);
+  });
+
   it("emits one serializable snapshot for chart and filter edits", () => {
     const onStateChange = vi.fn();
     render(

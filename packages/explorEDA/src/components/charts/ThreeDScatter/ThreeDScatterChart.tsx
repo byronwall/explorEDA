@@ -320,8 +320,13 @@ export function ThreeDScatterChart({
     controls.target.copy(settings.cameraTarget);
     controls.enableDamping = false;
     controlsRef.current = controls;
+    // Save only the camera a person moves. `update()` for a saved camera,
+    // such as one the host passes, also fires change.
+    let orbiting = false;
+    controls.addEventListener("start", () => (orbiting = true));
+    controls.addEventListener("end", () => (orbiting = false));
     controls.addEventListener("change", () => {
-      if (!controls.object || !controls.target) {
+      if (!orbiting || !controls.object || !controls.target) {
         return;
       }
       cameraStateRef.current = {

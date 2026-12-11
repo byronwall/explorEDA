@@ -340,7 +340,10 @@ interface DataLayerProps<T extends DatumObject> {
   fieldTypes?: Record<string, DeclaredFieldType>;
   charts?: ChartSettings[];
   savedData?: SavedDataStructure;
-  onStateChange?: (state: SavedDataStructure) => void;
+  onStateChange?: (
+    state: SavedDataStructure,
+    change: { source: StateChangeSource }
+  ) => void;
   /**
    * Keeps each chart's clicks and brushes to that chart, as a notebook
    * does. Workspace filters still narrow every chart.
@@ -367,6 +370,13 @@ interface DataLayerProps<T extends DatumObject> {
 
 // Add ID to the data type
 export type HasId = { __ID: IdType };
+
+/**
+ * Who made a reported change: a person, through a control or a chart, or a
+ * chart filling in its own defaults, such as a line chart's series colors.
+ * A restore from the host's `savedData` never reports.
+ */
+export type StateChangeSource = "person" | "defaults";
 
 interface DataLayerState<T extends DatumObject> extends DataLayerProps<T> {
   rawData: T[];
@@ -425,6 +435,13 @@ interface DataLayerState<T extends DatumObject> extends DataLayerProps<T> {
   stateChangeHolds: number;
   /** Starts a held edit. Call the returned release once the edit ends. */
   holdStateChanges: () => () => void;
+  /**
+   * Runs a write a chart makes on its own, such as filling in a default it
+   * needs. The change it makes reports as `defaults`, not as an edit.
+   */
+  fillDefaults: (write: () => void) => void;
+  /** True while a `fillDefaults` write runs. */
+  fillingDefaults: () => boolean;
 
   // Color scale state
   colorScales: ColorScaleType[];
@@ -730,6 +747,8 @@ const createDataLayerStore = <T extends DatumObject>(
       themeId: resolveThemeId(get().theme),
       dark: get().darkMode,
     });
+    // Not store state: the report subscriber reads it during the write.
+    let filling = 0;
     return {
       ...initialState,
       localSelections: initProps?.localSelections ?? false,
@@ -738,6 +757,15 @@ const createDataLayerStore = <T extends DatumObject>(
       liveItems: {},
       filterReset: 0,
       stateChangeHolds: 0,
+      fillDefaults: (write) => {
+        filling++;
+        try {
+          write();
+        } finally {
+          filling--;
+        }
+      },
+      fillingDefaults: () => filling > 0,
       holdStateChanges: () => {
         set((state) => ({ stateChangeHolds: state.stateChangeHolds + 1 }));
         let held = true;
@@ -1663,6 +1691,10 @@ export function DataLayerProvider<T extends DatumObject>({
   onAppliedRef.current = props.onSavedDataApplied;
   const suppressStateChangeRef = useRef(false);
   const savedStateFingerprintRef = useRef<string | undefined>(undefined);
+  // The last state the store reached, reported or held, and whether a
+  // person changed it since the last report.
+  const seenFingerprintRef = useRef<string | undefined>(undefined);
+  const personChangedRef = useRef(false);
   onStateChangeRef.current = props.onStateChange;
   const nextData = props.data;
   const nextFieldNames = props.fieldNames;
@@ -1722,6 +1754,9 @@ export function DataLayerProvider<T extends DatumObject>({
       suppressStateChangeRef.current = false;
       const applied = store.getState().saveToStructure();
       savedStateFingerprintRef.current = getSavedStateFingerprint(applied);
+      // A restore replaces what a person changed, so nothing is pending.
+      seenFingerprintRef.current = savedStateFingerprintRef.current;
+      personChangedRef.current = false;
       if (dataChanged || savedDataChanged) {
         onAppliedRef.current?.(applied);
       }
@@ -1749,13 +1784,25 @@ export function DataLayerProvider<T extends DatumObject>({
     const store = storeRef.current!;
     const applied = store.getState().saveToStructure();
     savedStateFingerprintRef.current = getSavedStateFingerprint(applied);
+    seenFingerprintRef.current = savedStateFingerprintRef.current;
     onAppliedRef.current?.(applied);
 
     return store.subscribe((state) => {
-      // A held edit reports once, when its last hold is released.
-      if (state.stateChangeHolds > 0) return;
       const savedData = state.saveToStructure();
       const nextFingerprint = getSavedStateFingerprint(savedData);
+      // Note who made each change as it lands, also during a held edit:
+      // the write is still running, so `fillingDefaults` names it. A host
+      // restore clears the mark when it ends.
+      if (nextFingerprint !== seenFingerprintRef.current) {
+        seenFingerprintRef.current = nextFingerprint;
+        if (!state.fillingDefaults()) personChangedRef.current = true;
+      }
+      // A held edit reports once, when its last hold is released.
+      if (state.stateChangeHolds > 0) return;
+      const source: StateChangeSource = personChangedRef.current
+        ? "person"
+        : "defaults";
+      personChangedRef.current = false;
 
       if (nextFingerprint === savedStateFingerprintRef.current) {
         return;
@@ -1763,7 +1810,7 @@ export function DataLayerProvider<T extends DatumObject>({
 
       savedStateFingerprintRef.current = nextFingerprint;
       if (!suppressStateChangeRef.current) {
-        onStateChangeRef.current?.(savedData);
+        onStateChangeRef.current?.(savedData, { source });
       }
     });
   }, []);
