@@ -11,6 +11,7 @@ import type { ChartSettings } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  configKey,
   shortConfig,
   sortedText,
   textToSavedData,
@@ -57,6 +58,24 @@ if (typeof window !== "undefined") {
  */
 function recentInput() {
   return performance.now() - lastInput < 1500;
+}
+
+/**
+ * `data`, or the array it replaced when both hold the same row objects in
+ * the same order. A parent that derives its rows on each render, such as
+ * with `rows.filter(...)`, then keeps the chart's data layer. Rows are
+ * compared by identity, not content.
+ */
+function useSameRows(data: DatumObject[]) {
+  const kept = useRef(data);
+  const prior = kept.current;
+  if (
+    prior !== data &&
+    (prior.length !== data.length || data.some((row, i) => row !== prior[i]))
+  ) {
+    kept.current = data;
+  }
+  return kept.current;
 }
 
 /** What to add when a page draws a type it never registered. */
@@ -128,7 +147,7 @@ function useOfferedRows(
  * charts and clicks select nothing.
  */
 export function StandaloneProvider({
-  data,
+  data: given,
   config,
   onConfigChange,
   fields,
@@ -142,8 +161,10 @@ export function StandaloneProvider({
   children: ReactNode;
 }) {
   const ready = useTypesReady(config);
-  // A restore from `config` happens when it changes, or when the host
-  // declines an edit by not passing it back.
+  const data = useSameRows(given);
+  // A restore from `config` happens when its value changes, or when the
+  // host declines an edit by not passing it back. A parent that re-renders
+  // with an equal config, such as an inline object, restores nothing.
   const [declined, setDeclined] = useState(0);
   const { savedData, error } = useMemo(
     () =>
@@ -157,7 +178,7 @@ export function StandaloneProvider({
             },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      config,
+      configKey(config),
       chartId,
       declined,
       ready,
