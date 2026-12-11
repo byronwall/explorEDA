@@ -364,6 +364,8 @@ describe("Chart", () => {
   });
 });
 
+const SAMPLE_3D = CONFIGS["3d-scatter"]!;
+
 // A config may give a settings record in part; the rest takes its defaults.
 describe("Chart with a partly filled settings record", () => {
   const draw = (config: ChartConfig) =>
@@ -402,5 +404,46 @@ describe("Chart with a partly filled settings record", () => {
     const line = container.querySelector('path[stroke="#ff0000"]');
     expect(line?.getAttribute("stroke-width")).toBe("2");
     expect(line?.getAttribute("stroke-opacity")).toBe("1");
+  });
+});
+
+describe("Chart on a config or page that used to break it", () => {
+  it("asks for stages when a sankey has none", () => {
+    const { container } = render(
+      <Chart data={ROWS} config={{ type: "sankey" }} width={480} height={320} />
+    );
+    expect(container.textContent).toContain(
+      "Choose at least two category fields for the stages"
+    );
+  });
+
+  it("offers no new charts from a summary, which has no workspace", () => {
+    const { container } = render(
+      <Chart
+        data={ROWS}
+        config={{ type: "summary" }}
+        width={480}
+        height={320}
+      />
+    );
+    expect(container.textContent).toContain("Price");
+    expect(
+      container.querySelector('[aria-label^="Create bar chart"]')
+    ).toBeNull();
+  });
+
+  it("says why a 3D chart is blank after the browser drops its context", () => {
+    const { container } = render(
+      <Chart data={ROWS} config={SAMPLE_3D} width={480} height={320} />
+    );
+    const canvas = container.querySelector("canvas")!;
+    act(() => {
+      canvas.dispatchEvent(new Event("webglcontextlost"));
+    });
+    expect(container.textContent).toContain("too many open");
+    act(() => {
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+    });
+    expect(container.textContent).not.toContain("too many open");
   });
 });

@@ -121,7 +121,8 @@ export function planDensity(
     0,
     ...[...allBins.values()].map((ids) => ids.length)
   );
-  const max = settings.density?.colorMax ?? Math.max(1, sourceMax);
+  // A set maximum under 1, as the settings refuse, would flatten the map.
+  const max = Math.max(1, settings.density?.colorMax ?? sourceMax);
   const facet = snapshot.facetIds ? new Set(snapshot.facetIds) : undefined;
   const live = new Set(snapshot.chartIds);
   const filtered = new Set(snapshot.filteredIds);

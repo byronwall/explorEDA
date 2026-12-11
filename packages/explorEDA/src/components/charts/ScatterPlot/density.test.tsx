@@ -98,6 +98,14 @@ it("assigns every valid pair once, excludes shared upper boundaries, and keeps d
   expect(capped.cells.find((cell) => cell.id === middle.id)?.fill).toBe(
     densityColor(1)
   );
+  // The settings refuse a maximum under 1; a config that gives 0 gets 1.
+  const zero = planDensity(
+    { ...settings, density: { ...settings.density, colorMax: 0 } },
+    snapshot,
+    600,
+    400
+  );
+  expect(zero.max).toBe(1);
   const signed = planDensity(
     {
       ...settings,

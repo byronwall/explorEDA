@@ -73,6 +73,11 @@ describe("hexagonal bins", () => {
       );
     expect(members(large)).toEqual(members(small));
     expect(small.max).toBe(small.sourceMax);
+    // The settings refuse a maximum under 1; a config that gives 0 gets 1.
+    const zero = { ...settings, hexbin: { colorMax: 0 } };
+    expect(
+      planHexbins(zero, snapshot, planScatter(zero, snapshot, 300, 240))!.max
+    ).toBe(1);
   });
 
   it("finds the hexagon under a pixel and selects its exact rows", () => {
