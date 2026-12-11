@@ -21,6 +21,7 @@ import type {
   ReferenceLineAnnotation,
   RegionAnnotation,
 } from "./types";
+import { minMax } from "../extent";
 
 export type ColumnGetter = (field: string) => Record<IdType, datum>;
 
@@ -277,8 +278,8 @@ export function statisticOf(statistic: AnnotationStatistic, input: number[]) {
   if (!values.length) return undefined;
   if (statistic === "mean")
     return values.reduce((sum, value) => sum + value, 0) / values.length;
-  if (statistic === "min") return Math.min(...values);
-  if (statistic === "max") return Math.max(...values);
+  if (statistic === "min") return minMax(values)[0];
+  if (statistic === "max") return minMax(values)[1];
   values.sort((a, b) => a - b);
   const middle = values.length / 2;
   return values.length % 2

@@ -56,6 +56,7 @@ import {
   waterfallNodes,
   waterfallPlan,
 } from "./partsMarks";
+import { minMax, pushAll } from "../../../lib/extent";
 
 /** The rows a composition draws from. */
 export interface CompositionData {
@@ -582,7 +583,7 @@ export function resolveUnit(
             : subset.liveIds;
         const record = rankRows(ids, xColumn, yColumn, order);
         ranks.set(`${mark.id}|${subset.key}`, record);
-        const deepest = Math.max(0, ...Object.values(record));
+        const deepest = Math.max(0, minMax(Object.values(record))[1]);
         rankMax.set(mark.id, Math.max(rankMax.get(mark.id) ?? 1, deepest));
       }
     }
@@ -2756,7 +2757,10 @@ function horizonValues(
         ? (item.value - base) / Math.abs(base)
         : item.value - base,
   }));
-  const peak = Math.max(0, ...points.map((item) => Math.abs(item.value)));
+  const peak = Math.max(
+    0,
+    minMax(points.map((item) => Math.abs(item.value)))[1]
+  );
   return {
     points,
     base,
@@ -3247,7 +3251,7 @@ function stackAreaNodes(
       const px = numericPixel(xy.x, column.x);
       run.push({ x: px, y0, y1, rowId: own?.rowIds[0] ?? -1 });
       if (own) {
-        rowIds.push(...own.rowIds);
+        pushAll(rowIds, own.rowIds);
         points.push({
           x: column.x,
           count: own.count,

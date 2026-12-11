@@ -38,6 +38,7 @@ import {
   type ResolvedInstance,
   type ResolvedUnit,
 } from "./resolveUnit";
+import { pushAll } from "../../../lib/extent";
 
 /** Measures one line of text at a size and weight, in pixels. */
 export type MeasureText = (
@@ -245,7 +246,7 @@ export function resolveComposition(
       }
       case "unit": {
         const unit = units.get(element.id)!;
-        nodes.push(...unit.nodes);
+        pushAll(nodes, unit.nodes);
         elements.push({
           id: element.id,
           kind: element.kind,

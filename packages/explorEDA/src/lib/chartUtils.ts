@@ -1,3 +1,5 @@
+import { minMax } from "./extent";
+
 export interface DataPoint {
   x: number;
   y: number;
@@ -40,10 +42,8 @@ export function reduceDataPoints(
     return orderedData.map((point) => ({ ...point, type: "start" as const }));
   }
 
-  const xExtent = {
-    min: Math.min(...orderedData.map((d) => d.x)),
-    max: Math.max(...orderedData.map((d) => d.x)),
-  };
+  const [xMin, xMax] = minMax(orderedData.map((d) => d.x));
+  const xExtent = { min: xMin, max: xMax };
 
   // Every point lands in a bucket; when all share one x, the first.
   const xSpan = xExtent.max - xExtent.min;

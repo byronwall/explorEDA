@@ -20,6 +20,7 @@ import type {
   NumericalColorScale,
 } from "@/types/ColorScaleTypes";
 import { scaleOrdinal, scaleSequential } from "d3-scale";
+import { minMax } from "./extent";
 
 export const defaultCategoricalColors: readonly string[] =
   EXPLOREDA_CATEGORICAL;
@@ -412,12 +413,13 @@ export function defaultColorScaleForField(
     const numbers = values
       .map((value) => finiteNumber(value))
       .filter((value): value is number => value !== undefined);
+    const [min, max] = minMax(numbers);
     return {
       name,
       type: "numerical",
       palette: DEFAULT_SEQUENTIAL_PALETTE,
-      min: Math.min(...numbers),
-      max: Math.max(...numbers),
+      min,
+      max,
       sourceField: field,
     };
   }
@@ -446,4 +448,3 @@ export function defaultColorScaleForField(
     ...assignment,
   };
 }
-
