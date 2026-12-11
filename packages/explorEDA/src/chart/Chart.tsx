@@ -33,7 +33,7 @@ import {
   useEffect,
 } from "react";
 import { ChartErrorBoundary } from "./ChartErrorBoundary";
-import { sortedText } from "./config";
+import { configKey } from "./config";
 import { useAllTypes } from "./typeLoading";
 import { StandaloneProvider, type StandaloneProps } from "./StandaloneProvider";
 
@@ -96,9 +96,7 @@ export function Chart({
 }: ChartProps) {
   const id = useId();
   return (
-    <ChartErrorBoundary
-      resetKey={typeof config === "string" ? config : sortedText(config)}
-    >
+    <ChartErrorBoundary resetKey={configKey(config)}>
       <StandaloneProvider
         data={data}
         config={config}

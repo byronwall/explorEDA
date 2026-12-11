@@ -4,7 +4,7 @@ import { resolveThemeId } from "@/lib/themes";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { type CSSProperties, useId, useState } from "react";
 import { ChartErrorBoundary } from "./ChartErrorBoundary";
-import { sortedText } from "./config";
+import { configKey } from "./config";
 import { useAllTypes } from "./typeLoading";
 import { StandaloneProvider, type StandaloneProps } from "./StandaloneProvider";
 
@@ -28,9 +28,7 @@ export function ChartSettings({
 }: ChartSettingsProps) {
   const id = useId();
   return (
-    <ChartErrorBoundary
-      resetKey={typeof config === "string" ? config : sortedText(config)}
-    >
+    <ChartErrorBoundary resetKey={configKey(config)}>
       <StandaloneProvider
         data={data}
         config={config}
