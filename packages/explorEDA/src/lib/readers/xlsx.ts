@@ -4,6 +4,7 @@ import type {
   AnalysisSourceRow,
   FieldDefinition,
 } from "@/types/AnalysisProject";
+import { minMax } from "../extent";
 
 type SheetCell = string | number | boolean | Date | null;
 
@@ -37,7 +38,7 @@ function filled(row: readonly SheetCell[]) {
  * row, and at least two cells when the table has more than one column.
  */
 function headerIndex(data: readonly (readonly SheetCell[])[]) {
-  const widest = Math.max(0, ...data.map(filled));
+  const widest = Math.max(0, minMax(data.map(filled))[1]);
   if (widest === 0) return -1;
   const needed = widest === 1 ? 1 : Math.max(2, Math.ceil(widest / 2));
   return data.findIndex((row) => filled(row) >= needed);
@@ -47,7 +48,7 @@ function summarize(name: string, data: readonly (readonly SheetCell[])[]) {
   const header = headerIndex(data);
   const body = header === -1 ? [] : data.slice(header + 1);
   const rows = body.filter((row) => filled(row) > 0).length;
-  const columns = Math.max(0, ...data.map(filled));
+  const columns = Math.max(0, minMax(data.map(filled))[1]);
   return { name, rows, columns, header };
 }
 

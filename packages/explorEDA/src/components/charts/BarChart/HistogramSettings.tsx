@@ -19,6 +19,7 @@ import {
   widthProblem,
   type WidthBinning,
 } from "./histogramBins";
+import { minMax } from "../../../lib/extent";
 
 /**
  * A number typed in place: valid text applies at once, and the whole edit
@@ -70,8 +71,7 @@ function NumberField({
 /** A round width that gives about `count` bins over the values. */
 function startingWidth(values: number[], count: number) {
   if (!values.length) return 1;
-  const low = Math.min(...values);
-  const high = Math.max(...values);
+  const [low, high] = minMax(values);
   const step = tickStep(low, high === low ? low + 1 : high, count);
   return step > 0 && Number.isFinite(step) ? step : 1;
 }

@@ -51,6 +51,7 @@ import {
   type HistogramPlan,
   type TailSide,
 } from "./histogramPlan";
+import { minMax } from "../../../lib/extent";
 
 /** Grouped aggregate, count per category, or count per numeric bin. */
 export type BarMode = "aggregate" | "count" | "bin";
@@ -688,8 +689,7 @@ export function planBarChart({
   let xDomainSource: AxisDomainSource | undefined;
   if (mode === "bin") {
     const all = finiteNumbers(snapshot.allValues);
-    const low = Math.min(...all);
-    const high = Math.max(...all);
+    const [low, high] = minMax(all);
     // Span the bins themselves, which can extend past the data for integers.
     const first = rows[0]?.bin;
     const last = rows.at(-1)?.bin;

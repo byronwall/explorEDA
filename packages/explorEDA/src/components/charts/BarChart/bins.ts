@@ -1,6 +1,7 @@
+import { minMax } from "../../../lib/extent";
+
 export function numericBins(all: number[], values: number[], count: number) {
-  const low = Math.min(...all);
-  const high = Math.max(...all);
+  const [low, high] = minMax(all);
   if (!Number.isFinite(low) || !Number.isFinite(high)) return [];
   const requested = Math.max(2, Math.min(100, Math.round(count)));
   // Integer data gets whole-number bins centered on the integers, so a bar
