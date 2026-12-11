@@ -26,7 +26,12 @@ vi.mock("@/lib/fieldProfiles", async (importOriginal) => {
 import { chartRegistry } from "@/charts/registry";
 import { Chart } from "./index";
 import { SAMPLE_CONFIGS as CONFIGS, SAMPLE_ROWS as ROWS } from "./samples";
-import { toChartSettings } from "./config";
+import {
+  textToSavedData,
+  toChartSettings,
+  toSavedData,
+  type ChartConfig,
+} from "./config";
 import {
   DataLayerProvider,
   useDataLayer,
@@ -35,7 +40,7 @@ import {
 import type { ChartSettings } from "@/types/ChartTypes";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import { buildFieldProfiles } from "@/lib/fieldProfiles";
-import type { ChartConfig } from "./config";
+import { settingsFieldUsage } from "@/components/project/settingsCompatibility";
 
 // These tests draw charts; loading types on demand has its own test.
 registerAllCharts();
@@ -43,6 +48,95 @@ registerAllCharts();
 // jsdom has no 2D canvas either; canvas charts skip their drawing.
 HTMLCanvasElement.prototype.getContext = (() =>
   null) as typeof HTMLCanvasElement.prototype.getContext;
+
+/** Configs that name a field in each place a chart reads one. */
+const FIELD_CONFIGS: Record<string, ChartConfig | string> = {
+  "bar series, local filter, facet": {
+    type: "bar",
+    field: "Region",
+    seriesField: "Product",
+    localFilters: [{ type: "value", field: "Event", values: ["visit"] }],
+    facet: { enabled: true, type: "wrap", rowVariable: "User", columnCount: 3 },
+  },
+  "bar grouped sum": "group @u sum(Units) by=Region\nbar Region group=u",
+  "row grouped average":
+    "group @p average(Price) by=Product\nrow Product group=p",
+  "donut sum": {
+    type: "donut",
+    field: "Region",
+    aggregation: "sum",
+    measureField: "Units",
+  },
+  "metric sum with trend": {
+    type: "metric-card",
+    aggregation: "sum",
+    measureField: "Units",
+    trendField: "Date",
+  },
+  "waterfall states": {
+    type: "waterfall",
+    field: "Region",
+    aggregation: "sum",
+    measureField: "Units",
+    states: [
+      {
+        label: "Lamp",
+        filters: [{ type: "value", field: "Product", values: ["Lamp"] }],
+      },
+      {
+        label: "Desk",
+        filters: [{ type: "value", field: "Product", values: ["Desk"] }],
+      },
+    ],
+  },
+  "scatter labels, paths, notes": {
+    type: "scatter",
+    xField: "Price",
+    yField: "Rating",
+    colorField: "Region",
+    sizeField: "Units",
+    labelField: "User",
+    connect: { orderField: "Date", groupField: "Product" },
+    annotations: [
+      {
+        id: "n1",
+        type: "callout",
+        text: "First",
+        attach: {
+          kind: "record",
+          keyFields: ["End", "Event"],
+          key: ["2026-01-28", "visit"],
+        },
+        offset: { dx: 0, dy: 0 },
+      },
+      {
+        id: "n2",
+        type: "interval",
+        lowerField: "Lat",
+        upperField: "Lon",
+        meaning: "range",
+      },
+    ],
+  },
+  "line time series": {
+    type: "line",
+    xField: "Date",
+    time: { aggregation: "sum", measureField: "Units", splitField: "Region" },
+  },
+  "heatmap measure": {
+    type: "heatmap",
+    field: "Region",
+    columnField: "Product",
+    measureField: "Units",
+  },
+  "timeline color": {
+    type: "timeline",
+    field: "Product",
+    startField: "Date",
+    endField: "End",
+    colorField: "Region",
+  },
+};
 
 describe("Chart", () => {
   it("has a smoke config for every registered chart type", () => {
@@ -181,6 +275,54 @@ describe("Chart", () => {
     const replaced = [...ROWS.slice(0, -1), { ...ROWS.at(-1)! }];
     rerender(draw({ type: "bar", field: "Product" }, replaced));
     expect(profiles).toHaveBeenCalled();
+  });
+
+  // A host that passes `fields` keeps only those columns plus the ones the
+  // settings read. Offering none must still draw the same chart.
+  const columns = new Set(Object.keys(ROWS[0]!));
+  const all = Object.entries({ ...CONFIGS, ...FIELD_CONFIGS });
+  /** Each column a setting names, as `key: value`, at any depth. */
+  const named = (value: unknown, key = ""): string[] =>
+    Array.isArray(value)
+      ? value.flatMap((item) => named(item, key))
+      : value && typeof value === "object"
+        ? Object.entries(value).flatMap(([k, v]) => named(v, k))
+        : typeof value === "string" && columns.has(value) && key !== "label"
+          ? [value]
+          : [];
+
+  it.each(all)("%s keeps every column its settings name", (_, config) => {
+    const saved =
+      typeof config === "string"
+        ? textToSavedData(config, ROWS, "c1").savedData
+        : toSavedData(config, "c1");
+    const kept = new Set(
+      settingsFieldUsage(saved).uses.map((use) => use.field)
+    );
+    expect(named(saved).filter((field) => !kept.has(field))).toEqual([]);
+  });
+
+  // A summary lists the offered fields, so it is left out.
+  const drawn = all.filter(([name]) => name !== "summary");
+  it.each(drawn)("%s draws the same when `fields` offers none", (_, config) => {
+    const draw = (fields?: string[]) => {
+      const { container, unmount } = render(
+        <Chart
+          data={ROWS}
+          config={config}
+          fields={fields}
+          width={480}
+          height={320}
+        />
+      );
+      // React's ids count up across renders.
+      const html = container.innerHTML
+        .replace(/[«:]r[0-9a-v]+[»:]/g, "id")
+        .replace(/\br[0-9a-v]+(?=-)/g, "id");
+      unmount();
+      return html;
+    };
+    expect(draw([])).toBe(draw());
   });
 
   it("drops the filters a chart writes, but keeps other edits", () => {
