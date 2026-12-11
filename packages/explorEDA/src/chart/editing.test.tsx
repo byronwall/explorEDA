@@ -1,8 +1,23 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// jsdom has no WebGL; the 3D scatter draws through a stand-in renderer.
+vi.mock("three", async (importOriginal) => {
+  const three = await importOriginal<typeof import("three")>();
+  class WebGLRenderer {
+    domElement = document.createElement("canvas");
+    setSize() {}
+    setPixelRatio() {}
+    setClearColor() {}
+    render() {}
+    dispose() {}
+    forceContextLoss() {}
+  }
+  return { ...three, WebGLRenderer };
+});
 import { Chart, ChartSettings, type ChartConfig } from "./index";
-import { SAMPLE_ROWS } from "./samples";
+import { SAMPLE_CONFIGS, SAMPLE_ROWS } from "./samples";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 
 // These tests draw charts; loading types on demand has its own test.
@@ -10,6 +25,8 @@ registerAllCharts();
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
+  // jsdom has no 2D canvas; charts that draw on one draw nothing here.
+  HTMLCanvasElement.prototype.getContext = (() => null) as never;
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -21,6 +38,92 @@ beforeAll(() => {
 });
 
 const BAR: ChartConfig = { type: "bar", field: "Region" };
+const LINE: ChartConfig = {
+  type: "line",
+  xField: "Date",
+  seriesField: ["Units"],
+};
+/** A histogram with a held Bin width field: typing reports on blur. */
+const HISTOGRAM = {
+  type: "bar",
+  field: "Price",
+  histogram: {
+    binning: {
+      mode: "width",
+      width: 1,
+      origin: 0,
+      firstIndex: 6,
+      lastIndex: 30,
+    },
+  },
+} as ChartConfig;
+const binWidth = (config: unknown) =>
+  (config as { histogram: { binning: { width: number } } }).histogram.binning
+    .width;
+const settle = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+/** A press on the host page outside the chart, as a person clicks. */
+function clickOutside() {
+  const outside = screen.getByRole("heading", { name: "Host" });
+  fireEvent.pointerDown(outside);
+  fireEvent.mouseDown(outside);
+  fireEvent.pointerUp(outside);
+  fireEvent.mouseUp(outside);
+  fireEvent.click(outside);
+}
+
+/**
+ * A host page with a heading, a button that sets the config, and a chart
+ * that is hidden until `open` is pressed, all in host state.
+ */
+function Page({
+  start,
+  next = start,
+  hidden = false,
+  onChange,
+}: {
+  start: ChartConfig;
+  next?: ChartConfig;
+  hidden?: boolean;
+  onChange: (config: ChartConfig) => void;
+}) {
+  const [config, setConfig] = useState(start);
+  const [shown, setShown] = useState(!hidden);
+  return (
+    <div>
+      <h1>Host</h1>
+      <button onClick={() => setShown(true)}>open</button>
+      <button onClick={() => setConfig(next)}>switch</button>
+      {shown && (
+        <Chart
+          data={SAMPLE_ROWS}
+          config={config}
+          onConfigChange={(edit) => {
+            onChange(edit);
+            setConfig(edit);
+          }}
+          width={400}
+          height={240}
+        />
+      )}
+    </div>
+  );
+}
+
+function press(name: string) {
+  const button = screen.getByRole("button", { name });
+  act(() => {
+    fireEvent.pointerDown(button);
+    fireEvent.click(button);
+  });
+}
+
+async function openGear() {
+  act(() =>
+    fireEvent.click(screen.getByRole("button", { name: /configure/i }))
+  );
+  return screen.findByRole("textbox", { name: "Bin width" });
+}
 const colorSwitch = () =>
   screen.getByRole("switch", { name: /use as color field/i });
 
@@ -115,23 +218,124 @@ describe("editing a standalone chart", () => {
     );
   });
 
-  it("reports nothing when a chart only settles after mounting", async () => {
-    // Earlier tests clicked; this mount comes long after any input.
-    const later = performance.now() + 60_000;
-    const clock = vi.spyOn(performance, "now").mockReturnValue(later);
+  // A chart fills in defaults after it mounts, such as a line chart's series
+  // colors. A host click that opens it must not make those an edit (H12).
+  it.each(
+    Object.entries({
+      ...SAMPLE_CONFIGS,
+      "line, 2 series": {
+        type: "line",
+        xField: "Date",
+        seriesField: ["Units", "Price"],
+      },
+      "line, color field": { ...LINE, colorField: "Region" },
+      "bar, color field": { ...BAR, colorField: "Region" },
+      "bar, histogram": HISTOGRAM,
+    } as Record<string, ChartConfig>)
+  )(
+    "reports nothing when a click opens %s and it settles",
+    async (_, config) => {
+      const onChange = vi.fn();
+      render(<Page start={config} hidden onChange={onChange} />);
+      press("open");
+      await settle();
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  );
+
+  it("reports one edit, without the fill, on a line chart a click opened", async () => {
+    const onChange = vi.fn();
+    render(<Page start={LINE} hidden onChange={onChange} />);
+    press("open");
+    await settle();
+    act(() =>
+      fireEvent.click(screen.getByRole("button", { name: /configure/i }))
+    );
+    act(() => fireEvent.click(screen.getByRole("switch", { name: /points/i })));
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports nothing when the host switches the chart while a control has focus", async () => {
+    const onChange = vi.fn();
+    render(<Page start={BAR} next={LINE} onChange={onChange} />);
+    act(() => screen.getByRole("button", { name: /configure/i }).focus());
+    press("switch");
+    await settle();
+    act(() => screen.getByRole("button", { name: "switch" }).focus());
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing when the host switches the chart while a held field has focus", async () => {
+    const onChange = vi.fn();
+    render(<Page start={HISTOGRAM} next={LINE} onChange={onChange} />);
+    const width = await openGear();
+    act(() => width.focus());
+    press("switch");
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports a typed Bin width when the field loses focus after a pause", async () => {
     const onChange = vi.fn();
     render(
-      <Chart
-        data={SAMPLE_ROWS}
-        config={{ type: "line", xField: "Date", seriesField: ["Units"] }}
-        onConfigChange={onChange}
-        width={400}
-        height={240}
-      />
+      <>
+        <h1>Host</h1>
+        <ChartSettings
+          data={SAMPLE_ROWS}
+          config={HISTOGRAM}
+          onConfigChange={onChange}
+        />
+      </>
     );
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    const width = screen.getByRole("textbox", { name: "Bin width" });
+    act(() => width.focus());
+    act(() => fireEvent.change(width, { target: { value: "2" } }));
+    await settle();
     expect(onChange).not.toHaveBeenCalled();
-    clock.mockRestore();
+    act(() => {
+      clickOutside();
+      width.blur();
+    });
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(binWidth(onChange.mock.calls[0]![0])).toBe(2);
+  });
+
+  it("reports a typed Bin width when an outside click closes the settings popover", async () => {
+    const onChange = vi.fn();
+    render(<Page start={HISTOGRAM} onChange={onChange} />);
+    const width = await openGear();
+    act(() => width.focus());
+    act(() => fireEvent.change(width, { target: { value: "2" } }));
+    await settle();
+    await act(async () => clickOutside());
+    await settle();
+    expect(screen.queryByRole("textbox", { name: "Bin width" })).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(binWidth(onChange.mock.calls[0]![0])).toBe(2);
+
+    // The chart still reports the next edit.
+    const again = await openGear();
+    act(() => again.focus());
+    act(() => fireEvent.change(again, { target: { value: "5" } }));
+    act(() => again.blur());
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(binWidth(onChange.mock.calls[1]![0])).toBe(5);
+  });
+
+  it("reports nothing when a typed value goes back to the config", async () => {
+    const onChange = vi.fn();
+    render(<Page start={HISTOGRAM} onChange={onChange} />);
+    const width = await openGear();
+    act(() => width.focus());
+    act(() => fireEvent.change(width, { target: { value: "2" } }));
+    act(() => fireEvent.change(width, { target: { value: "1" } }));
+    act(() => width.blur());
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("shows a settings button only when editing is on", () => {

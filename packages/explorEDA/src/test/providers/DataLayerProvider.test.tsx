@@ -851,6 +851,51 @@ describe("DataLayerProvider", () => {
     expect(onStateChange).not.toHaveBeenCalled();
   });
 
+  it("names who made each reported change, also across a held edit", () => {
+    const onStateChange = vi.fn();
+    let layer!: {
+      charts: { id: string }[];
+      updateChart: (id: string, settings: { title: string }) => void;
+      fillDefaults: (write: () => void) => void;
+      holdStateChanges: () => () => void;
+    };
+    function Grab() {
+      layer = {
+        charts: useDataLayer((state) => state.charts),
+        updateChart: useDataLayer((state) => state.updateChart),
+        fillDefaults: useDataLayer((state) => state.fillDefaults),
+        holdStateChanges: useDataLayer((state) => state.holdStateChanges),
+      };
+      return null;
+    }
+    render(
+      <DataLayerProvider data={data} onStateChange={onStateChange}>
+        <Grab />
+      </DataLayerProvider>
+    );
+    const id = layer.charts[0]!.id;
+    const sources = () =>
+      onStateChange.mock.calls.map(([, change]) => change.source);
+
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "A" })));
+    act(() => layer.updateChart(id, { title: "B" }));
+    expect(sources()).toEqual(["defaults", "person"]);
+
+    // A fill alone inside a hold stays a fill.
+    let release = layer.holdStateChanges();
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "C" })));
+    act(() => release());
+    expect(sources()).toEqual(["defaults", "person", "defaults"]);
+
+    // A person's change and a fill in one hold report once, as the person's.
+    release = layer.holdStateChanges();
+    act(() => layer.updateChart(id, { title: "D" }));
+    act(() => layer.fillDefaults(() => layer.updateChart(id, { title: "E" })));
+    expect(sources()).toHaveLength(3);
+    act(() => release());
+    expect(sources()).toEqual(["defaults", "person", "defaults", "person"]);
+  });
+
   it("emits one serializable snapshot for chart and filter edits", () => {
     const onStateChange = vi.fn();
     render(

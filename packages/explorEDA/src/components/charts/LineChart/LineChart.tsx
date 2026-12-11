@@ -76,6 +76,7 @@ const ObservationLineChart: FC<BaseChartProps<LineChartSettings>> = ({
   const [hoverX, setHoverX] = useState<number | null>(null);
   const [legendHover, setLegendHover] = useState<string | null>(null);
   const updateChart = useDataLayer((state) => state.updateChart);
+  const fillDefaults = useDataLayer((state) => state.fillDefaults);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const formatFieldValue = useDataLayer((state) => state.formatFieldValue);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
@@ -359,7 +360,8 @@ const ObservationLineChart: FC<BaseChartProps<LineChartSettings>> = ({
         ? `${categoryLabel(series.group)} · ${seriesLabel(series.field)}`
         : categoryLabel(series.group);
 
-  // Store assigned colors back into settings using updateChart
+  // Store assigned colors back into settings. They are defaults the chart
+  // fills in, not an edit.
   useEffect(() => {
     requestAnimationFrame(() => {
       const newSeriesSettings = { ...settings.seriesSettings };
@@ -385,9 +387,9 @@ const ObservationLineChart: FC<BaseChartProps<LineChartSettings>> = ({
       });
 
       if (hasChanges) {
-        updateChart(settings.id, {
-          seriesSettings: newSeriesSettings,
-        });
+        fillDefaults(() =>
+          updateChart(settings.id, { seriesSettings: newSeriesSettings })
+        );
       }
     });
   }, [
@@ -396,6 +398,7 @@ const ObservationLineChart: FC<BaseChartProps<LineChartSettings>> = ({
     settings.seriesField,
     settings.seriesSettings,
     updateChart,
+    fillDefaults,
   ]);
 
   if (processedLiveSeriesData.length === 0 || !settings.xField) {

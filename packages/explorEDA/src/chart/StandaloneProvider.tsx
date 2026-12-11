@@ -6,6 +6,7 @@ import { settingsFieldUsage } from "@/components/project/settingsCompatibility";
 import {
   DataLayerProvider,
   type DatumObject,
+  type StateChangeSource,
 } from "@/providers/DataLayerProvider";
 import type { ChartSettings } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
@@ -39,25 +40,6 @@ export interface StandaloneProps {
    * available. Without it, settings offer every field in `data`.
    */
   fields?: string[];
-}
-
-/** When a person last clicked, typed, or changed a control on the page. */
-let lastInput = -Infinity;
-if (typeof window !== "undefined") {
-  for (const type of ["pointerdown", "click", "keydown", "input", "change"]) {
-    window.addEventListener(type, () => (lastInput = performance.now()), {
-      capture: true,
-      passive: true,
-    });
-  }
-}
-
-/**
- * An edit follows a person's input. A change with no input just before it
- * is the chart settling, such as a default it fills in after mounting.
- */
-function recentInput() {
-  return performance.now() - lastInput < 1500;
 }
 
 /**
@@ -203,25 +185,20 @@ export function StandaloneProvider({
   // is recognized as soon as the host passes it back.
   const current = useRef("");
   current.current = shown ? sortedText(shortConfig(shown)) : "";
-  // States the chart reached on its own for this config, such as a line
-  // chart filling in its series colors. They are not edits.
-  const settled = useRef({ config: "", states: new Set<string>() });
-  if (settled.current.config !== current.current) {
-    settled.current = { config: current.current, states: new Set() };
-  }
   const onChange = useRef(onConfigChange);
   onChange.current = onConfigChange;
 
-  const onStateChange = (state: SavedDataStructure) => {
+  // Only a person's change is an edit. A default the chart fills in, such
+  // as a line chart's series colors, is not; the data layer names which.
+  const onStateChange = (
+    state: SavedDataStructure,
+    { source }: { source: StateChangeSource }
+  ) => {
     const chart = state.charts[0];
-    if (!chart || !onChange.current) return;
+    if (source !== "person" || !chart || !onChange.current) return;
     const next = shortConfig(chart as ChartSettings);
     const text = sortedText(next);
-    if (text === current.current || settled.current.states.has(text)) return;
-    if (!recentInput()) {
-      settled.current.states.add(text);
-      return;
-    }
+    if (text === current.current) return;
     onChange.current(next);
     // Controlled: unless the host passed the edit back, show `config`.
     setTimeout(() => {

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { parseDateText } from "@/lib/valueParsing";
 import { NumericInputEnter } from "../../NumericInputEnter";
@@ -11,11 +11,20 @@ export const toggleClass =
 
 /**
  * Typing in a field is one host change, reported when the field loses
- * focus, rather than one undo step per keystroke.
+ * focus, rather than one undo step per keystroke. A field that unmounts
+ * while focused, such as in a popover an outside click closed, gets no
+ * blur, so the change reports when it unmounts.
  */
 export function useHeldTyping() {
   const holdStateChanges = useDataLayer((state) => state.holdStateChanges);
   const release = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      release.current?.();
+      release.current = null;
+    },
+    []
+  );
   return {
     onFocus: () => {
       release.current ??= holdStateChanges();
