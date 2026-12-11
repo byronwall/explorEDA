@@ -91,7 +91,10 @@ export function Markdown({
   });
   slashMenu.bind(editor);
   useEffect(() => {
-    if (editor && editor.isEditable !== editable) editor.setEditable(editable);
+    // Turning editing on is not an edit: emit no update, or the note would
+    // save its reformatted HTML as if a person typed it.
+    if (editor && editor.isEditable !== editable)
+      editor.setEditable(editable, false);
   }, [editor, editable]);
 
   return (

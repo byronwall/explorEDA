@@ -185,6 +185,10 @@ export function StandaloneProvider({
   // is recognized as soon as the host passes it back.
   const current = useRef("");
   current.current = shown ? sortedText(shortConfig(shown)) : "";
+  // What the chart reached on its own for that config, such as a line chart
+  // with its series colors filled in. A person's change that ends there,
+  // such as a new color scale, changes nothing the host stored.
+  const settled = useRef({ config: "", text: "" });
   const onChange = useRef(onConfigChange);
   onChange.current = onConfigChange;
 
@@ -195,10 +199,20 @@ export function StandaloneProvider({
     { source }: { source: StateChangeSource }
   ) => {
     const chart = state.charts[0];
-    if (source !== "person" || !chart || !onChange.current) return;
+    if (!chart || !onChange.current) return;
     const next = shortConfig(chart as ChartSettings);
     const text = sortedText(next);
+    if (source === "defaults") {
+      settled.current = { config: current.current, text };
+      return;
+    }
     if (text === current.current) return;
+    if (
+      settled.current.config === current.current &&
+      text === settled.current.text
+    ) {
+      return;
+    }
     onChange.current(next);
     // Controlled: unless the host passed the edit back, show `config`.
     setTimeout(() => {

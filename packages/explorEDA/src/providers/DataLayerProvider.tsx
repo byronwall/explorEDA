@@ -1791,12 +1791,11 @@ export function DataLayerProvider<T extends DatumObject>({
       const savedData = state.saveToStructure();
       const nextFingerprint = getSavedStateFingerprint(savedData);
       // Note who made each change as it lands, also during a held edit:
-      // the write is still running, so `fillingDefaults` names it.
+      // the write is still running, so `fillingDefaults` names it. A host
+      // restore clears the mark when it ends.
       if (nextFingerprint !== seenFingerprintRef.current) {
         seenFingerprintRef.current = nextFingerprint;
-        if (!suppressStateChangeRef.current && !state.fillingDefaults()) {
-          personChangedRef.current = true;
-        }
+        if (!state.fillingDefaults()) personChangedRef.current = true;
       }
       // A held edit reports once, when its last hold is released.
       if (state.stateChangeHolds > 0) return;

@@ -326,6 +326,76 @@ describe("editing a standalone chart", () => {
     expect(binWidth(onChange.mock.calls[1]![0])).toBe(5);
   });
 
+  it("reports one edit when a settled line chart is split by a field", async () => {
+    const onChange = vi.fn();
+    render(<Page start={LINE} onChange={onChange} />);
+    await settle();
+    act(() =>
+      fireEvent.click(screen.getByRole("button", { name: /configure/i }))
+    );
+    // Splitting creates a color scale first, which changes no chart setting.
+    const split = screen
+      .getAllByRole("combobox")
+      .find((box) => /one line per value/i.test(box.textContent ?? ""))!;
+    act(() => fireEvent.click(split));
+    const list = await screen.findByRole("listbox");
+    act(() => fireEvent.click(within(list).getByText("Region")));
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]![0]).toMatchObject({ colorField: "Region" });
+  });
+
+  it("reports nothing when the host moves a 3D chart's camera", async () => {
+    const onChange = vi.fn();
+    const scatter = {
+      type: "3d-scatter",
+      xField: "Price",
+      yField: "Rating",
+      zField: "Units",
+    } as ChartConfig;
+    render(
+      <Page
+        start={scatter}
+        next={
+          {
+            ...scatter,
+            cameraPosition: { x: 4, y: 7, z: 15 },
+            cameraTarget: { x: 2, y: 3, z: 0 },
+          } as ChartConfig
+        }
+        onChange={onChange}
+      />
+    );
+    await settle();
+    press("switch");
+    // The camera saves a second after it moves.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1300)));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing when the host turns editing on for a note", async () => {
+    const onChange = vi.fn();
+    const note = {
+      type: "markdown",
+      content: "<p><b>Imported note</b></p>",
+    } as ChartConfig;
+    const { rerender } = render(
+      <Chart data={SAMPLE_ROWS} config={note} width={400} height={240} />
+    );
+    await settle();
+    rerender(
+      <Chart
+        data={SAMPLE_ROWS}
+        config={note}
+        onConfigChange={onChange}
+        width={400}
+        height={240}
+      />
+    );
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("reports nothing when a typed value goes back to the config", async () => {
     const onChange = vi.fn();
     render(<Page start={HISTOGRAM} onChange={onChange} />);
