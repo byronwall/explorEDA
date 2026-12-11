@@ -169,6 +169,24 @@ export function getChartTitle(
   return `${getChartDefinition(settings.type).name} · ${label}`;
 }
 
+/**
+ * Every string held under a `field`, `…Field`, `fields`, or `…Fields` key,
+ * at any depth: the fields a nested definition names.
+ */
+export function namedFields(value: unknown, key = ""): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => namedFields(item, key));
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([childKey, child]) =>
+      namedFields(child, childKey)
+    );
+  }
+  return typeof value === "string" && value && /(^f|F)ields?$/.test(key)
+    ? [value]
+    : [];
+}
+
 export function getChartFields(settings: ChartSettings): string[] {
   const fields = (() => {
     switch (settings.type) {
@@ -182,8 +200,9 @@ export function getChartFields(settings: ChartSettings): string[] {
                 ? undefined
                 : settings.time.measureField,
               settings.time.splitField,
+              settings.colorField,
             ]
-          : [settings.xField, ...settings.seriesField];
+          : [settings.xField, ...settings.seriesField, settings.colorField];
       case "map":
         return [
           settings.latitudeField,
@@ -200,6 +219,9 @@ export function getChartFields(settings: ChartSettings): string[] {
           settings.yField,
           settings.colorField,
           settings.sizeField,
+          settings.labelField,
+          settings.connect?.orderField,
+          settings.connect?.groupField,
         ];
       case "3d-scatter":
         return [
@@ -238,6 +260,7 @@ export function getChartFields(settings: ChartSettings): string[] {
         return [
           settings.aggregation === "count" ? undefined : settings.measureField,
           settings.entityField,
+          settings.trendField,
         ];
       case "joint-missingness":
         return [...settings.fields, settings.groupField];
@@ -270,6 +293,8 @@ export function getChartFields(settings: ChartSettings): string[] {
             state.filters.map((filter) => filter.field)
           ),
         ];
+      case "composition":
+        return namedFields(settings.composition);
       default:
         return [settings.field, settings.colorField];
     }

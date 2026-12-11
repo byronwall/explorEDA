@@ -7,6 +7,7 @@ import {
   missingCountLabel,
   missingRowCount,
 } from "./fieldProfiles";
+import { SAMPLE_ROWS } from "@/chart/samples";
 
 describe("buildFieldProfiles", () => {
   it("keeps fields in first-seen order and profiles mixed values", () => {
@@ -61,6 +62,28 @@ describe("buildFieldProfiles", () => {
     });
     expect(profile?.categories?.topValues).toEqual([]);
     expect(buildFieldProfiles([])).toEqual([]);
+  });
+
+  it("gives the same lazy profiles, built only when read", () => {
+    const rows = [
+      ...SAMPLE_ROWS,
+      { Price: "12.5", Region: " ", Rating: null, Extra: true },
+    ] as Array<Record<string, datum>>;
+    const eager = buildFieldProfiles(rows, { Units: "categorical" }, ["None"]);
+    const lazy = buildFieldProfiles(
+      rows,
+      { Units: "categorical" },
+      ["None"],
+      true
+    );
+
+    expect(lazy.map((profile) => profile.name)).toEqual(
+      eager.map((profile) => profile.name)
+    );
+    lazy.forEach((profile, index) => {
+      expect({ ...profile }).toEqual(eager[index]);
+      expect("statistics" in profile).toBe("statistics" in eager[index]!);
+    });
   });
 
   it("measures numeric values the way charts read them", () => {
