@@ -63,3 +63,43 @@ test("a typed Bin width reaches the host when the popover closes", async ({
   await expect(popover(page)).toHaveCount(0);
   await expect(shown).toHaveValue("3");
 });
+
+// The chart builder keeps the host config in the URL, so each
+// onConfigChange call shows there. A person's orbit and a person's typing
+// still report, although host camera moves and the editing toggle do not.
+const urlConfig = (page: Page) =>
+  JSON.parse(new URL(page.url()).searchParams.get("config") ?? "{}");
+
+async function openBuilder(page: Page, type: string) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/docs/chart-builder");
+  await page.locator("select.builder-select").selectOption(type);
+}
+
+test("a person's orbit of a 3D scatter reaches the host", async ({ page }) => {
+  await openBuilder(page, "3d-scatter");
+  const canvas = page.locator("canvas").first();
+  await expect(canvas).toBeVisible();
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + i * 15, y + i * 5);
+  await page.mouse.up();
+  // The camera saves a second after it stops.
+  await expect
+    .poll(() => urlConfig(page).cameraPosition, { timeout: 5000 })
+    .toBeTruthy();
+});
+
+test("a person's typing in a note reaches the host", async ({ page }) => {
+  await openBuilder(page, "markdown");
+  const editor = page.locator("[contenteditable=true]").first();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" typed here");
+  await expect
+    .poll(() => JSON.stringify(urlConfig(page).content ?? ""))
+    .toContain("typed here");
+});
