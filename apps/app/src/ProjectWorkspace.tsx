@@ -130,7 +130,6 @@ export function ProjectWorkspace({
   folder,
   info,
   saver,
-  hold,
   saveState,
   notice,
   readErrors = {},
@@ -159,8 +158,6 @@ export function ProjectWorkspace({
   folder: ProjectFolder;
   info: ServerInfo;
   saver: FolderSaver;
-  /** The saver hold of the reload that made this workspace. */
-  hold?: number;
   saveState: SaveState;
   notice?: string;
   /** Each source's last failed read, by source ID. */
@@ -306,8 +303,6 @@ export function ProjectWorkspace({
     for (const item of folder.notebooks) {
       saver.known(item.path, item.text, item.text);
     }
-    // A reload held the saver until this workspace showed what it read.
-    saver.release(hold);
     // The saver and folder are fixed for this workspace's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -356,18 +351,16 @@ export function ProjectWorkspace({
       setDraft(step.draft?.source === selected.source ? step.draft : undefined);
     }
   };
-  // While the folder reloads, the page is about to be replaced; an undo
-  // now would show a state that never saves.
   const undo = () => {
     const step = past.at(-1);
-    if (!step || saver.isHeld) return;
+    if (!step) return;
     setPast(past.slice(0, -1));
     setFuture([...future, { project, views, draft }]);
     restore(step);
   };
   const redo = () => {
     const step = future.at(-1);
-    if (!step || saver.isHeld) return;
+    if (!step) return;
     setFuture(future.slice(0, -1));
     setPast([...past, { project, views, draft }]);
     restore(step);

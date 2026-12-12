@@ -89,32 +89,77 @@ describe("FolderSaver", () => {
     expect(files.snapshot()["a.eda"]).toBe("A");
   });
 
-  it("ignores changes while held for a reload", async () => {
-    const write = vi.fn(async () => {});
+  it("reads the folder again when a change is made during the read", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
+    const saver = new FolderSaver(files, () => {});
+    saver.known("a.eda", "A0", "A0");
+    saver.known("b.eda", "B0", "B0");
+    // Another program changed a.eda, so the app reads the folder again.
+    files.editOutside("a.eda", "outside");
+    saver.cancel("a.eda");
+    let reads = 0;
+    const read = await saver.reading(async () => {
+      reads += 1;
+      const seen = files.snapshot();
+      // While the first read is under way, the page changes b.eda.
+      if (reads === 1) saver.queue("b.eda", "B1");
+      return seen;
+    });
+    // The page starts over from this read, so the change must be in it.
+    expect(read).toEqual({ "a.eda": "outside", "b.eda": "B1" });
+    expect(reads).toBe(2);
+  });
+
+  it("asks for one reload when a file that changed outside is edited during its reload", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0" });
+    const saver = new FolderSaver(files, () => {});
+    const conflicts: string[] = [];
+    saver.onConflict = (path) => conflicts.push(path);
+    saver.known("a.eda", "A0", "A0");
+    files.editOutside("a.eda", "outside");
+    saver.cancel("a.eda");
+    await saver.reading(async () => {
+      // The page is behind the file, and the read under way will fix that.
+      saver.queue("a.eda", "mine");
+    });
+    expect(conflicts).toEqual([]);
+    // No read is under way now, so the edit asks for one.
+    saver.queue("a.eda", "mine");
+    expect(conflicts).toEqual(["a.eda"]);
+    expect(files.snapshot()["a.eda"]).toBe("outside");
+  });
+
+  it("writes a change made while an earlier change is written", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
+    let release = () => {};
+    const write = files.write;
     const saver = new FolderSaver(
-      { ...memoryProjectFiles(), write },
-      () => {},
-      0
+      {
+        ...files,
+        write: async (path, ...rest) => {
+          if (path === "a.eda") {
+            await new Promise<void>((resolve) => (release = resolve));
+          }
+          await write(path, ...rest);
+        },
+      },
+      () => {}
     );
-    const first = saver.hold();
-    const second = saver.hold();
-    // The first reload's workspace mounts while the second still reads.
-    saver.release(first);
-    saver.queue("a.eda", "stale\n");
-    await saver.flush();
-    expect(write).not.toHaveBeenCalled();
-    saver.release(second);
-    saver.queue("a.eda", "fresh\n");
-    await saver.flush();
-    expect(write).toHaveBeenCalledOnce();
+    saver.known("a.eda", "A0", "A0");
+    saver.known("b.eda", "B0", "B0");
+    saver.queue("a.eda", "A1");
+    const flushed = saver.flush();
+    await Promise.resolve();
+    saver.queue("b.eda", "B1");
+    release();
+    await flushed;
+    expect(files.snapshot()).toEqual({ "a.eda": "A1", "b.eda": "B1" });
   });
 
   // What the app does when the folder watcher reports an outside edit.
   const reloadAfterOutsideEdit = async (saver: FolderSaver, path: string) => {
-    const hold = saver.hold();
     saver.cancel(path);
     await saver.flush();
-    return hold;
   };
 
   it("drops a queued write when its file changes outside", async () => {

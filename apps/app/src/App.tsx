@@ -1,5 +1,6 @@
 import type { ExploreDraft } from "./explore";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   isDatabaseFile,
   isDataFile,
@@ -38,7 +39,7 @@ import {
   type Selection,
 } from "./ProjectWorkspace";
 import { ReadWatchContext } from "./readProgress";
-import { FolderSaver, type SaveState } from "./saver";
+import { FolderSaver, SaveFailed, type SaveState } from "./saver";
 
 type Loaded =
   | { status: "loading" }
@@ -51,8 +52,6 @@ type Loaded =
       info: ServerInfo;
       /** Counts reloads, so the workspace starts over from the new files. */
       generation: number;
-      /** The reload's saver hold, which the new workspace releases. */
-      hold?: number;
       notice?: string;
       /** A panel to show open after this reload. */
       panel?: OpenPanel;
@@ -179,46 +178,71 @@ export function App({
     void files.setConfig({ theme: next }).catch(() => {});
   };
 
+  // Resolves once React has rendered the state set so far. An edit reaches
+  // the saver from an effect, so one made just now has reached it by then.
+  const [renders, setRenders] = useState(0);
+  const afterRender = useRef<Array<() => void>>([]);
+  useEffect(() => {
+    for (const done of afterRender.current.splice(0)) done();
+  }, [renders]);
+  const rendered = () =>
+    new Promise<void>((resolve) => {
+      afterRender.current.push(resolve);
+      setRenders((count) => count + 1);
+    });
+
+  /**
+   * Reads the folder with every edit the page has made in it, and starts
+   * the workspace over from that. An edit made while the folder is read is
+   * saved and the folder read again. The old workspace is gone as soon as
+   * the last read is in, so no edit can fall between the two.
+   */
+  const startOver = async (
+    change: { notice?: string; panel?: OpenPanel },
+    path?: string
+  ) => {
+    const { folder, fetched } = await saver.reading(async () => {
+      const read = await readAll(files);
+      await rendered();
+      return read;
+    });
+    selection.current = path ? { path, index: 0 } : selection.current;
+    flushSync(() =>
+      setLoaded((previous) =>
+        previous.status === "ready"
+          ? {
+              ...previous,
+              folder,
+              fetched,
+              generation: previous.generation + 1,
+              notice: change.notice,
+              panel: change.panel,
+            }
+          : previous
+      )
+    );
+  };
+
   /** Saves what is waiting, reads the folder again, and opens `path`. */
   const reload = async (
     path: string | undefined,
     notice?: string,
     panel?: OpenPanel
   ) => {
-    const hold = saver.hold();
     try {
-      await saver.flush();
+      await startOver({ notice, panel }, path);
     } catch (error) {
-      saver.release(hold);
+      if (!(error instanceof SaveFailed)) throw error;
       // Reading the folder now would drop the edits that didn't save.
       setLoaded((previous) =>
         previous.status === "ready"
           ? {
               ...previous,
-              notice: `${error instanceof Error ? error.message : String(error)}. Your edits are kept here; the folder wasn't read again.`,
+              notice: `${error.message}. Your edits are kept here; the folder wasn't read again.`,
             }
           : previous
       );
-      return;
     }
-    const { folder, fetched } = await readAll(files).catch((error) => {
-      saver.release(hold);
-      throw error;
-    });
-    selection.current = path ? { path, index: 0 } : selection.current;
-    setLoaded((previous) =>
-      previous.status === "ready"
-        ? {
-            ...previous,
-            folder,
-            fetched,
-            generation: previous.generation + 1,
-            hold,
-            notice,
-            panel,
-          }
-        : previous
-    );
   };
 
   useEffect(() => {
@@ -255,40 +279,13 @@ export function App({
         saver.cancel(path);
       }
       reloading = reloading.then(async () => {
-        // The new workspace releases the saver once it mounts.
-        const hold = saver.hold();
         // Again: a reload that just ended read these files before they
         // changed, and its workspace took that text as what they hold.
         for (const path of changed) {
           saver.cancel(path);
         }
         // A change that didn't save stays on screen, with its failure.
-        if (
-          !(await saver.flush().then(
-            () => true,
-            () => false
-          ))
-        ) {
-          saver.release(hold);
-          return;
-        }
-        const { folder, fetched } = await readAll(files).catch((error) => {
-          saver.release(hold);
-          throw error;
-        });
-        setLoaded((previous) =>
-          previous.status === "ready"
-            ? {
-                ...previous,
-                folder,
-                fetched,
-                generation: previous.generation + 1,
-                hold,
-                notice: describeChange(changed, by),
-                panel: undefined,
-              }
-            : previous
-        );
+        await startOver({ notice: describeChange(changed, by) });
       });
       // A read that failed leaves the page as it was; the next change on
       // disk reads the folder again.
@@ -622,7 +619,6 @@ export function App({
         fetched={loaded.fetched}
         info={loaded.info}
         saver={saver}
-        hold={loaded.hold}
         saveState={saveState}
         notice={loaded.notice}
         readErrors={Object.fromEntries(readErrors.current)}
