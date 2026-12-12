@@ -74,7 +74,11 @@ it("keeps every chart through a type change, a save and a reopen", () => {
       if (type === from) continue;
       checked++;
       const { text, diagnostics, settings } = reopen(
-        changeChartType(before.settings.charts[0], type, profiles)
+        changeChartType(
+          before.settings.charts[0] as ChartSettings,
+          type,
+          profiles
+        )
       );
       const chart = settings.charts[0];
       const problems = [
