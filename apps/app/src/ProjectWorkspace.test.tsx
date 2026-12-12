@@ -198,6 +198,35 @@ row customer.region title="By region" at=0,10,12,5
     expect(memory.snapshot()["orders.eda"]).not.toBe(orders);
   });
 
+  it("reloads once for an outside change, and saves an edit made after it", async () => {
+    const gates: Array<() => void> = [];
+    let hold = false;
+    const memory = openApp(shopFiles(), () =>
+      hold ? new Promise<void>((resolve) => gates.push(resolve)) : undefined
+    );
+    await waitFor(() => expect(chartCount()).toBe(7));
+
+    hold = true;
+    const before = memory.snapshot()["orders.eda"]!;
+    const outside = before.replace("Orders by region", "Renamed outside");
+    memory.editOutside("orders.eda", outside);
+    // An edit to the file that just changed: the outside text wins.
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await waitFor(() => expect(gates.length).toBe(1));
+    gates.shift()!();
+    await screen.findByText("Renamed outside");
+    expect(chartCount()).toBe(7);
+
+    // The page shows the new file. An edit to it now is saved.
+    fireEvent.click(await button("Duplicate Renamed outside"));
+    await waitFor(() => expect(chartCount()).toBe(8));
+    await waitFor(
+      () => expect(memory.snapshot()["orders.eda"]).not.toBe(outside),
+      { timeout: 3000 }
+    );
+    expect(gates.length).toBe(0);
+  });
+
   it("keeps a formula that was typed and not applied", async () => {
     openApp(shopFiles());
     fireEvent.click(await button("Duplicate Orders by region"));

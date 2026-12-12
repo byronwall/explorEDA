@@ -110,6 +110,25 @@ describe("FolderSaver", () => {
     expect(reads).toBe(2);
   });
 
+  it("asks for one reload when a file that changed outside is edited during its reload", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0" });
+    const saver = new FolderSaver(files, () => {});
+    const conflicts: string[] = [];
+    saver.onConflict = (path) => conflicts.push(path);
+    saver.known("a.eda", "A0", "A0");
+    files.editOutside("a.eda", "outside");
+    saver.cancel("a.eda");
+    await saver.reading(async () => {
+      // The page is behind the file, and the read under way will fix that.
+      saver.queue("a.eda", "mine");
+    });
+    expect(conflicts).toEqual([]);
+    // No read is under way now, so the edit asks for one.
+    saver.queue("a.eda", "mine");
+    expect(conflicts).toEqual(["a.eda"]);
+    expect(files.snapshot()["a.eda"]).toBe("outside");
+  });
+
   it("writes a change made while an earlier change is written", async () => {
     const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
     let release = () => {};
