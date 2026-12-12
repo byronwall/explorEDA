@@ -49,6 +49,8 @@ export class FolderSaver {
   onConflict?: (path: string) => void;
   /** Counts the changes taken for writing. */
   private edits = 0;
+  /** How many `reading` calls are under way. */
+  private reads = 0;
   private chain: Promise<void> = Promise.resolve();
   private writing = 0;
   private failure?: { path: string; message: string };
@@ -78,13 +80,18 @@ export class FolderSaver {
    * none. Rejects with `SaveFailed` when a file couldn't be written.
    */
   async reading<T>(read: () => Promise<T>): Promise<T> {
-    for (;;) {
-      await this.flush();
-      const seen = this.edits;
-      const result = await read();
-      if (this.edits === seen && !this.pending.size && !this.writing) {
-        return result;
+    this.reads += 1;
+    try {
+      for (;;) {
+        await this.flush();
+        const seen = this.edits;
+        const result = await read();
+        if (this.edits === seen && !this.pending.size && !this.writing) {
+          return result;
+        }
       }
+    } finally {
+      this.reads -= 1;
     }
   }
 
@@ -93,9 +100,12 @@ export class FolderSaver {
       return;
     }
     // The page shows this file as it was before it changed on disk, so an
-    // edit to it has nothing current to save over.
+    // edit to it has nothing current to save over. A read under way will
+    // show the file as it is; asking for another would drop later edits.
     if (this.stale.has(path)) {
-      this.onConflict?.(path);
+      if (!this.reads) {
+        this.onConflict?.(path);
+      }
       return;
     }
     const waiting = this.pending.get(path);
