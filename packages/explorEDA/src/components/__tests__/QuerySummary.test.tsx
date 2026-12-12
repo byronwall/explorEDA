@@ -132,3 +132,88 @@ it("applies a view's field settings and stops at a row limit", async () => {
   );
   expect(capped.container.querySelector(".eda-summary-table")).toBeNull();
 });
+
+it("stops at the row limit before a step builds past it", async () => {
+  // 20 orders × 30 items each: the expand builds 600 rows, the filter keeps 1.
+  const orders = ["orderId"];
+  const items = ["itemId,orderId"];
+  for (let order = 0; order < 20; order++) {
+    orders.push(`o${order}`);
+    for (let item = 0; item < 30; item++)
+      items.push(`i${order}-${item},o${order}`);
+  }
+  const text = `project @wide
+
+source @orders key=orderId path=data/orders.csv {
+  field orderId string
+}
+
+source @items key=itemId path=data/items.csv {
+  field itemId string
+  field orderId string
+}
+
+relate @item-order items.orderId -> orders.orderId
+
+query @one-item "One item" glyph=O {
+  source @one-orders orders
+  expand @one-expand item via=item-order
+  filter @one-filter item.itemId = i3-4
+}
+`;
+  const folder = await readProjectFolder(
+    memoryProjectFiles({
+      "exploreda.eda": text,
+      "data/orders.csv": orders.join("\n") + "\n",
+      "data/items.csv": items.join("\n") + "\n",
+    })
+  );
+  const { project, tables } = folder;
+  const open = render(
+    <QuerySummary
+      project={project}
+      tables={tables}
+      queryId="one-item"
+      height={400}
+    />
+  );
+  expect(fieldLines(open.container).length).toBeGreaterThan(0);
+  open.unmount();
+
+  const capped = render(
+    <QuerySummary
+      project={project}
+      tables={tables}
+      queryId="one-item"
+      maxRows={100}
+      height={400}
+    />
+  );
+  expect(capped.container.textContent).toContain("600 rows");
+  expect(capped.container.textContent).toContain("too many to summarize here");
+  expect(capped.container.querySelector(".eda-summary-table")).toBeNull();
+});
+
+it("shows a missing count as plain text, since the card filters nothing", async () => {
+  const folder = await readProjectFolder(
+    memoryProjectFiles({ "exploreda.eda": PROJECT, "data/items.csv": ITEMS })
+  );
+  const { project, tables } = folder;
+  const card = render(
+    <QuerySummary
+      project={project}
+      tables={tables}
+      queryId="items"
+      height={400}
+    />
+  );
+  const missing = card.container.querySelector(".eda-summary-missing");
+  expect(missing?.textContent).toMatch(/^1/);
+  expect(missing?.querySelector("button")).toBeNull();
+  expect(card.container.querySelector("[data-filterable]")).toBeNull();
+  expect(
+    [...card.container.querySelectorAll("button, [tabindex]")].filter((node) =>
+      /Show only rows/.test(node.getAttribute("aria-label") ?? "")
+    )
+  ).toHaveLength(0);
+});
