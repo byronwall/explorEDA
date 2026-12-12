@@ -343,8 +343,8 @@ function queryLineage(
       to: { nodeId, rowId },
     });
   };
-  // A table appended on the way to the output fills the base table's fields,
-  // by the evaluator's matching rule; a field read later reads both.
+  // Only steps the output reads feed its rows; a step after the output
+  // reads nothing for the views.
   const onOutput = new Set<string>();
   for (
     let step = stepsById.get(query.outputStepId);
@@ -353,16 +353,19 @@ function queryLineage(
   ) {
     onOutput.add(step.id);
   }
-  const filledBy = new Map<string, SchemaEndpoint[]>();
-  const base = query.steps.find((step) => step.kind === "source");
-  const allFields = evaluation?.fields ?? [];
+  // An append fills its input's base-table fields by the evaluator's rule,
+  // from that input's own fields. A field read at a step reads the fills of
+  // the appends before that step, and only those.
+  const appendFills = new Map<string, Map<string, SchemaEndpoint>>();
   for (const step of query.steps) {
     if (step.kind !== "append" || !onOutput.has(step.id)) continue;
-    if (base?.kind !== "source") continue;
     const appended = project.sources.find((item) => item.id === step.sourceId);
     if (!appended) continue;
-    const baseFields = allFields.flatMap((field) =>
-      "sourceId" in field.origin && field.origin.sourceId === base.sourceId
+    const input = stages.get(step.inputStepId)?.fields ?? [];
+    const first = input.find((field) => "sourceId" in field.origin)?.origin;
+    const base = first && "sourceId" in first ? first.sourceId : undefined;
+    const baseFields = input.flatMap((field) =>
+      "sourceId" in field.origin && field.origin.sourceId === base
         ? [field.origin.fieldId]
         : []
     );
@@ -371,25 +374,41 @@ function queryLineage(
       appended.fields.map((field) => field.id),
       step.match
     );
-    for (const [fieldId, fill] of Object.entries(matched)) {
-      const key = `${base.sourceId}\u0000${fieldId}`;
-      filledBy.set(key, [
-        ...(filledBy.get(key) ?? []),
-        { nodeId: tableNodeId(step.sourceId), rowId: fieldRowId(fill) },
-      ]);
-    }
+    appendFills.set(
+      step.id,
+      new Map(
+        Object.entries(matched).map(([fieldId, fill]) => [
+          `${base}\u0000${fieldId}`,
+          { nodeId: tableNodeId(step.sourceId), rowId: fieldRowId(fill) },
+        ])
+      )
+    );
   }
-  const fillsOf = (field: AnalysisField) =>
-    "sourceId" in field.origin
-      ? (filledBy.get(
-          `${field.origin.sourceId}\u0000${field.origin.fieldId}`
-        ) ?? [])
-      : [];
+  /** Fills of a field as it stands after `stepId`. */
+  const fillsAt = (stepId: string, field: AnalysisField) => {
+    if (!("sourceId" in field.origin)) return [];
+    const key = `${field.origin.sourceId}\u0000${field.origin.fieldId}`;
+    const fills: SchemaEndpoint[] = [];
+    const seen = new Set<string>();
+    for (
+      let step = stepsById.get(stepId);
+      step && !seen.has(step.id);
+      step =
+        step.kind === "source" ? undefined : stepsById.get(step.inputStepId)
+    ) {
+      seen.add(step.id);
+      const fill = appendFills.get(step.id)?.get(key);
+      if (fill) fills.unshift(fill);
+    }
+    return fills;
+  };
   const inputEdge = (stepId: string, fieldId: string, rowId: string) => {
+    const step = stepsById.get(stepId);
     const field = inputFields(stepId).find((item) => item.id === fieldId);
     link("calculation", field && originOf(field), rowId);
-    if (field)
-      for (const fill of fillsOf(field)) link("calculation", fill, rowId);
+    if (field && step && step.kind !== "source")
+      for (const fill of fillsAt(step.inputStepId, field))
+        link("calculation", fill, rowId);
     return Boolean(field);
   };
 
@@ -405,11 +424,12 @@ function queryLineage(
           step: step.kind,
           label: stepTitle(step, project),
         });
-        link(
-          "lineage",
-          { nodeId: tableNodeId(step.sourceId), rowId: HEADER_ROW },
-          rowId
-        );
+        if (onOutput.has(step.id))
+          link(
+            "lineage",
+            { nodeId: tableNodeId(step.sourceId), rowId: HEADER_ROW },
+            rowId
+          );
         break;
       case "lookup":
       case "expand": {
@@ -510,7 +530,7 @@ function queryLineage(
 
   const fills = new Map<string, SchemaEndpoint[]>();
   for (const field of evaluation?.fields ?? []) {
-    const extra = fillsOf(field);
+    const extra = fillsAt(query.outputStepId, field);
     if (extra.length) fills.set(field.id, extra);
   }
 

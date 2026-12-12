@@ -1,8 +1,11 @@
 import {
   readAnalysisText,
+  readNotebookText,
   type AnalysisProject,
   type AnalysisSourceRow,
   type AnalysisView,
+  type NotebookReadResult,
+  type ProjectFolder,
 } from "exploreda";
 import { evaluateAnalysisQuery } from "exploreda/analysis";
 
@@ -104,4 +107,69 @@ export function exploreView(
         settings,
       }
     : undefined;
+}
+
+/**
+ * A notebook as its text reads now. A query keeps the rows it gave when the
+ * folder was read, so text that keeps its queries keeps the notebook's data,
+ * and a query the text now names brings its own rows.
+ */
+export function liveNotebook(
+  item: ProjectFolder["notebooks"][number],
+  text: string,
+  context: {
+    project: AnalysisProject;
+    tables: Record<string, readonly AnalysisSourceRow[]>;
+  }
+): NotebookReadResult {
+  if (text === item.text) return item.result;
+  const live = readNotebookText(text, {
+    ...context,
+    defaultQueryId: item.result.queryId,
+    name: item.result.settings.metadata.name,
+  });
+  const loaded: Record<string, NotebookReadResult["rows"]> = {
+    ...item.result.queryRows,
+    [item.result.queryId]: item.result.rows,
+  };
+  return {
+    ...live,
+    rows: loaded[live.queryId] ?? live.rows,
+    queryRows: Object.fromEntries(
+      Object.entries(live.queryRows).map(([id, rows]) => [
+        id,
+        loaded[id] ?? rows,
+      ])
+    ),
+  };
+}
+
+/**
+ * A notebook's views for "Used by": one per query that one of its charts or
+ * findings reads. The ID is `<path>#<index>`, with index 0 the notebook's own
+ * query and the rest its other queries in order.
+ */
+export function notebookViews(path: string, result: NotebookReadResult) {
+  const reads = (group: string) =>
+    result.blocks.some(
+      (block, index) =>
+        (result.groups[index] ?? "") === group &&
+        (block.charts.length > 0 || block.findings.length > 0)
+    );
+  return [result.queryId, ...Object.keys(result.queryRows)].flatMap(
+    (queryId, index) =>
+      reads(index ? queryId : "")
+        ? [
+            {
+              id: `${path}#${index}`,
+              name: result.settings.metadata.name || path,
+              queryId,
+              // Each query's blocks compile apart, to their own charts.
+              settings: index
+                ? (result.querySettings[queryId] ?? result.settings)
+                : result.settings,
+            },
+          ]
+        : []
+  );
 }
