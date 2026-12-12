@@ -427,4 +427,37 @@ describe("project files", () => {
       { a: true, b: "2025-01-01", c: 0 },
     ]);
   });
+
+  it("reads a quote inside an unquoted cell as text", async () => {
+    const lines = ["item,price"];
+    for (let i = 0; i < 1000; i++) {
+      lines.push(i === 10 ? '27" monitor,100' : `item${i},${i}`);
+    }
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda":
+          "project @p\n\nsource @t key=item path=data/t.csv {\n  field item string\n  field price number\n}\n",
+        "data/t.csv": lines.join("\n") + "\n",
+      })
+    );
+    expect(folder.problems).toEqual([]);
+    expect(folder.tables.t).toHaveLength(1000);
+    expect(folder.tables.t![10]).toMatchObject({
+      item: '27" monitor',
+      price: 100,
+    });
+  });
+
+  it("reports an unclosed quote instead of swallowing the file", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda":
+          "project @p\n\nsource @t path=data/t.csv {\n  field a string\n}\n",
+        "data/t.csv": 'a,b\n"open,1\nx,2\n',
+      })
+    );
+    expect(folder.problems.map((item) => item.message).join()).toContain(
+      "quote"
+    );
+  });
 });
