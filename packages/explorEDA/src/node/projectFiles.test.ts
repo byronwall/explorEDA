@@ -130,6 +130,25 @@ describe("node project files", () => {
     expect(await files.list()).toEqual(["a.eda"]);
   });
 
+  it("saves, and refuses a changed file, where hard links don't work", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    // What Windows reports for a FAT volume; the codes differ by system.
+    vi.spyOn(fs, "link").mockRejectedValue(
+      Object.assign(new Error("EISDIR"), { code: "EISDIR" })
+    );
+    await files.write("a.eda", "two\n", textVersion("one\n"));
+    await files.write("b.eda", "new\n", textVersion(undefined));
+    await expect(
+      files.write("b.eda", "other\n", textVersion(undefined))
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      files.write("a.eda", "three\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("two\n");
+    expect(await files.list()).toEqual(["a.eda", "b.eda"]);
+  });
+
   it("reads a file outside the folder by absolute path", async () => {
     const outside = seedFolder({ "shared.csv": "id\n1\n" });
     const files = nodeProjectFiles(seedFolder({}));

@@ -44,15 +44,6 @@ const orMissing = (error: unknown) => {
   if (errorCode(error) === "ENOENT") return undefined;
   throw error;
 };
-/** The errors of a file system that has no hard links. */
-const NO_LINKS = new Set([
-  "EPERM",
-  "ENOTSUP",
-  "EOPNOTSUPP",
-  "ENOSYS",
-  "EXDEV",
-  "EMLINK",
-]);
 
 /**
  * Puts `temporary` at `target` only while the file still holds the text
@@ -90,7 +81,9 @@ async function commitIfUnchanged(
     onCommit();
     try {
       await fs.link(temporary, target).catch((error) => {
-        if (!NO_LINKS.has(errorCode(error) ?? "")) throw error;
+        if (errorCode(error) === "EEXIST") throw error;
+        // No hard links here, as on FAT: make the file directly. That
+        // also fails when the name is taken.
         return fs.writeFile(target, text, { encoding: "utf8", flag: "wx" });
       });
     } catch (error) {
@@ -104,8 +97,8 @@ async function commitIfUnchanged(
     () => true,
     (error) => {
       if (errorCode(error) === "ENOENT") throw conflict();
-      if (NO_LINKS.has(errorCode(error) ?? "")) return false;
-      throw error;
+      // No hard links here, as on FAT: the look before the rename is all.
+      return false;
     }
   );
   try {
