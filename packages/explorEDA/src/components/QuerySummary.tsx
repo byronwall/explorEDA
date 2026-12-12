@@ -2,7 +2,10 @@ import { useMemo } from "react";
 import { toSavedData } from "@/chart/config";
 import { SummaryTable } from "@/components/charts/SummaryTable/SummaryTable";
 import type { SummaryTableSettings } from "@/components/charts/SummaryTable/definition";
-import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import {
+  evaluateAnalysisQuery,
+  RowLimitError,
+} from "@/lib/analysis/evaluateProject";
 import { DataLayerProvider } from "@/providers/DataLayerProvider";
 import type {
   AnalysisProject,
@@ -22,8 +25,9 @@ export interface QuerySummaryProps {
   /** A view's own field settings: labels, types, formats, missing tokens. */
   fieldSettings?: SavedDataStructure["fieldSettings"];
   /**
-   * The most rows to profile. A query that returns more shows its row count
-   * instead, so a preview never stalls the page.
+   * The most rows any step of the query may build. A query with a step that
+   * builds more shows that step's row count instead, so a preview never
+   * stalls the page.
    */
   maxRows?: number;
   /** Height in pixels; the fields scroll inside it. */
@@ -50,19 +54,22 @@ export function QuerySummary({
         project,
         tables,
         queryId,
-        bindings
+        bindings,
+        maxRows
       );
-      if (maxRows !== undefined && evaluation.rows.length > maxRows) {
-        return { tooMany: evaluation.rows.length } as const;
-      }
       const input = queryInput(evaluation);
       const savedData = {
         ...toSavedData({ type: "summary" }, "summary"),
         fieldSettings: withDeclared(input.declared, fieldSettings),
       };
       return { ...input, savedData, tooMany: undefined };
-    } catch {
-      return undefined;
+    } catch (error) {
+      if (!(error instanceof RowLimitError)) return undefined;
+      const output = project.queries.find((query) => query.id === queryId);
+      return {
+        tooMany: error.rows,
+        inner: error.stepId !== output?.outputStepId,
+      } as const;
     }
   }, [project, tables, queryId, bindings, fieldSettings, maxRows]);
 
@@ -70,6 +77,7 @@ export function QuerySummary({
   if (summary.tooMany !== undefined) {
     return (
       <p className="eda-query-summary eda-query-summary-note">
+        {summary.inner ? "A step builds " : ""}
         {summary.tooMany.toLocaleString()} rows: too many to summarize here.
       </p>
     );
