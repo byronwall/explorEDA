@@ -9,6 +9,8 @@ import {
 import { sourceUsage } from "@/lib/schema/sourceUsage";
 import { traceField } from "@/lib/schema/schemaTrace";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
+import type { AnalysisQuery } from "@/types/AnalysisProject";
+import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
 
 const { project, sources } = createShopFixture();
 const settings = {
@@ -300,5 +302,118 @@ describe("append provenance", () => {
     expect(items.rows.find((row) => row.id === "field:revenue")!.used).toBe(
       true
     );
+  });
+});
+
+describe("append provenance at each step", () => {
+  type Step = AnalysisQuery["steps"][number];
+  const append: Step = {
+    id: "a",
+    kind: "append",
+    inputStepId: "s",
+    sourceId: "items",
+    field: "source",
+    match: { amount: "revenue" },
+  };
+  /** The query, its result, and whether the diagram marks Items.revenue used. */
+  function run(steps: Step[], outputStepId: string, field: string) {
+    const changed = {
+      ...project,
+      queries: [
+        {
+          id: "q",
+          name: "Q",
+          glyph: "◆",
+          frameLabel: "Q",
+          steps: [
+            { id: "s", kind: "source" as const, sourceId: "orders" },
+            ...steps,
+          ],
+          outputStepId,
+        },
+      ],
+    };
+    const chart = {
+      charts: [{ id: "c", type: "bar", title: "C", field, filters: [] }],
+      calculations: [],
+    } as unknown as SavedDataStructure;
+    const views = [{ id: "v", name: "V", queryId: "q", settings: chart }];
+    const drawn = condenseProject(
+      projectSchemaGraph(changed, sources, views),
+      new Set()
+    );
+    const items = drawn.nodes.find((node) => node.id === "table:items");
+    return {
+      result: evaluateAnalysisQuery(changed, sources, "q"),
+      revenueUsed: Boolean(
+        items?.rows.find((row) => row.id === "field:revenue")?.used
+      ),
+      usage: sourceUsage(changed, sources, views),
+    };
+  }
+  const total = (source: "orders" | "items", field: string) =>
+    sources[source]!.reduce((sum, row) => sum + Number(row[field]), 0);
+
+  it("marks an appended field used under an aggregate that sums it", () => {
+    const { result, revenueUsed } = run(
+      [
+        append,
+        {
+          id: "g",
+          kind: "aggregate",
+          inputStepId: "a",
+          groupBy: [],
+          measures: [
+            {
+              id: "sumAmount",
+              label: "Amount",
+              operation: "sum",
+              fieldId: "orders.amount",
+            },
+          ],
+        },
+      ],
+      "g",
+      "sumAmount"
+    );
+    // The sum takes every item's revenue, so Items.revenue feeds the chart.
+    expect(result.rows[0]!.values.sumAmount).toBe(
+      total("orders", "amount") + total("items", "revenue")
+    );
+    expect(revenueUsed).toBe(true);
+  });
+
+  it("leaves an appended field unused by a calculation made before the append", () => {
+    const { result, revenueUsed } = run(
+      [
+        {
+          id: "c",
+          kind: "calculate",
+          inputStepId: "s",
+          fieldId: "double",
+          label: "Double",
+          expression: '["orders.amount"] * 2',
+        },
+        { ...append, inputStepId: "c" },
+      ],
+      "a",
+      "double"
+    );
+    // Appended rows have no Double, so no item value reaches the chart.
+    const appended = result.rows.filter((row) => row.values.source === "items");
+    expect(appended.length).toBeGreaterThan(0);
+    expect(appended.every((row) => row.values.double === undefined)).toBe(true);
+    expect(revenueUsed).toBe(false);
+  });
+
+  it("leaves out an append step after the query's output", () => {
+    const { result, revenueUsed, usage } = run([append], "s", "orders.amount");
+    expect(result.rows).toHaveLength(sources.orders!.length);
+    expect(
+      new Set(result.rows.map((row) => row.sourceRows[0]!.sourceId))
+    ).toEqual(new Set(["orders"]));
+    expect(usage.get("items")).toBeUndefined();
+    expect(usage.get("orders")).toEqual(["v"]);
+    expect(revenueUsed).toBe(false);
   });
 });
