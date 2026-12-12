@@ -707,17 +707,15 @@ describe("shares of a grouped sum", () => {
       { Name: "C", Id: "c1", Amount: 7, Set: "few" },
     ];
     const view = setup(rows, {});
-    const context = (name: string) => {
-      const band = view.bar(name).getAttribute("y");
-      const rect = [
-        ...document.querySelectorAll('rect[aria-hidden="true"]'),
-      ].find((item) => item.getAttribute("y") === band);
-      return [rect?.getAttribute("x"), rect?.getAttribute("width")];
-    };
-    const before = context("B");
+    // B's all-rows value maps to one x: the axis holds, and so does its share.
+    const axis = () =>
+      document
+        .querySelector('[data-axis-edit="x"]')!
+        .getAttribute("data-domain");
+    const before = { axis: axis(), b: view.readout("B", "All rows") };
     view.filter();
     expect(screen.queryByRole("button", { name: /^A, / })).toBeNull();
-    expect(context("B")).toEqual(before);
+    expect({ axis: axis(), b: view.readout("B", "All rows") }).toEqual(before);
     expect(view.readout("B", "All rows")).toBe(
       percent(once(rows, ["B"]) / once(rows, ["A", "B", "C"]))
     );
