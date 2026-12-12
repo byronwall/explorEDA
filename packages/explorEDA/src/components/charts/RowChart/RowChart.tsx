@@ -50,6 +50,7 @@ import {
 import {
   planRowCategories,
   planRowSummary,
+  type RowCategory,
   type RowSummaryPlan,
 } from "./rowChartPlan";
 import {
@@ -325,7 +326,11 @@ export function RowChart({
     if (rows.otherSummary) totals.push(rows.otherSummary.total);
     else if (rows.other.length)
       totals.push(rows.other.reduce((sum, item) => sum + (item.total ?? 0), 0));
-    return { totals, otherCount: rows.other.length };
+    const groups = [
+      ...rows.visible.map((item) => [item]),
+      ...(rows.other.length ? [rows.other] : []),
+    ];
+    return { totals, groups, otherCount: rows.other.length };
   }, [follows, allSummary, column, allIds, maxRows, settings.localFilters]);
   const labelOf = useMemo(() => {
     const formatted = hasFieldDisplayFormat(fieldSettings[settings.field]);
@@ -373,31 +378,47 @@ export function RowChart({
     ],
     [plan, summarized, labelOf]
   );
-  // A share divides each value by the sum over every category, Other too,
-  // pooled as drawn. The all-rows whole adds the categories other filters
-  // hide, so its parts and its whole come from one grouping.
+  // A share is a category's own value over the sum of every category's own
+  // value, those other filters hide too; a group's share is the sum of its
+  // members'. Shares then add up under any grouping, and a category keeps its
+  // share when Other regroups around it. An unknown part leaves the whole
+  // unknown.
   const shareOf = useMemo(() => {
     if (!share) return;
-    const sum = (key: "count" | "total") =>
-      counted.reduce((total, item) => total + (item[key] ?? 0), 0);
-    const live = sum("count");
-    const all =
-      sum("total") +
-      plan.empty.reduce((total, item) => total + (item.total ?? 0), 0);
-    const part = (value: number | undefined, whole: number) =>
-      value === undefined || whole === 0 ? undefined : value / whole;
-    return {
-      live: (value: number | undefined) => part(value, live),
-      all: (value: number | undefined) => part(value, all),
+    const liveOf = (item: RowCategory) =>
+      summarized ? item.current : item.sourceIds.length;
+    const totalOf = (item: RowCategory) => item.total;
+    const sum = (
+      items: readonly RowCategory[],
+      value: (item: RowCategory) => number | undefined
+    ) => {
+      let total = 0;
+      for (const item of items) {
+        const part = value(item);
+        if (part === undefined) return undefined;
+        total += part;
+      }
+      return total;
     };
-  }, [counted, share, plan.empty]);
+    const every = [...plan.categories, ...plan.empty];
+    const live = sum(every, liveOf);
+    const all = sum(every, totalOf);
+    const part = (value: number | undefined, whole: number | undefined) =>
+      value === undefined || !whole ? undefined : value / whole;
+    return {
+      live: (members: readonly RowCategory[]) =>
+        part(sum(members, liveOf), live),
+      all: (members: readonly RowCategory[]) =>
+        part(sum(members, totalOf), all),
+    };
+  }, [share, plan, summarized]);
   const displayCounts = useMemo(
     () =>
       shareOf
         ? counted.map((item) => ({
             ...item,
-            count: shareOf.live(item.count),
-            total: shareOf.all(item.total),
+            count: shareOf.live(item.members),
+            total: shareOf.all(item.members),
           }))
         : counted,
     [counted, shareOf]
@@ -437,8 +458,11 @@ export function RowChart({
             name: spec.name,
             aggregation: aggregationText,
             // A share reads as the bar draws it; its raw value reads apart.
-            value: valueText(shareOf ? shareOf.live(current) : current, rows),
-            allRows: valueText(shareOf ? shareOf.all(total) : total, 1),
+            value: valueText(
+              shareOf ? shareOf.live(categories) : current,
+              rows
+            ),
+            allRows: valueText(shareOf ? shareOf.all(categories) : total, 1),
             raw: shareOf
               ? {
                   value: unitsText(current, rows),
@@ -459,7 +483,7 @@ export function RowChart({
                 return [
                   item.key,
                   shareOf
-                    ? `${valueText(shareOf.live(item.current), rows)} · ${unitsText(item.current, rows)}`
+                    ? `${valueText(shareOf.live([item]), rows)} · ${unitsText(item.current, rows)}`
                     : valueText(item.current, rows),
                 ];
               })
@@ -607,15 +631,12 @@ export function RowChart({
   const xScale = useMemo(() => {
     // The axis also covers the rows drawn without other filters, so one value
     // keeps one length.
-    const whole = share
-      ? home?.totals.reduce<number>((total, value) => total + (value ?? 0), 0)
-      : 1;
     const held =
-      fitted || !home || !whole
+      fitted || !home
         ? []
-        : home.totals.map((value) =>
-            value === undefined ? undefined : value / whole
-          );
+        : shareOf
+          ? home.groups.map((group) => shareOf.all(group))
+          : home.totals;
     const values = [
       ...held,
       ...displayCounts.flatMap((d) => [
@@ -656,6 +677,7 @@ export function RowChart({
     settings.xAxis,
     home,
     share,
+    shareOf,
     fitted,
     summarized,
     negativeLabelRoom,

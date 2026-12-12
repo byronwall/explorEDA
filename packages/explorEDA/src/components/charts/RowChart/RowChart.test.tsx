@@ -626,6 +626,16 @@ describe("shares of a grouped sum", () => {
     expect(member("Z")).toBe(`Z${percent(5 / whole)} · 5Inspect`);
   });
 
+  /**
+   * The source of truth for a share: each category's own once-per sum over
+   * the sum of every category's, and a group's share the sum of its members'.
+   */
+  const shareOf = (rows: Row[], members: string[]) => {
+    const names = [...new Set(rows.map((row) => row.Name))];
+    const whole = names.reduce((sum, name) => sum + once(rows, [name]), 0);
+    return members.reduce((sum, name) => sum + once(rows, [name]), 0) / whole;
+  };
+
   it("keeps all-rows shares within 100% after Other regroups", () => {
     // Once per Id: A is 100 from a1 and a2; B and C are 30 each from e.
     const rows: Row[] = [
@@ -637,12 +647,51 @@ describe("shares of a grouped sum", () => {
     const view = setup(rows, { topN: 1 }, "Id");
     view.filter();
     // A falls to 1, so B takes the named row and Other pools A and C.
-    const b = once(rows, ["B"]);
-    const other = once(rows, ["A", "C"]);
-    expect(view.readout("B", "All rows")).toBe(percent(b / (b + other)));
+    const b = view.readout("B", "All rows");
+    const other = view.readout("Other categories", "All rows");
+    expect(b).toBe(percent(shareOf(rows, ["B"])));
+    expect(other).toBe(percent(shareOf(rows, ["A", "C"])));
+    expect(parseFloat(b!) + parseFloat(other!)).toBeCloseTo(100, 0);
+  });
+
+  it("keeps a named category's all-rows share when Other regroups around it", () => {
+    // A and C share order e, so pooling them in Other counts e once.
+    const rows: Row[] = [
+      { Name: "S", Id: "s", Amount: 50, Set: "few" },
+      { Name: "B", Id: "b1", Amount: 40, Set: "most" },
+      { Name: "B", Id: "b2", Amount: 5, Set: "few" },
+      { Name: "A", Id: "e", Amount: 40, Set: "few" },
+      { Name: "A", Id: "a2", Amount: 1, Set: "few" },
+      { Name: "C", Id: "e", Amount: 40, Set: "few" },
+      { Name: "D", Id: "d", Amount: 5, Set: "few" },
+    ];
+    const view = setup(rows, { topN: 2 }, "Id");
+    // All rows: S and B are named, and Other pools A, C, and D.
+    expect(view.bar("B")).toBeInTheDocument();
+    const before = view.readout("S", "All rows");
+    expect(before).toBe(percent(shareOf(rows, ["S"])));
+    view.filter();
+    // Few only: A outranks B, so Other pools B, C, and D instead.
+    expect(view.bar("A")).toBeInTheDocument();
+    expect(view.readout("S", "All rows")).toBe(before);
     expect(view.readout("Other categories", "All rows")).toBe(
-      percent(other / (b + other))
+      percent(shareOf(rows, ["B", "C", "D"]))
     );
+  });
+
+  it("gives a share when Other's pooled all-rows amount is unavailable", () => {
+    // Order e carries 100 in A and 80 in C, so pooling A and C has no
+    // single amount for e; each category alone still has one.
+    const rows: Row[] = [
+      { Name: "A", Id: "e", Amount: 100, Set: "most" },
+      { Name: "A", Id: "a2", Amount: 8, Set: "few" },
+      { Name: "B", Id: "b", Amount: 20, Set: "few" },
+      { Name: "C", Id: "e", Amount: 80, Set: "most" },
+      { Name: "C", Id: "c2", Amount: 8, Set: "few" },
+    ];
+    const view = setup(rows, { topN: 1 }, "Id");
+    view.filter();
+    expect(view.readout("B", "All rows")).toBe(percent(shareOf(rows, ["B"])));
   });
 
   it("keeps an unchanged all-rows bar in place when a peer filter hides the largest", () => {
