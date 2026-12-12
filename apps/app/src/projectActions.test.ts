@@ -102,6 +102,50 @@ describe("project actions", () => {
     ).toBe("West vs East");
   });
 
+  it("never replaces a file made under the next free name since the folder was read", async () => {
+    const files = memoryProjectFiles({
+      "data/sales.csv": SALES,
+      "exploreda.eda": "project @shop\n\nsource @sales path=data/sales.csv\n",
+      "sales.eda": "eda query=sales\n",
+    });
+    // The page's list of the folder; the files below are made after it.
+    const folder = await readProjectFolder(files);
+    const theirs = "eda query=sales\n# another program's work\n";
+    const outside = (path: string) => files.editOutside(path, theirs);
+
+    // Save as analysis, from a source explorer or a panel.
+    outside("sales-2.eda");
+    const saved = await openView(files, folder, {
+      view: { id: "v", name: "Sales", queryId: "sales" },
+      name: "Sales",
+      layout: "visible",
+    });
+    expect(saved).toBe("sales-3.eda");
+
+    outside("mix.eda");
+    expect(
+      await createAnalysis(files, folder, { name: "Mix", queryId: "sales" })
+    ).toBe("mix-2.eda");
+
+    outside("west.eda");
+    expect(
+      await renameAnalysis(files, folder, { path: "sales.eda", name: "West" })
+    ).toBe("west-2.eda");
+
+    outside("sales.eda");
+    expect(
+      await chartDataFile(files, folder, {
+        dataPath: "data/sales.csv",
+        projectName: "shop",
+        layout: "visible",
+      })
+    ).toBe("sales-2-2.eda");
+
+    for (const path of ["sales-2.eda", "mix.eda", "west.eda", "sales.eda"]) {
+      expect(files.snapshot()[path]).toBe(theirs);
+    }
+  });
+
   it("removes an unread database source and its untouched analysis", async () => {
     const project =
       "project @shop\n\nconnection @app driver=sqlite path=app.db\n";
