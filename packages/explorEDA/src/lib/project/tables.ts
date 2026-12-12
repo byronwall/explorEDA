@@ -5,6 +5,7 @@
  */
 import type { datum } from "@/types/ChartTypes";
 import type { AnalysisSourceRow } from "@/types/AnalysisProject";
+import { splitDelimited } from "@/lib/readers/delimited";
 
 /** File extensions a project reads as data. */
 export const DATA_EXTENSIONS = [".csv", ".json"] as const;
@@ -34,44 +35,9 @@ export function typedCell(text: string): datum {
   return text.trim() !== "" && Number.isFinite(number) ? number : text;
 }
 
+/** Rows from CSV text, split the way the app's file import splits it. */
 export function parseCsv(text: string): AnalysisSourceRow[] {
-  const records: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  // A byte-order mark is not part of the first column's name.
-  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  for (let index = 0; index < body.length; index++) {
-    const char = body[index]!;
-    if (quoted) {
-      if (char === '"' && body[index + 1] === '"') {
-        cell += '"';
-        index++;
-      } else if (char === '"') {
-        quoted = false;
-      } else {
-        cell += char;
-      }
-    } else if (char === '"') {
-      quoted = true;
-    } else if (char === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (char === "\n" || char === "\r") {
-      if (char === "\r" && body[index + 1] === "\n") {
-        index++;
-      }
-      row.push(cell);
-      records.push(row);
-      row = [];
-      cell = "";
-    } else {
-      cell += char;
-    }
-  }
-  if (cell || row.length) {
-    records.push([...row, cell]);
-  }
+  const records = splitDelimited(text, ",");
   const [header = [], ...rest] = records.filter((item) => item.some(Boolean));
   return rest.map((values) =>
     Object.fromEntries(
