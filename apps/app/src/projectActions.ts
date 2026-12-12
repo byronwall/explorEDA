@@ -273,7 +273,9 @@ export async function renameAnalysis(
     await files.write(path, titled);
     return path;
   }
-  const next = await writeNew(files, others, name, () => titled);
+  // The file's own path stays taken, so a second try can't pick it and
+  // then be removed below.
+  const next = await writeNew(files, takenPaths(folder), name, () => titled);
   await files.remove(path);
   return next;
 }

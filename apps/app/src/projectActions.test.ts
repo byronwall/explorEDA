@@ -141,6 +141,21 @@ describe("project actions", () => {
       })
     ).toBe("sales-2-2.eda");
 
+    // A rename whose first name is taken never lands on the file's own
+    // path: that file is removed after the rename.
+    files.editOutside("mix-2.eda", 'dashboard "Mix"\neda query=sales\n');
+    files.editOutside("mix.eda", theirs);
+    const stale = {
+      ...folder,
+      analyses: [{ ...folder.analyses[0]!, path: "mix-2.eda" }],
+    };
+    const moved = await renameAnalysis(files, stale, {
+      path: "mix-2.eda",
+      name: "Mix",
+    });
+    expect(moved).toBe("mix-3.eda");
+    expect(files.snapshot()[moved]).toBe('dashboard "Mix"\neda query=sales\n');
+
     for (const path of ["sales-2.eda", "mix.eda", "west.eda", "sales.eda"]) {
       expect(files.snapshot()[path]).toBe(theirs);
     }
