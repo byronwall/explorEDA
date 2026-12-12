@@ -163,10 +163,11 @@ export function RowChart({
     Math.abs(value) >= 1e-9 &&
     Math.abs(value) < 0.005 &&
     (!measureField || !hasFieldDisplayFormat(fieldSettings[measureField]));
-  const formatMeasure = (value: number | undefined) =>
+  /** A value in the measure's own units, never as a share. */
+  const formatUnits = (value: number | undefined) =>
     value === undefined
       ? "—"
-      : formatters
+      : formatters && !share
         ? formatters.label(value)
         : precise || tiny(value)
           ? significant(value)
@@ -181,12 +182,17 @@ export function RowChart({
                 { compact: true }
               )
             : value.toLocaleString();
+  /** A value as the bars draw it: a share when Share is on. */
+  const formatMeasure = (value: number | undefined) =>
+    value !== undefined && formatters
+      ? formatters.label(value)
+      : formatUnits(value);
+  const missingText = (rows: number) =>
+    rows === 0 ? "No rows" : "Unavailable";
   const valueText = (count: number | undefined, rows: number) =>
-    count === undefined
-      ? rows === 0
-        ? "No rows"
-        : "Unavailable"
-      : formatMeasure(count);
+    count === undefined ? missingText(rows) : formatMeasure(count);
+  const unitsText = (count: number | undefined, rows: number) =>
+    count === undefined ? missingText(rows) : formatUnits(count);
   const aggregationText = spec
     ? `${
         spec.aggregation === "count"
@@ -367,24 +373,35 @@ export function RowChart({
     ],
     [plan, summarized, labelOf]
   );
-  // A share divides each value by the sum over every category, Other too.
-  const displayCounts = useMemo(() => {
-    if (!share) return counted;
+  // A share divides each value by the sum over every category, Other too,
+  // pooled as drawn. The all-rows whole adds the categories other filters
+  // hide, so its parts and its whole come from one grouping.
+  const shareOf = useMemo(() => {
+    if (!share) return;
     const sum = (key: "count" | "total") =>
       counted.reduce((total, item) => total + (item[key] ?? 0), 0);
     const live = sum("count");
-    // Rows left out by other filters still hold their part of the whole.
-    const all = home
-      ? home.totals.reduce<number>((total, value) => total + (value ?? 0), 0)
-      : sum("total");
-    return counted.map((item) => ({
-      ...item,
-      count:
-        item.count === undefined || live === 0 ? undefined : item.count / live,
-      total:
-        item.total === undefined || all === 0 ? undefined : item.total / all,
-    }));
-  }, [counted, share, home]);
+    const all =
+      sum("total") +
+      plan.empty.reduce((total, item) => total + (item.total ?? 0), 0);
+    const part = (value: number | undefined, whole: number) =>
+      value === undefined || whole === 0 ? undefined : value / whole;
+    return {
+      live: (value: number | undefined) => part(value, live),
+      all: (value: number | undefined) => part(value, all),
+    };
+  }, [counted, share, plan.empty]);
+  const displayCounts = useMemo(
+    () =>
+      shareOf
+        ? counted.map((item) => ({
+            ...item,
+            count: shareOf.live(item.count),
+            total: shareOf.all(item.total),
+          }))
+        : counted,
+    [counted, shareOf]
+  );
   const source = useMemo((): TraceSource => {
     const currentRevision = `${revision.split(":")[0]}:${settings.field}:${settings.aggregateId ?? ""}:${chartHeight}:${plan.other.length}:${plan.categories.map((item) => item.sourceIds.join(",")).join(";")}`;
     return {
@@ -419,8 +436,15 @@ export function RowChart({
           summary = {
             name: spec.name,
             aggregation: aggregationText,
-            value: valueText(current, rows),
-            allRows: valueText(total, 1),
+            // A share reads as the bar draws it; its raw value reads apart.
+            value: valueText(shareOf ? shareOf.live(current) : current, rows),
+            allRows: valueText(shareOf ? shareOf.all(total) : total, 1),
+            raw: shareOf
+              ? {
+                  value: unitsText(current, rows),
+                  allRows: unitsText(total, 1),
+                }
+              : undefined,
             row: {
               id,
               groupValue: other ? undefined : categories[0]!.value,
@@ -430,10 +454,15 @@ export function RowChart({
               contributors: pooled?.contributors ?? [],
             },
             memberValues: Object.fromEntries(
-              categories.map((item) => [
-                item.key,
-                valueText(item.current, item.sourceIds.length),
-              ])
+              categories.map((item) => {
+                const rows = item.sourceIds.length;
+                return [
+                  item.key,
+                  shareOf
+                    ? `${valueText(shareOf.live(item.current), rows)} · ${unitsText(item.current, rows)}`
+                    : valueText(item.current, rows),
+                ];
+              })
             ),
           };
         }
@@ -476,6 +505,7 @@ export function RowChart({
     owner,
     summarized,
     spec,
+    shareOf,
   ]);
   useTraceSource(owner, source);
   const inspect = (key: string) => api?.inspect(owner, "row-category", key);

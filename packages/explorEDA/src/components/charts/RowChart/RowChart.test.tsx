@@ -500,3 +500,177 @@ describe("a row chart that follows other filters", () => {
     expect(view.axis()).toBe("0,0.5");
   });
 });
+
+describe("shares of a grouped sum", () => {
+  type Row = { Name: string; Id: string; Amount: number; Set: string };
+  /** A sum once per Id, as the aggregate counts it: each Id's first amount. */
+  const once = (rows: Row[], names: string[]) => {
+    const seen = new Map<string, number>();
+    for (const row of rows)
+      if (names.includes(row.Name) && !seen.has(row.Id))
+        seen.set(row.Id, row.Amount);
+    return [...seen.values()].reduce((sum, value) => sum + value, 0);
+  };
+  const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+  function setup(
+    rows: Row[],
+    extra: Partial<RowChartSettings>,
+    entityField?: string
+  ) {
+    const chart = (id: string, field: string) => ({
+      ...rowChartDefinition.createDefaultSettings(
+        { x: 0, y: 0, w: 6, h: 4 },
+        field
+      ),
+      id,
+    });
+    function Workspace() {
+      const settings = useDataLayer((state) => state.charts[0]);
+      const update = useDataLayer((state) => state.updateChart);
+      return (
+        <ChartTraceScope>
+          <button
+            onClick={() =>
+              update("sets", {
+                filters: [{ type: "value", field: "Set", values: ["few"] }],
+              })
+            }
+          >
+            Few only
+          </button>
+          {settings?.type === "row" && (
+            <RowChart settings={settings} width={600} height={300} />
+          )}
+          <ChartTracePanel />
+        </ChartTraceScope>
+      );
+    }
+    render(
+      <DataLayerProvider
+        data={rows}
+        savedData={{
+          charts: [
+            {
+              ...chart("names", "Name"),
+              aggregateId: "amount",
+              share: true,
+              ...extra,
+            },
+            chart("sets", "Set"),
+          ],
+          calculations: [],
+          colorScales: [],
+          aggregates: [
+            {
+              id: "amount",
+              name: "Amount",
+              groupField: "Name",
+              measureField: "Amount",
+              aggregation: "sum",
+              ...(entityField ? { entityField } : {}),
+            },
+          ],
+          gridSettings: {
+            columnCount: 12,
+            rowHeight: 76,
+            containerPadding: 0,
+            showBackgroundMarkers: false,
+          },
+          metadata: { name: "test", version: 1, createdAt: "", modifiedAt: "" },
+        }}
+      >
+        <Workspace />
+      </DataLayerProvider>
+    );
+    const bar = (name: string) =>
+      screen.getByRole("button", { name: new RegExp(`^${name}, Amount: `) });
+    return {
+      bar,
+      readout: (name: string, label: string) => {
+        fireEvent.pointerEnter(bar(name));
+        const value = [...document.querySelectorAll(".eda-readout-item")]
+          .find((item) => item.firstChild?.textContent === label)
+          ?.querySelector("b")?.textContent;
+        fireEvent.pointerLeave(bar(name));
+        return value;
+      },
+      traced: (label: string) =>
+        screen.getByText(label, { selector: "*" }).nextSibling?.textContent,
+      filter: () =>
+        fireEvent.click(screen.getByRole("button", { name: "Few only" })),
+    };
+  }
+
+  it("traces a share as the bar shows it, with the raw sum apart", () => {
+    const rows: Row[] = [
+      { Name: "X", Id: "x", Amount: 20, Set: "few" },
+      { Name: "Y", Id: "y", Amount: 10, Set: "few" },
+      { Name: "Z", Id: "z", Amount: 5, Set: "few" },
+    ];
+    const view = setup(rows, { topN: 1 });
+    const whole = once(rows, ["X", "Y", "Z"]);
+    const x = percent(once(rows, ["X"]) / whole);
+    expect(view.bar("X")).toHaveAccessibleName(`X, Amount: ${x}`);
+    fireEvent.click(view.bar("X"), { altKey: true });
+    expect(view.traced("Value")).toBe(x);
+    expect(view.traced("Raw value")).toBe("20");
+    // Other pools Y and Z; each member lists its share and its sum.
+    fireEvent.click(view.bar("Other categories"), { altKey: true });
+    expect(view.traced("Value")).toBe(percent(once(rows, ["Y", "Z"]) / whole));
+    expect(view.traced("Raw value")).toBe("15");
+    const member = (name: string) =>
+      screen.getByRole("checkbox", { name: `Select ${name}` }).closest("div")!
+        .textContent;
+    expect(member("Y")).toBe(`Y${percent(10 / whole)} · 10Inspect`);
+    expect(member("Z")).toBe(`Z${percent(5 / whole)} · 5Inspect`);
+  });
+
+  it("keeps all-rows shares within 100% after Other regroups", () => {
+    // Once per Id: A is 100 from a1 and a2; B and C are 30 each from e.
+    const rows: Row[] = [
+      { Name: "A", Id: "a1", Amount: 99, Set: "most" },
+      { Name: "A", Id: "a2", Amount: 1, Set: "few" },
+      { Name: "B", Id: "e", Amount: 30, Set: "few" },
+      { Name: "C", Id: "e", Amount: 30, Set: "few" },
+    ];
+    const view = setup(rows, { topN: 1 }, "Id");
+    view.filter();
+    // A falls to 1, so B takes the named row and Other pools A and C.
+    const b = once(rows, ["B"]);
+    const other = once(rows, ["A", "C"]);
+    expect(view.readout("B", "All rows")).toBe(percent(b / (b + other)));
+    expect(view.readout("Other categories", "All rows")).toBe(
+      percent(other / (b + other))
+    );
+  });
+
+  it("keeps an unchanged all-rows bar in place when a peer filter hides the largest", () => {
+    const rows: Row[] = [
+      ...Array.from({ length: 6 }, (_, index) => ({
+        Name: "A",
+        Id: `a${index}`,
+        Amount: 10,
+        Set: "most",
+      })),
+      { Name: "B", Id: "b1", Amount: 12, Set: "few" },
+      { Name: "B", Id: "b2", Amount: 8, Set: "most" },
+      { Name: "C", Id: "c1", Amount: 7, Set: "few" },
+    ];
+    const view = setup(rows, {});
+    const context = (name: string) => {
+      const band = view.bar(name).getAttribute("y");
+      const rect = [
+        ...document.querySelectorAll('rect[aria-hidden="true"]'),
+      ].find((item) => item.getAttribute("y") === band);
+      return [rect?.getAttribute("x"), rect?.getAttribute("width")];
+    };
+    const before = context("B");
+    view.filter();
+    expect(screen.queryByRole("button", { name: /^A, / })).toBeNull();
+    expect(context("B")).toEqual(before);
+    expect(view.readout("B", "All rows")).toBe(
+      percent(once(rows, ["B"]) / once(rows, ["A", "B", "C"]))
+    );
+  });
+});
