@@ -112,7 +112,8 @@ export function exploreView(
 /**
  * A notebook as its text reads now. A query keeps the rows it gave when the
  * folder was read, so text that keeps its queries keeps the notebook's data,
- * and a query the text now names brings its own rows.
+ * and a query the text now names brings its own rows. A block whose text has
+ * a problem reads as its last valid text, as the page draws it.
  */
 export function liveNotebook(
   item: ProjectFolder["notebooks"][number],
@@ -120,9 +121,15 @@ export function liveNotebook(
   context: {
     project: AnalysisProject;
     tables: Record<string, readonly AnalysisSourceRow[]>;
+    /** Each block's last valid text, the page's memory of the notebook. */
+    lastValid?: Record<number, string>;
   }
 ): NotebookReadResult {
-  if (text === item.text) return item.result;
+  if (
+    text === item.text &&
+    item.result.blocks.every((block) => block.status === "ok")
+  )
+    return item.result;
   const live = readNotebookText(text, {
     ...context,
     defaultQueryId: item.result.queryId,

@@ -422,7 +422,8 @@ export function ProjectWorkspace({
       }
     : (analysisViews[selected.index] ?? analysisViews[0]);
   // A notebook edited here reads as its text is now, not as loaded: the
-  // page draws these rows, and "Used by" counts these queries.
+  // page draws these rows, and "Used by" counts these queries. A block with a
+  // problem counts as the last valid text the page still draws.
   const notebooks = useMemo(
     () =>
       new Map(
@@ -431,9 +432,13 @@ export function ProjectWorkspace({
           liveNotebook(item, notebookTexts.get(item.path) ?? item.text, {
             project,
             tables: folder.tables,
+            lastValid: notebookMemory?.(item.path).current,
           }),
         ])
       ),
+    // The memory is a ref the notebook fills as it draws; a text change is
+    // what makes it matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [folder.notebooks, folder.tables, notebookTexts, project]
   );
   // Notebooks read queries too, so checks before removing one count them.
