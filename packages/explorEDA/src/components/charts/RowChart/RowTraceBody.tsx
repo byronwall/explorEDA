@@ -23,6 +23,8 @@ export interface RowTrace {
     aggregation: string;
     value: string;
     allRows: string;
+    /** With Share on, the values in the measure's own units. */
+    raw?: { value: string; allRows: string };
     /** The filtered rows behind the value; Other's are pooled. */
     row: AggregateResultRow;
     memberValues: Record<string, string>;
@@ -81,7 +83,15 @@ export function RowTraceBody({ trace }: { trace: RowTrace }) {
               {summary.aggregation}
             </TraceReadout>
             <TraceReadout label="Value">{summary.value}</TraceReadout>
+            {summary.raw && (
+              <TraceReadout label="Raw value">{summary.raw.value}</TraceReadout>
+            )}
             <TraceReadout label="All rows">{summary.allRows}</TraceReadout>
+            {summary.raw && (
+              <TraceReadout label="All rows, raw">
+                {summary.raw.allRows}
+              </TraceReadout>
+            )}
           </>
         )}
         <TraceReadout label="Matching rows">
