@@ -105,9 +105,13 @@ export function buildChartSettings(
     settings.yAxisLabel = "";
   }
   if (settings.type === "data-table")
-    settings.columns = profiles
+    // The starting field leads, so a type change keeps the chart's field.
+    settings.columns = [
+      ...new Set([field, ...profiles.map((profile) => profile.name)]),
+    ]
+      .filter(Boolean)
       .slice(0, 8)
-      .map((profile) => ({ id: profile.name, field: profile.name }));
+      .map((name) => ({ id: name, field: name }));
   if (settings.type === "pivot") {
     settings.rowFields = categories.slice(0, 1);
     settings.columnField = categories[1] || "";
@@ -265,18 +269,23 @@ export function changeChartType(
   } as ChartSettings;
 }
 
+/** The field a chart is about, so a type change starts from it. */
 function mainField(settings: ChartSettings): string {
   const record = settings as unknown as {
     field?: string;
     columns?: Array<{ field?: string }>;
-    xField?: string;
+    yField?: string;
     seriesField?: string[];
+    xField?: string;
   };
+  // A new scatter or line puts the starting field on Y or the series.
   return (
-    record.field ||
-    record.columns?.[0]?.field ||
-    record.xField ||
-    record.seriesField?.[0] ||
-    ""
+    [
+      record.field,
+      record.columns?.[0]?.field,
+      record.yField,
+      record.seriesField?.[0],
+      record.xField,
+    ].find((name) => name && name !== "__ID") ?? ""
   );
 }
