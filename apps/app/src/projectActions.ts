@@ -14,10 +14,12 @@ import {
   PROJECT_FILE,
   projectFileText,
   sourceIdForFile,
+  textVersion,
   type AnalysisProject,
   type AnalysisView,
   type ConnectionDefinition,
   type DatabaseSource,
+  type ProjectFileError,
   type ProjectFiles,
   type ProjectFolder,
 } from "exploreda";
@@ -29,6 +31,32 @@ const takenPaths = (folder: ProjectFolder) => [
   PROJECT_FILE,
   ...(folder.projectPath ? [folder.projectPath] : []),
 ];
+
+/**
+ * Writes a new analysis under the next free name for `name` and returns its
+ * path. The folder list can be old, so the write only makes a file: when
+ * another program made one under that name first, the next name is tried.
+ */
+async function writeNew(
+  files: ProjectFiles,
+  taken: string[],
+  name: string,
+  text: (path: string) => string
+) {
+  const tried = [...taken];
+  for (;;) {
+    const path = analysisPathFor(name, tried);
+    try {
+      await files.write(path, text(path), textVersion(undefined));
+      return path;
+    } catch (error) {
+      if ((error as Partial<ProjectFileError>).code !== "conflict") {
+        throw error;
+      }
+      tried.push(path);
+    }
+  }
+}
 
 /** The project text's path, and its text when it exists yet. */
 async function projectText(
@@ -75,12 +103,9 @@ export async function chartDataFile(
       path: dataPath,
     })
   );
-  const path = analysisPathFor(sourceId, takenPaths(folder));
-  await files.write(
-    path,
+  return writeNew(files, takenPaths(folder), sourceId, (path) =>
     newAnalysisText(sourceId, path, labelFromId(sourceId), { starter: true })
   );
-  return path;
 }
 
 /** Adds a connection to the project text; the first creates that text. */
@@ -134,12 +159,9 @@ export async function addDatabaseSources(
     });
   }
   await files.write(path, next!);
-  const analysis = analysisPathFor(main, takenPaths(folder));
-  await files.write(
-    analysis,
+  return writeNew(files, takenPaths(folder), main, (analysis) =>
     newAnalysisText(main, analysis, labelFromId(main), { starter: true })
   );
-  return analysis;
 }
 
 /**
@@ -190,12 +212,9 @@ export async function createAnalysis(
   folder: ProjectFolder,
   { name, queryId }: { name: string; queryId: string }
 ) {
-  const path = analysisPathFor(name, takenPaths(folder));
-  await files.write(
-    path,
+  return writeNew(files, takenPaths(folder), name, (path) =>
     newAnalysisText(queryId, path, name.trim() || undefined)
   );
-  return path;
 }
 
 /**
@@ -225,9 +244,7 @@ export async function openView(
     const { path } = await projectText(files, folder, layout);
     await files.write(path, projectFileText(folder, project));
   }
-  const path = analysisPathFor(name, takenPaths(folder));
-  await files.write(
-    path,
+  return writeNew(files, takenPaths(folder), name, (path) =>
     view.settings
       ? analysisFileText(
           folder,
@@ -238,7 +255,6 @@ export async function openView(
         )
       : newAnalysisText(view.queryId, path, name, { starter: true })
   );
-  return path;
 }
 
 /** Renames an analysis: its file and the name its text gives it. */
@@ -248,14 +264,16 @@ export async function renameAnalysis(
   { path, name }: { path: string; name: string }
 ) {
   const others = takenPaths(folder).filter((item) => item !== path);
-  const next = analysisPathFor(name, others);
   const text = await files.read(path);
   const titled = /^dashboard .*$/m.test(text)
     ? text.replace(/^dashboard .*$/m, `dashboard ${JSON.stringify(name)}`)
     : `dashboard ${JSON.stringify(name)}\n${text}`;
-  await files.write(next, titled);
-  if (next !== path) {
-    await files.remove(path);
+  // A name that keeps the file's path changes its text only.
+  if (analysisPathFor(name, others) === path) {
+    await files.write(path, titled);
+    return path;
   }
+  const next = await writeNew(files, others, name, () => titled);
+  await files.remove(path);
   return next;
 }
