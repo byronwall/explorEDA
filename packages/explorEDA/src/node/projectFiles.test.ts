@@ -1,14 +1,16 @@
 import {
   mkdtempSync,
   mkdirSync,
+  promises as fs,
+  readFileSync,
   renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { memoryProjectFiles } from "@/lib/project/files";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryProjectFiles, textVersion } from "@/lib/project/files";
 import { projectFilesContract } from "@/test/projectFilesContract";
 import { nodeProjectFiles } from "./projectFiles";
 
@@ -28,6 +30,105 @@ describe("memory project files", () => {
 
 describe("node project files", () => {
   projectFilesContract(async (seed) => nodeProjectFiles(seedFolder(seed)));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Runs `outside` once, just before the adapter puts a file in place. */
+  function beforeCommit(outside: () => void) {
+    let done = false;
+    for (const step of ["rename", "link"] as const) {
+      const real = fs[step].bind(fs);
+      vi.spyOn(fs, step).mockImplementation(async (from, to) => {
+        if (!done && !String(to).endsWith(".tmp")) {
+          done = true;
+          outside();
+        }
+        return real(from, to);
+      });
+    }
+  }
+
+  it("lets one of two saves made at once from the same text win", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    const results = await Promise.allSettled([
+      files.write("a.eda", "two\n", textVersion("one\n")),
+      files.write("a.eda", "three\n", textVersion("one\n")),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    const lost = results.find((result) => result.status === "rejected");
+    expect(lost).toMatchObject({ reason: { code: "conflict" } });
+    // The save that was refused is the one that isn't in the file.
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe(
+      results[0]!.status === "fulfilled" ? "two\n" : "three\n"
+    );
+  });
+
+  it("creates a file for one of two saves made at once of a new file", async () => {
+    const root = seedFolder({});
+    const files = nodeProjectFiles(root);
+    const results = await Promise.allSettled([
+      files.write("new.eda", "two\n", textVersion(undefined)),
+      files.write("new.eda", "three\n", textVersion(undefined)),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(readFileSync(path.join(root, "new.eda"), "utf8")).toBe(
+      results[0]!.status === "fulfilled" ? "two\n" : "three\n"
+    );
+  });
+
+  it("keeps a file another program creates just before a new file is put in place", async () => {
+    const root = seedFolder({});
+    const files = nodeProjectFiles(root);
+    beforeCommit(() => writeFileSync(path.join(root, "new.eda"), "outside\n"));
+    await expect(
+      files.write("new.eda", "mine\n", textVersion(undefined))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "new.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["new.eda"]);
+  });
+
+  it("keeps another program's save in place that lands after the version check", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    // As most editors save: new text into the same file.
+    beforeCommit(() => writeFileSync(path.join(root, "a.eda"), "outside\n"));
+    await expect(
+      files.write("a.eda", "mine\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["a.eda"]);
+  });
+
+  it("keeps another program's rename-over save that lands after the file was read for its version", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    const read = fs.readFile.bind(fs) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let done = false;
+    vi.spyOn(fs, "readFile").mockImplementation((async (...args: unknown[]) => {
+      const text = await read(...args);
+      if (!done && String(args[0]).includes("a.eda")) {
+        done = true;
+        // As `sed -i`, git and agents save: a new file renamed over it.
+        writeFileSync(path.join(root, "swap"), "outside\n");
+        renameSync(path.join(root, "swap"), path.join(root, "a.eda"));
+      }
+      return text;
+    }) as never);
+    await expect(
+      files.write("a.eda", "mine\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["a.eda"]);
+  });
 
   it("reads a file outside the folder by absolute path", async () => {
     const outside = seedFolder({ "shared.csv": "id\n1\n" });
