@@ -4,6 +4,9 @@ import {
   type ProjectFiles,
 } from "exploreda";
 
+/** A file couldn't be written; its change is kept to try again. */
+export class SaveFailed extends Error {}
+
 export type SaveState =
   | { status: "saved" }
   | { status: "saving" }
@@ -44,9 +47,8 @@ export class FolderSaver {
    * change is dropped; the host reads the folder again.
    */
   onConflict?: (path: string) => void;
-  private holds = 0;
-  /** The reload that holds the saver now, or 0. */
-  private held = 0;
+  /** Counts the changes taken for writing. */
+  private edits = 0;
   private chain: Promise<void> = Promise.resolve();
   private writing = 0;
   private failure?: { path: string; message: string };
@@ -70,27 +72,24 @@ export class FolderSaver {
   }
 
   /**
-   * Ignores new changes while the folder reloads: the page that made them
-   * is about to be replaced by what the folder holds. Returns the reload's
-   * token; only that token releases it, so an earlier reload finishing
-   * can't release a later one.
+   * Reads the folder with every change the page has made in it. It writes
+   * what waits, then reads. A change made meanwhile is written and the
+   * folder is read again, so a page that starts over from the result loses
+   * none. Rejects with `SaveFailed` when a file couldn't be written.
    */
-  hold() {
-    this.held = ++this.holds;
-    return this.held;
-  }
-
-  release(token: number | undefined) {
-    if (token !== undefined && token === this.held) this.held = 0;
-  }
-
-  /** True while a reload holds the saver. */
-  get isHeld() {
-    return this.held !== 0;
+  async reading<T>(read: () => Promise<T>): Promise<T> {
+    for (;;) {
+      await this.flush();
+      const seen = this.edits;
+      const result = await read();
+      if (this.edits === seen && !this.pending.size && !this.writing) {
+        return result;
+      }
+    }
   }
 
   queue(path: string, text: string) {
-    if (this.readOnly || this.held) {
+    if (this.readOnly) {
       return;
     }
     // The page shows this file as it was before it changed on disk, so an
@@ -112,6 +111,7 @@ export class FolderSaver {
       this.settle();
       return;
     }
+    this.edits += 1;
     this.onState({ status: "saving" });
     this.pending.set(path, {
       text,
@@ -143,17 +143,20 @@ export class FolderSaver {
   }
 
   /**
-   * Writes every waiting change now, after any write already under way.
-   * Rejects when a file couldn't be written; its change stays waiting.
+   * Writes every waiting change now, after any write already under way,
+   * with the changes made while it writes. Rejects when a file couldn't be
+   * written; its change stays waiting.
    */
   async flush() {
-    this.start([...this.pending.keys()]);
-    await this.chain;
-    if (this.failure) {
-      throw new Error(
-        `Couldn't save ${this.failure.path}: ${this.failure.message}`
-      );
-    }
+    do {
+      this.start([...this.pending.keys()]);
+      await this.chain;
+      if (this.failure) {
+        throw new SaveFailed(
+          `Couldn't save ${this.failure.path}: ${this.failure.message}`
+        );
+      }
+    } while (this.pending.size || this.writing);
   }
 
   /** Adds the waiting changes to these files to the write queue. */
