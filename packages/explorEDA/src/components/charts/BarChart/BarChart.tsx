@@ -602,6 +602,17 @@ function SingleBarChart({
           };
         })();
 
+  // Too many categories to draw: say so instead of empty axes.
+  if (plan.notice)
+    return (
+      <div
+        className="flex items-center justify-center px-6 text-center text-sm text-muted-foreground"
+        style={{ width, height }}
+      >
+        {plan.notice}
+      </div>
+    );
+
   return (
     <div className="relative" style={{ width, height }}>
       <BaseChart
