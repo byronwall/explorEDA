@@ -10,6 +10,13 @@ import type {
   SourceDefinition,
 } from "@/types/AnalysisProject";
 import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
+import {
+  DSL_CHART_KEYWORDS,
+  DSL_OTHER_KEYWORDS,
+  viewHeaders,
+  viewName,
+} from "@/lib/dsl/compile";
+import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { exportAnalysisText, type AnalysisTextView } from "./analysisText";
 import { analysisNameFromPath, type ProjectFolder } from "./folder";
 
@@ -109,5 +116,119 @@ export function analysisFileText(
     tables: folder.tables,
     name,
   });
-  return [...sources, text].join("\n");
+  const read = folder.analyses.find((item) => item.path === path);
+  const kept = read
+    ? keepUnbuilt(
+        read.text,
+        read.result.skippedCharts.map((chart) => chart.line),
+        text
+      )
+    : text;
+  return [...sources, kept].join("\n");
+}
+
+function isChart(declaration: DslDeclaration) {
+  return (
+    Object.hasOwn(DSL_CHART_KEYWORDS, declaration.keyword) ||
+    declaration.keyword === "chart"
+  );
+}
+
+/** A line compile skipped whole, such as `note "…"`, rather than a chart. */
+function isUnknown(declaration: DslDeclaration) {
+  return (
+    !declaration.alias &&
+    !isChart(declaration) &&
+    !DSL_OTHER_KEYWORDS.includes(declaration.keyword)
+  );
+}
+
+/**
+ * Puts back the lines of charts and unknown lines that compile skipped, as
+ * the file wrote them, since the views hold no trace of them. Each goes in
+ * its own view, after the built charts that came before it there.
+ */
+function keepUnbuilt(original: string, skipped: number[], written: string) {
+  const source = parseDocument(original).declarations;
+  // A block that a kept block holds goes with it, not twice.
+  let end = 0;
+  const unbuilt = source.filter((item) => {
+    const keep =
+      item.keyword !== "view" &&
+      item.span.line > end &&
+      ((isChart(item) && skipped.includes(item.span.line)) || isUnknown(item));
+    end = keep ? item.endLine : end;
+    return keep;
+  });
+  if (!unbuilt.length) {
+    return written;
+  }
+  const originalLines = original.split("\n");
+  const lines = written.split("\n");
+  const target = parseDocument(written).declarations;
+  const sourceViews = viewHeaders(source);
+  const targetViews = viewHeaders(target);
+  const targetNames = targetViews.map(viewName);
+  // Lines to insert before each line index, in the order the file had them.
+  const inserts = new Map<number, string[]>();
+  const add = (at: number, block: string[]) =>
+    inserts.set(at, [...(inserts.get(at) ?? []), ...block]);
+  for (const item of unbuilt) {
+    const block = originalLines.slice(item.span.line - 1, item.endLine);
+    // A line outside the views of a file that has views is shared by
+    // every view: it stays above the first one.
+    if (item.view === undefined && sourceViews.length && targetViews.length) {
+      const first = targetViews[0]!.span.line - 1;
+      add(lines[first - 1] === "" ? first - 1 : first, block);
+      continue;
+    }
+    // Views are matched by name; a view deleted on purpose takes its lines.
+    const view =
+      item.view === undefined
+        ? 0
+        : targetNames.indexOf(viewName(sourceViews[item.view]!, item.view));
+    if (view < 0) {
+      continue;
+    }
+    const header = targetViews[view];
+    const inView = (other: DslDeclaration) => !header || other.view === view;
+    const before = source.filter(
+      (other) =>
+        other.view === item.view &&
+        other.span.line < item.span.line &&
+        isChart(other) &&
+        !unbuilt.includes(other)
+    ).length;
+    const charts = target.filter((other) => inView(other) && isChart(other));
+    const anchor = charts[Math.min(before, charts.length) - 1];
+    const next = anchor
+      ? undefined
+      : (charts[0] ??
+        target.find(
+          (other) =>
+            inView(other) && other.keyword !== "view" && other !== header
+        ));
+    // A 1-based line number is the 0-based index of the line after it.
+    const at = anchor
+      ? anchor.endLine
+      : next
+        ? next.span.line - 1
+        : header
+          ? header.endLine - 1
+          : lines.length;
+    const indent = header
+      ? `${/^\s*/.exec(lines[header.span.line - 1]!)![0]}  `
+      : "";
+    const strip = /^\s*/.exec(block[0]!)![0].length;
+    add(
+      at,
+      block.map((line) =>
+        /^\s*$/.test(line.slice(0, strip)) ? indent + line.slice(strip) : line
+      )
+    );
+  }
+  for (const at of [...inserts.keys()].sort((a, b) => b - a)) {
+    lines.splice(at, 0, ...inserts.get(at)!);
+  }
+  return lines.join("\n");
 }
