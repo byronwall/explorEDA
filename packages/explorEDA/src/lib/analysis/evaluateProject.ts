@@ -414,7 +414,8 @@ function expandedFrame(
   input: Frame,
   project: AnalysisProject,
   tables: Record<string, readonly AnalysisSourceRow[]>,
-  diagnostics: AnalysisDiagnostic[]
+  diagnostics: AnalysisDiagnostic[],
+  maxRows?: number
 ): Frame {
   const relationship = project.relationships.find(
     (item) => item.id === step.relationshipId
@@ -457,10 +458,19 @@ function expandedFrame(
     if (matches) matches.push(target);
     else index.set(key, [target]);
   });
+  const matchesOf = (row: AnalysisResultRow) => {
+    const key = row.values[side.inputId];
+    return key == null || Number.isNaN(key) ? [] : (index.get(key) ?? []);
+  };
+  if (maxRows !== undefined) {
+    let count = 0;
+    for (const row of input.rows)
+      count += matchesOf(row).length || (step.keepUnmatched ? 1 : 0);
+    if (count > maxRows) throw new RowLimitError(step.id, count);
+  }
   const rows = input.rows.flatMap((row) => {
     const key = row.values[side.inputId];
-    const matches =
-      key == null || Number.isNaN(key) ? [] : (index.get(key) ?? []);
+    const matches = matchesOf(row);
     if (matches.length === 0) {
       diagnostics.push({
         code: "missing-lookup",
@@ -979,11 +989,27 @@ export function aggregatedBy(project: AnalysisProject, queryId?: string) {
   return output?.kind === "aggregate" ? output.groupBy : undefined;
 }
 
+/**
+ * A step would build more rows than `maxRows` allows. Thrown before the
+ * step builds them, so a capped preview never does the work.
+ */
+export class RowLimitError extends Error {
+  constructor(
+    readonly stepId: string,
+    readonly rows: number
+  ) {
+    super(`Step ${stepId} builds ${rows} rows`);
+    this.name = "RowLimitError";
+  }
+}
+
 export function evaluateAnalysisQuery(
   project: AnalysisProject,
   tables: Record<string, readonly AnalysisSourceRow[]>,
   queryId: string,
-  bindings: Record<string, AnalysisScalar> = {}
+  bindings: Record<string, AnalysisScalar> = {},
+  /** The most rows any step may build; past it, a `RowLimitError`. */
+  maxRows?: number
 ): AnalysisEvaluation {
   const query = project.queries.find((item) => item.id === queryId);
   if (!query) throw new Error(`Unknown query ${queryId}`);
@@ -1033,6 +1059,16 @@ export function evaluateAnalysisQuery(
     const input =
       step.kind === "source" ? undefined : evaluate(step.inputStepId);
     if (input) unknownFields(step, input, diagnostics);
+    // A source or append checks its size before it builds rows; an expand
+    // counts its matches first. Other steps keep at most one row per input.
+    if (
+      maxRows !== undefined &&
+      (step.kind === "source" || step.kind === "append")
+    ) {
+      const rows =
+        (input?.rows.length ?? 0) + (tables[step.sourceId]?.length ?? 0);
+      if (rows > maxRows) throw new RowLimitError(step.id, rows);
+    }
     let result: Frame;
     switch (step.kind) {
       case "source":
@@ -1042,7 +1078,14 @@ export function evaluateAnalysisQuery(
         result = lookupFrame(step, input!, project, tables, diagnostics);
         break;
       case "expand":
-        result = expandedFrame(step, input!, project, tables, diagnostics);
+        result = expandedFrame(
+          step,
+          input!,
+          project,
+          tables,
+          diagnostics,
+          maxRows
+        );
         break;
       case "calculate":
         result = calculateFrame(step, input!, diagnostics);

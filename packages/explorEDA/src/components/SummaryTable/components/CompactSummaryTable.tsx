@@ -123,13 +123,18 @@ export function CompactSummaryTable({
   // A sparkline click or brush replaces the field's filter; the same filter
   // again clears it.
   const { filterFor, toggleFilter } = useFieldFilter(settings);
+  // Without selections, as in a read-only preview, a filter does nothing, so
+  // counts and marks show without a control.
+  const filters = useDataLayer((state) => state.selections !== false);
   const rows = data.map((profile) => ({
     profile,
     summary: summarizeField(
       profile,
       (value) => formatValue(profile.name, value as datum),
       label(profile.name),
-      (filter: SparkFilter) => toggleFilter(profile.name, filter),
+      filters
+        ? (filter: SparkFilter) => toggleFilter(profile.name, filter)
+        : undefined,
       filterFor(profile.name)
     ),
   }));
@@ -175,6 +180,16 @@ export function CompactSummaryTable({
           const missingRows = missingRowCount(profile);
           const missingShare =
             profile.totalCount > 0 ? missingRows / profile.totalCount : 0;
+          const missingCount = (
+            <>
+              {missingRows.toLocaleString()}
+              <span className="eda-summary-share-label">
+                {missingShare < 0.01
+                  ? "<1%"
+                  : `${Math.round(missingShare * 100)}%`}
+              </span>
+            </>
+          );
           const active = filterFor(profile.name);
           const missingOnly =
             active?.type === "value" &&
@@ -203,7 +218,14 @@ export function CompactSummaryTable({
                   missingRows > 0 && "eda-summary-missing"
                 )}
               >
-                {missingRows > 0 ? (
+                {missingRows > 0 && !filters ? (
+                  <>
+                    <span aria-hidden="true">{missingCount}</span>
+                    <span className="sr-only">
+                      {missingCountLabel(profile)}
+                    </span>
+                  </>
+                ) : missingRows > 0 ? (
                   <ActionTooltip
                     content={`${missingCountLabel(profile)}. ${
                       missingOnly
@@ -223,12 +245,7 @@ export function CompactSummaryTable({
                         })
                       }
                     >
-                      {missingRows.toLocaleString()}
-                      <span className="eda-summary-share-label">
-                        {missingShare < 0.01
-                          ? "<1%"
-                          : `${Math.round(missingShare * 100)}%`}
-                      </span>
+                      {missingCount}
                     </button>
                   </ActionTooltip>
                 ) : (
