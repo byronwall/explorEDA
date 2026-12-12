@@ -27,6 +27,114 @@ const SETTLE_MS = 120;
 
 const hash = (text: string) => createHash("sha1").update(text).digest("hex");
 
+/**
+ * Runs writes and removals one at a time, for every folder this process
+ * serves, so one save's version check and its commit never straddle
+ * another's.
+ */
+let lastWrite: Promise<unknown> = Promise.resolve();
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const next = lastWrite.then(run);
+  lastWrite = next.catch(() => {});
+  return next;
+}
+
+const errorCode = (error: unknown) => (error as NodeJS.ErrnoException).code;
+const orMissing = (error: unknown) => {
+  if (errorCode(error) === "ENOENT") return undefined;
+  throw error;
+};
+/** The errors of a file system that has no hard links. */
+const NO_LINKS = new Set([
+  "EPERM",
+  "ENOTSUP",
+  "EOPNOTSUPP",
+  "ENOSYS",
+  "EXDEV",
+  "EMLINK",
+]);
+
+/**
+ * Puts `temporary` at `target` only while the file still holds the text
+ * `ifVersion` names. Saves through this process run one at a time, so they
+ * can't cross. Node has no call that replaces a file only if it is
+ * unchanged, so for another program's save this does the most it can:
+ *
+ * - A new file is made with a hard link, which fails if the name is taken.
+ *   A file another program just made there is never replaced.
+ * - An existing file gets a second name that keeps it as it was read. Just
+ *   before the rename the file must still be that same file, unchanged.
+ *   After the rename, a save that another program wrote into the old file
+ *   meanwhile is found under the second name and put back.
+ *
+ * What is left: a save that another program renames into place between
+ * that last look and the rename, two system calls apart, is replaced.
+ */
+async function commitIfUnchanged(
+  projectPath: string,
+  temporary: string,
+  target: string,
+  text: string,
+  ifVersion: string,
+  onCommit: () => void
+) {
+  const conflict = () =>
+    new ProjectFileError(
+      "conflict",
+      projectPath,
+      `${projectPath} changed on disk, so it wasn't saved over.`
+    );
+  const before = await fs.lstat(target).catch(orMissing);
+  if (!before) {
+    checkVersion(projectPath, undefined, text, ifVersion);
+    onCommit();
+    try {
+      await fs.link(temporary, target).catch((error) => {
+        if (!NO_LINKS.has(errorCode(error) ?? "")) throw error;
+        return fs.writeFile(target, text, { encoding: "utf8", flag: "wx" });
+      });
+    } catch (error) {
+      if (errorCode(error) === "EEXIST") throw conflict();
+      throw error;
+    }
+    return;
+  }
+  const kept = `${temporary.slice(0, -".tmp".length)}.kept.tmp`;
+  const pinned = await fs.link(target, kept).then(
+    () => true,
+    (error) => {
+      if (errorCode(error) === "ENOENT") throw conflict();
+      if (NO_LINKS.has(errorCode(error) ?? "")) return false;
+      throw error;
+    }
+  );
+  try {
+    const current = await fs
+      .readFile(pinned ? kept : target, "utf8")
+      .catch(orMissing);
+    checkVersion(projectPath, current, text, ifVersion);
+    const now = await fs.lstat(target).catch(orMissing);
+    if (
+      !now ||
+      now.ino !== before.ino ||
+      now.dev !== before.dev ||
+      now.mtimeMs !== before.mtimeMs ||
+      now.size !== before.size
+    ) {
+      throw conflict();
+    }
+    onCommit();
+    await fs.rename(temporary, target);
+    if (pinned && (await fs.readFile(kept, "utf8")) !== current) {
+      // Another program wrote into the old file: its save goes back.
+      await fs.rename(kept, target);
+      throw conflict();
+    }
+  } finally {
+    await fs.rm(kept, { force: true });
+  }
+}
+
 export function nodeProjectFiles(folder: string): NodeProjectFiles {
   const root = path.resolve(folder);
   /** Text this adapter wrote, by path, so its own writes aren't reported. */
@@ -113,34 +221,39 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
         );
       }
     },
-    async write(projectPath, text, ifVersion) {
-      const target = await writable(projectPath);
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      // Write beside the file, then rename, so a reader never sees half.
-      const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
-      await fs.writeFile(temporary, text, "utf8");
-      if (ifVersion !== undefined) {
-        // Checked last, so another program's save has the least time to
-        // land between this check and the rename.
+    write(projectPath, text, ifVersion) {
+      return inTurn(async () => {
+        const target = await writable(projectPath);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        // Write beside the file, then rename, so a reader never sees half.
+        const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
+        await fs.writeFile(temporary, text, "utf8");
+        const mine = () =>
+          written.set(normalizeProjectPath(projectPath)!, hash(text));
         try {
-          const current = await fs
-            .readFile(target, "utf8")
-            .catch((error: NodeJS.ErrnoException) => {
-              if (error.code === "ENOENT") return undefined;
-              throw error;
-            });
-          checkVersion(projectPath, current, text, ifVersion);
-        } catch (error) {
+          if (ifVersion === undefined) {
+            mine();
+            await fs.rename(temporary, target);
+          } else {
+            await commitIfUnchanged(
+              projectPath,
+              temporary,
+              target,
+              text,
+              ifVersion,
+              mine
+            );
+          }
+        } finally {
           await fs.rm(temporary, { force: true });
-          throw error;
         }
-      }
-      written.set(normalizeProjectPath(projectPath)!, hash(text));
-      await fs.rename(temporary, target);
+      });
     },
-    async remove(projectPath) {
-      written.set(normalizeProjectPath(projectPath)!, "");
-      await fs.rm(await writable(projectPath), { force: true });
+    remove(projectPath) {
+      return inTurn(async () => {
+        written.set(normalizeProjectPath(projectPath)!, "");
+        await fs.rm(await writable(projectPath), { force: true });
+      });
     },
     watch(onChange) {
       const pending = new Set<string>();
