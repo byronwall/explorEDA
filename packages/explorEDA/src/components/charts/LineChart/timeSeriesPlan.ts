@@ -26,6 +26,7 @@ import {
 } from "../Axis/axisBounds";
 import { numericScale } from "../Axis/numericScale";
 import type { LineChartSettings } from "./definition";
+import { pushAll } from "../../../lib/extent";
 
 export interface TimeSeriesSnapshot {
   revision: string;
@@ -200,7 +201,7 @@ export function planTimeSeries(
       snapshot.rawInputs,
       snapshot.exclusionReasons
     );
-    invalidDateIds.push(...result.invalidDateIds);
+    pushAll(invalidDateIds, result.invalidDateIds);
     const buckets = new Map(
       result.buckets.map((bucket) => [bucket.start, bucket])
     );

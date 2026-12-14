@@ -1,6 +1,7 @@
 import { categoryKey, categoryValue } from "@/lib/categories";
 import { finiteNumber } from "@/lib/valueParsing";
 import type { datum } from "@/types/ChartTypes";
+import { pushAll } from "../../../lib/extent";
 
 export interface ObservationPoint {
   x: number;
@@ -68,7 +69,7 @@ export function planObservationSeries({
       const data: ObservationPoint[] = [];
       let segment: { x: number; y: number }[] = [];
       const flush = () => {
-        if (segment.length) data.push(...reduce(segment));
+        if (segment.length) pushAll(data, reduce(segment));
         segment = [];
       };
       for (const index of run.rows) {

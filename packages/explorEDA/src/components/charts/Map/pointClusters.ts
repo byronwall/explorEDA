@@ -1,4 +1,5 @@
 import type { MapPoint } from "./pointMapPlan";
+import { pushAll } from "../../../lib/extent";
 
 /** Above this many drawn points, nearby points group into counted circles. */
 export const CLUSTER_THRESHOLD = 2000;
@@ -58,7 +59,7 @@ export function clusterPoints(points: MapPoint[]) {
         );
       });
       if (host) {
-        host.points.push(...group.points);
+        pushAll(host.points, group.points);
         changed = true;
       } else merged.push({ id: group.id, points: [...group.points] });
     }

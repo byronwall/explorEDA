@@ -18,6 +18,7 @@ import {
   type MetricTrendPoint,
 } from "./metricTrend";
 import { ActionTooltip } from "@/components/ui/tooltip";
+import { minMax } from "../../../lib/extent";
 
 export function MetricCard({
   settings,
@@ -298,8 +299,9 @@ function MetricSparkline({
   const values = [...trend.live, ...(trend.all ?? [])].flatMap((point) =>
     point.value === undefined ? [] : [point.value]
   );
-  const low = Math.min(0, ...values);
-  const high = Math.max(...values, low + 1);
+  const [valuesMin, valuesMax] = minMax(values);
+  const low = Math.min(0, valuesMin);
+  const high = Math.max(valuesMax, low + 1);
   const last = trend.live.length - 1;
   const x = (index: number) => (index / last) * 100;
   const y = (value: number) => 38 - ((value - low) / (high - low)) * 36;

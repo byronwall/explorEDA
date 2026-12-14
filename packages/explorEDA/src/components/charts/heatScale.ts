@@ -1,3 +1,5 @@
+import { minMax } from "../../lib/extent";
+
 /**
  * The color scale shared by the heatmap and the calendar heatmap. Fills mix
  * theme tokens, so the strongest cell stands out in light and dark themes
@@ -33,8 +35,9 @@ export function planHeatScale(
   /** Which ends came from settings rather than the values. */
   fixed: { min: boolean; max: boolean };
 } {
-  const lowEnd = fixed.min ?? (values.length ? Math.min(...values) : 0);
-  const highEnd = fixed.max ?? (values.length ? Math.max(...values) : 0);
+  const [valuesMin, valuesMax] = values.length ? minMax(values) : [0, 0];
+  const lowEnd = fixed.min ?? valuesMin;
+  const highEnd = fixed.max ?? valuesMax;
   // A fixed end past the shown values on the wrong side still bounds them.
   const low = Math.min(lowEnd, highEnd);
   const high = Math.max(lowEnd, highEnd);

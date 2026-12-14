@@ -55,6 +55,7 @@ import {
   PaletteGallery,
 } from "./PaletteGallery";
 import { useSimulate } from "./vision";
+import { minMax } from "../../lib/extent";
 
 const numberFormat = new Intl.NumberFormat(undefined, {
   maximumSignificantDigits: 4,
@@ -598,9 +599,8 @@ function CategoricalScaleEditor({
                   description:
                     "Follows the workspace theme: the colors change when the theme does, and each category keeps its place.",
                   colors:
-                    getCategoricalPalette(
-                      themePaletteId(colorContext.themeId)
-                    )?.colors ?? [],
+                    getCategoricalPalette(themePaletteId(colorContext.themeId))
+                      ?.colors ?? [],
                 },
                 ...section.palettes,
               ],
@@ -686,7 +686,7 @@ function CategoricalScaleEditor({
   const filtered = categories.filter((label) =>
     label.toLowerCase().includes(query.trim().toLowerCase())
   );
-  const maxCount = Math.max(1, ...counts.values());
+  const maxCount = Math.max(1, minMax(counts.values())[1]);
 
   return (
     <>

@@ -50,6 +50,7 @@ import {
 } from "./boxPlotCalculations";
 import { ChartMessage } from "../ChartMessage";
 import { BoxPlotSettings } from "./definition";
+import { minMax } from "../../../lib/extent";
 
 /** Group labels in natural order: "Lot 2" before "Lot 10". */
 const NATURAL_ORDER = new Intl.Collator(undefined, { numeric: true });
@@ -128,8 +129,7 @@ export function BoxPlot({
   // The domain spans all rows, so linked filters keep the axis still.
   const yDomain = useMemo(() => {
     const values = finiteNumbers(allData);
-    let min = Math.min(...values);
-    let max = Math.max(...values);
+    let [min, max] = minMax(values);
     if (settings.whiskerType === "stdDev") {
       // Mean ± 2 deviations can lie past every value; the caps still show.
       for (const data of allGroupValues.values()) {
