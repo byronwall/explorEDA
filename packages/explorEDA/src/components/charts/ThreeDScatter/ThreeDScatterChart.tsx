@@ -10,6 +10,7 @@ import { formatFieldValue as formatValue } from "@/lib/fieldSettings";
 import { Button } from "@/components/ui/button";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { ChartReadout } from "../ChartReadout";
+import { ChartMessage } from "../ChartMessage";
 import { ThreeDScatterAxes, type CubeTicks } from "./ThreeDScatterAxes";
 import { showBackFaces } from "./showBackFaces";
 import { ThreeDScatterPoints } from "./ThreeDScatterPoints";
@@ -94,6 +95,8 @@ export function ThreeDScatterChart({
   const { points, axes } = useThreeDScatterData(settings, facetIds);
   const [nonce, setNonce] = useState(0);
   const [hovered, setHovered] = useState<number | null>(null);
+  // The browser drops the oldest WebGL contexts when a page has too many.
+  const [contextLost, setContextLost] = useState(false);
   const themeKey = useThemeKey();
   hoveredRef.current = hovered;
 
@@ -347,9 +350,25 @@ export function ThreeDScatterChart({
 
     renderer.render(scene, camera);
 
+    const canvas = renderer.domElement;
+    const onLost = () => setContextLost(true);
+    // three.js rebuilds its state on restore; the scene only needs a frame.
+    const onRestored = () => {
+      setContextLost(false);
+      showBackFaces(scene, camera);
+      renderer.render(scene, camera);
+      placeOverlayRef.current();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
+
+    setContextLost(false);
     setNonce((state) => state + 1);
 
     return () => {
+      // Our own forceContextLoss below must not show the message.
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
@@ -446,8 +465,24 @@ export function ThreeDScatterChart({
       onPointerLeave={() => setHovered(null)}
       onPointerDown={() => setHovered(null)}
     >
-      <div ref={canvasHostRef} className="absolute inset-0" />
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <div
+        ref={canvasHostRef}
+        className="absolute inset-0"
+        style={contextLost ? { display: "none" } : undefined}
+      />
+      {contextLost && (
+        <div className="absolute inset-0">
+          <ChartMessage>
+            The browser stopped drawing this 3D chart because the page has too
+            many open. Show fewer 3D charts, then reload the page.
+          </ChartMessage>
+        </div>
+      )}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={contextLost ? { display: "none" } : undefined}
+        aria-hidden="true"
+      >
         {labels.map((item) => (
           <span
             key={item.key}

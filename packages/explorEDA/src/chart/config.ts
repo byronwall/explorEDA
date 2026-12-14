@@ -17,7 +17,10 @@ type DeepPartial<T> = T extends readonly unknown[]
 /**
  * One chart's settings: its `type`, plus any saved settings of that type.
  * A setting left out takes the type's default, as in a new workspace chart,
- * at any depth: `time: { interval: "week" }` keeps the other time settings.
+ * at any depth. A record given in part takes the rest from its defaults:
+ * `time: { interval: "week" }` counts rows, `regression: {}` draws a linear
+ * fit, and `seriesSettings: { Sales: { lineColor } }` keeps the other line
+ * settings. Lists, such as `columns`, are taken whole.
  */
 export type ChartConfig = ChartSettings extends infer S
   ? S extends ChartSettings

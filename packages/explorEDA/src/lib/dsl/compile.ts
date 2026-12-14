@@ -62,7 +62,6 @@ import {
 import type { ChartAnnotation } from "@/lib/annotations/types";
 import { listChildWords, lowerListChild } from "./lists";
 import { DSL_REFERENCE } from "./describe";
-import { DEFAULT_TIME_SERIES } from "@/components/charts/LineChart/definition";
 import { isCompositionDefinition } from "@/components/charts/Composition/validateComposition";
 import { boundaryAssetId, listBoundarySets } from "@/lib/boundaries/registry";
 import "@/lib/boundaries/regionFunction";
@@ -2922,14 +2921,19 @@ export function compileDocument(
     ) {
       return "unknown";
     }
-    // A line's time settings are one record; the first key starts it whole.
+    // An optional record, such as a line's time settings, is one record;
+    // the first key starts it from the type's defaults.
+    const seed = (
+      getChartDefinition(chart.type).nestedDefaults as
+        | Record<string, unknown>
+        | undefined
+    )?.[top];
     if (
-      top === "time" &&
-      chart.type === "line" &&
-      !chart.time &&
+      seed &&
+      (chart as unknown as Record<string, unknown>)[top] === undefined &&
       path.segments.length > 1
     ) {
-      chart = { ...chart, time: { ...DEFAULT_TIME_SERIES } };
+      chart = { ...chart, [top]: structuredClone(seed) } as ChartSettings;
     }
     const references = {
       colorScaleId: [

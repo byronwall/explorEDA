@@ -14,6 +14,8 @@ function isSettingsForType<T extends ChartSettings>(
   return settings.type === type;
 }
 
+type Shared = ChartDefinition<ChartSettings>;
+
 function registerable<T extends ChartSettings>(
   definition: ChartDefinition<T>
 ): ChartDefinition<ChartSettings> {
@@ -41,6 +43,9 @@ function registerable<T extends ChartSettings>(
     component,
     settingsPanel,
     createDefaultSettings: definition.createDefaultSettings,
+    // Keyed by the type's own settings, which the union can't name.
+    nestedDefaults: definition.nestedDefaults as Shared["nestedDefaults"],
+    entryDefaults: definition.entryDefaults as Shared["entryDefaults"],
     validateSettings: (settings) =>
       isSettingsForType<T>(settings, definition.type) &&
       definition.validateSettings(settings),

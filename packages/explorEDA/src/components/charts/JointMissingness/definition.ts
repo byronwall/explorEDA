@@ -10,6 +10,7 @@ import { DEFAULT_CHART_SETTINGS } from "@/utils/defaultSettings";
 import { JointMissingness } from "./JointMissingness";
 import { JointMissingnessSettingsPanel } from "./JointMissingnessSettingsPanel";
 import {
+  DEFAULT_INPUT_RULE,
   MIN_MISSINGNESS_FIELDS,
   inputTest,
   patternMatcher,
@@ -62,6 +63,7 @@ export const jointMissingnessDefinition: ChartDefinition<JointMissingnessSetting
       layout,
       filters: [],
     }),
+    nestedDefaults: { eligibility: DEFAULT_INPUT_RULE },
     validateSettings: (settings) =>
       settings.fields.length >= MIN_MISSINGNESS_FIELDS,
     getFilterFunction: (settings, fieldGetter) => {
@@ -87,10 +89,7 @@ export const jointMissingnessDefinition: ChartDefinition<JointMissingnessSetting
         matches = population ? (id) => population(id) && test(id) : test;
       } else if (inputs) {
         // A rule that names no fields admits every row, so excluded is none.
-        const rule = settings.eligibility ?? {
-          fields: [],
-          requirement: "present",
-        };
+        const rule = settings.eligibility ?? DEFAULT_INPUT_RULE;
         const columns = Object.fromEntries(
           rule.fields.map((field) => [field, fieldGetter(field)])
         );

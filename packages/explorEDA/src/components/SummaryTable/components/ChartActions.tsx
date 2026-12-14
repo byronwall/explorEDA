@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { BarChart, ScatterChart, Table2, type LucideIcon } from "lucide-react";
 import { useCreateCharts } from "@/hooks/useCreateCharts";
+import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { FieldProfile } from "@/lib/fieldProfiles";
 
 export type FieldChartType = "row" | "bar" | "scatter" | "pivot";
@@ -67,7 +68,10 @@ interface ChartActionsProps {
 
 export function ChartActions({ columnName, dataType }: ChartActionsProps) {
   const { createChart } = useCreateCharts();
+  // A standalone summary has no workspace to put a new chart in.
+  const workspace = useDataLayer((state) => state.selections !== false);
 
+  if (!workspace) return null;
   return (
     <div className="flex gap-1">
       {chartOptionsForField(dataType).map((option) => (

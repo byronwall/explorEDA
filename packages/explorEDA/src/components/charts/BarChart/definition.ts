@@ -62,6 +62,7 @@ export const barChartDefinition: ChartDefinition<BarChartSettings> = {
     layout,
     filters: [],
   }),
+  nestedDefaults: { histogram: { binning: { mode: "auto" } } },
 
   validateSettings: (settings) => {
     return !!settings.field;
