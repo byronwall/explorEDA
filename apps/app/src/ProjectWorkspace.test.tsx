@@ -35,10 +35,18 @@ function shopFiles(): Record<string, string> {
 }
 
 /** The folder app over files in memory, saving as soon as it can. */
-function openApp(initial: Record<string, string>) {
+function openApp(
+  initial: Record<string, string>,
+  /** Waited on before each listing of the folder, to hold a reload. */
+  beforeList?: () => Promise<void> | undefined
+) {
   const memory = memoryProjectFiles(initial);
   const files: AppFiles = {
     ...memory,
+    list: async () => {
+      await beforeList?.();
+      return memory.list();
+    },
     info: async () => ({
       name: "shop",
       root: "",
@@ -165,6 +173,58 @@ row customer.region title="By region" at=0,10,12,5
     expect((await button("Undo")).disabled).toBe(true);
     // The file is as it was written by hand.
     expect(memory.snapshot()["orders.eda"]).toContain("at=0,10,12,5");
+  });
+
+  it("saves an edit made while another file's outside change is read", async () => {
+    let pause: Promise<void> | undefined;
+    const memory = openApp(shopFiles(), () => pause);
+    await waitFor(() => expect(chartCount()).toBe(7));
+    const orders = memory.snapshot()["orders.eda"];
+
+    let resume = () => {};
+    pause = new Promise<void>((resolve) => (resume = resolve));
+    memory.editOutside(
+      "products.eda",
+      `${memory.snapshot()["products.eda"]}# a note\n`
+    );
+    // The reload waits on the folder. The page still takes an edit.
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await waitFor(() => expect(chartCount()).toBe(8));
+    pause = undefined;
+    resume();
+
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(chartCount()).toBe(8));
+    expect(memory.snapshot()["orders.eda"]).not.toBe(orders);
+  });
+
+  it("reloads once for an outside change, and saves an edit made after it", async () => {
+    const gates: Array<() => void> = [];
+    let hold = false;
+    const memory = openApp(shopFiles(), () =>
+      hold ? new Promise<void>((resolve) => gates.push(resolve)) : undefined
+    );
+    await waitFor(() => expect(chartCount()).toBe(7));
+
+    hold = true;
+    const before = memory.snapshot()["orders.eda"]!;
+    const outside = before.replace("Orders by region", "Renamed outside");
+    memory.editOutside("orders.eda", outside);
+    // An edit to the file that just changed: the outside text wins.
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await waitFor(() => expect(gates.length).toBe(1));
+    gates.shift()!();
+    await screen.findByText("Renamed outside");
+    expect(chartCount()).toBe(7);
+
+    // The page shows the new file. An edit to it now is saved.
+    fireEvent.click(await button("Duplicate Renamed outside"));
+    await waitFor(() => expect(chartCount()).toBe(8));
+    await waitFor(
+      () => expect(memory.snapshot()["orders.eda"]).not.toBe(outside),
+      { timeout: 3000 }
+    );
+    expect(gates.length).toBe(0);
   });
 
   it("keeps a formula that was typed and not applied", async () => {
