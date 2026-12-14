@@ -299,14 +299,26 @@ function SettingsButton({
 function useColorScale(settings: ChartSettings | undefined) {
   const { colorScales, getOrCreateScaleForField } = useColorScales();
   const updateChart = useDataLayer((state) => state.updateChart);
+  const fillDefaults = useDataLayer((state) => state.fillDefaults);
   const field = settings?.colorField;
   const scaleId = settings?.colorScaleId;
   const missing =
     Boolean(field) && !colorScales.some((scale) => scale.id === scaleId);
   useEffect(() => {
     if (!settings || !field || !missing) return;
-    updateChart(settings.id, { colorScaleId: getOrCreateScaleForField(field) });
-  }, [settings, field, missing, updateChart, getOrCreateScaleForField]);
+    fillDefaults(() =>
+      updateChart(settings.id, {
+        colorScaleId: getOrCreateScaleForField(field),
+      })
+    );
+  }, [
+    settings,
+    field,
+    missing,
+    updateChart,
+    getOrCreateScaleForField,
+    fillDefaults,
+  ]);
 }
 
 /** The legend line the workspace panel shows for this chart, if any. */

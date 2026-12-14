@@ -158,6 +158,7 @@ function SingleBarChart({
   const nonce = useDataLayer((s) => s.nonce);
   const aggregates = useDataLayer((s) => s.aggregates);
   const updateChart = useDataLayer((s) => s.updateChart);
+  const fillDefaults = useDataLayer((s) => s.fillDefaults);
   const { getColorForValue } = useColorScales();
   const liveIds = useGetLiveIds(settings, facetIds);
   // Every row the chart can draw: all rows, or its own population.
@@ -461,7 +462,8 @@ function SingleBarChart({
   // When the bins change under a range filter, move its bounds to the nearest
   // new edges so the filter still covers whole bars, and leaves out the upper
   // edge exactly when its last bar does.
-  // Engineering histograms keep the range a selection was made with.
+  // Engineering histograms keep the range a selection was made with. The
+  // snap follows from the bins, so it reports as a default, not an edit.
   useEffect(() => {
     if (plan.mode !== "bin" || plan.histogram || plan.binEdges.length < 2)
       return;
@@ -481,11 +483,13 @@ function SingleBarChart({
     ) {
       return;
     }
-    updateChart(settings.id, {
-      filters: settings.filters.map((f, i) =>
-        i === index ? { type: "range", field: filter.field, ...snapped } : f
-      ),
-    });
+    fillDefaults(() =>
+      updateChart(settings.id, {
+        filters: settings.filters.map((f, i) =>
+          i === index ? { type: "range", field: filter.field, ...snapped } : f
+        ),
+      })
+    );
   }, [
     plan.mode,
     plan.histogram,
@@ -495,6 +499,7 @@ function SingleBarChart({
     settings.filters,
     settings.id,
     updateChart,
+    fillDefaults,
   ]);
 
   const isCount = plan.mode === "count";

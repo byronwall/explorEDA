@@ -51,5 +51,8 @@ export default defineConfig({
     // reopened save (docs/intent/current-analysis-trust).
     { name: "trust", testMatch: /trust\.e2e\.ts$/ },
     { name: "daily", testMatch: /daily-source\.e2e\.ts$/ },
+    // A standalone chart's own settings popover reports a typed value when
+    // an outside click or Escape closes it.
+    { name: "standalone", testMatch: /standalone-edit\.e2e\.ts$/ },
   ],
 });
