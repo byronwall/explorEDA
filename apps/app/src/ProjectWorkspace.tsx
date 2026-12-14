@@ -7,7 +7,6 @@ import {
   PROJECT_FILE,
   projectFileText,
   proposeLinks,
-  readNotebookText,
   withoutLocalSources,
   sourceUsage,
   type AnalysisProject,
@@ -32,6 +31,8 @@ import { ProjectRail } from "./ProjectRail";
 import { IconButton, Tip } from "./RailParts";
 import {
   exploreView,
+  liveNotebook,
+  notebookViews,
   ownQuery,
   savedName,
   usedByText,
@@ -420,36 +421,35 @@ export function ProjectWorkspace({
         queryId: explored.queryId,
       }
     : (analysisViews[selected.index] ?? analysisViews[0]);
+  // A notebook edited here reads as its text is now, not as loaded: the
+  // page draws these rows, and "Used by" counts these queries. A block with a
+  // problem counts as the last valid text the page still draws.
+  const notebooks = useMemo(
+    () =>
+      new Map(
+        folder.notebooks.map((item) => [
+          item.path,
+          liveNotebook(item, notebookTexts.get(item.path) ?? item.text, {
+            project,
+            tables: folder.tables,
+            lastValid: notebookMemory?.(item.path).current,
+          }),
+        ])
+      ),
+    // The memory is a ref the notebook fills as it draws; a text change is
+    // what makes it matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [folder.notebooks, folder.tables, notebookTexts, project]
+  );
   // Notebooks read queries too, so checks before removing one count them.
   const allViews = useMemo(
     () => [
       ...[...views.values()].flat(),
-      ...folder.notebooks.flatMap((item) => {
-        // A notebook edited here reads as its text is now, not as loaded.
-        const text = notebookTexts.get(item.path) ?? item.text;
-        const result =
-          text === item.text
-            ? item.result
-            : readNotebookText(text, {
-                project,
-                tables: folder.tables,
-                defaultQueryId: item.result.queryId,
-                name: item.result.settings.metadata.name,
-              });
-        return [result.queryId, ...Object.keys(result.queryRows)].map(
-          (queryId, index) => ({
-            id: viewId(item.path, index),
-            name: result.settings.metadata.name || item.path,
-            queryId,
-            // Each query's blocks compile apart, to their own charts.
-            settings: index
-              ? (result.querySettings[queryId] ?? result.settings)
-              : result.settings,
-          })
-        );
-      }),
+      ...[...notebooks].flatMap(([path, result]) =>
+        notebookViews(path, result)
+      ),
     ],
-    [views, folder.notebooks, folder.tables, notebookTexts, project]
+    [views, notebooks]
   );
 
   // Each source's analyses and notebooks, by the files' names, as the
@@ -717,8 +717,10 @@ export function ProjectWorkspace({
           <ExplorEdaNotebook
             key={notebook.path}
             text={notebookTexts.get(notebook.path) ?? notebook.text}
-            data={notebook.result.rows}
-            queries={notebook.result.queryRows}
+            data={(notebooks.get(notebook.path) ?? notebook.result).rows}
+            queries={
+              (notebooks.get(notebook.path) ?? notebook.result).queryRows
+            }
             name={notebook.result.settings.metadata.name}
             lastValid={notebookMemory?.(notebook.path)}
             onTextChange={

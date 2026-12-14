@@ -339,3 +339,33 @@ param @customer string required
     expect(chartCount()).toBe(3);
   });
 });
+
+describe("a notebook in Used by", () => {
+  it("keeps a source while a block that charts it shows its last working chart", async () => {
+    openApp({
+      "exploreda.eda": `project @shop
+source @orders key=id path=data/orders.csv
+source @catalog key=sku path=data/catalog.csv
+`,
+      "data/orders.csv": "id,amount\n1,10\n",
+      "data/catalog.csv": "sku,price\nA,3\nB,4\n",
+      "notes.eda.md":
+        '# Notes\n\n```eda\neda query=orders\nmetric count @rows title="Order count"\n```\n',
+    });
+    fireEvent.click(await button("Edit block"));
+    const input = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "Block 1 text",
+    });
+    // Drop the title's closing quote: the block keeps its last working chart.
+    fireEvent.change(input, {
+      target: { value: input.value.replace('count"', "count") },
+    });
+    fireEvent.click(await button("Done"));
+    expect(screen.getByRole("region", { name: "Block 1" }).textContent).toMatch(
+      /results below are from its last version that worked/
+    );
+    await explore("Orders");
+    const head = await screen.findByRole("heading", { name: "Orders" });
+    expect(head.parentElement!.textContent).toMatch(/ · used by /);
+  });
+});

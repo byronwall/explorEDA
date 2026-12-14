@@ -1,6 +1,6 @@
-import { memoryProjectFiles, readProjectFolder } from "exploreda";
+import { memoryProjectFiles, readProjectFolder, sourceUsage } from "exploreda";
 import { describe, expect, it } from "vitest";
-import { exploreView, savedName } from "./explore";
+import { exploreView, liveNotebook, notebookViews, savedName } from "./explore";
 import { openView } from "./projectActions";
 
 const SALES = "order_id,region,revenue\nA1,West,10\nA2,East,20\nA3,West,5\n";
@@ -116,5 +116,62 @@ describe("edge cases of exploring", () => {
     });
     expect(files.snapshot()["exploreda.eda"]).toBe(PROJECT);
     expect(files.snapshot()["sales.eda"]).toMatch(/^eda query=sales\n/);
+  });
+});
+
+describe("a notebook in Used by", () => {
+  const PROJECT = `project @shop
+source @orders key=id path=data/orders.csv
+source @catalog key=sku path=data/catalog.csv
+`;
+  const ORDERS = "id,amount\n1,10\n";
+  const CATALOG = "sku,price\nA,3\nB,4\n";
+  const notebook = (...lines: string[]) =>
+    ["# Notes", "", "```eda", ...lines, "```", ""].join("\n");
+
+  async function open(text: string) {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": PROJECT,
+        "data/orders.csv": ORDERS,
+        "data/catalog.csv": CATALOG,
+        "notes.eda.md": text,
+      })
+    );
+    const item = folder.notebooks[0]!;
+    const read = (next: string) =>
+      liveNotebook(item, next, {
+        project: folder.project,
+        tables: folder.tables,
+      });
+    const usedBy = (next: string) =>
+      sourceUsage(
+        folder.project,
+        folder.tables,
+        notebookViews(item.path, read(next))
+      );
+    return { item, read, usedBy };
+  }
+
+  it("leaves out a notebook once its only chart of a source is gone", async () => {
+    const charted = notebook("eda query=orders", "metric count @orders");
+    const { usedBy } = await open(charted);
+    expect([...usedBy(charted).keys()]).toEqual(["orders"]);
+    const commented = notebook("eda query=orders", "# metric count @orders");
+    expect([...usedBy(commented).keys()]).toEqual([]);
+  });
+
+  it("draws and counts the query its text names now", async () => {
+    const loaded = notebook("eda query=orders", "metric count @rows");
+    const { item, read, usedBy } = await open(loaded);
+    const edited = notebook("eda query=catalog", "metric count @rows");
+    // Catalog has two rows, from its CSV.
+    expect(read(edited).rows).toHaveLength(
+      CATALOG.trim().split("\n").length - 1
+    );
+    expect([...usedBy(edited).keys()]).toEqual(["catalog"]);
+    // Text that keeps the query keeps the rows the notebook drew.
+    const retitled = loaded.replace("# Notes", "# Order notes");
+    expect(read(retitled).rows).toBe(item.result.rows);
   });
 });
