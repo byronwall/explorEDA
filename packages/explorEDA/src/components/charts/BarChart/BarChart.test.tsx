@@ -62,3 +62,23 @@ it("counts only the chart's own population", () => {
     "A: 2 records",
   ]);
 });
+
+it("shows the plan's notice when 600 categories are too narrow to draw", () => {
+  const settings = barChartDefinition.createDefaultSettings(
+    { x: 0, y: 0, w: 6, h: 4 },
+    "cat"
+  );
+  const data = Array.from({ length: 600 * 5 }, (_, i) => ({
+    cat: `c${i % 600}`,
+  }));
+  render(
+    <DataLayerProvider data={data} charts={[settings]}>
+      <BarChart settings={settings} width={900} height={520} />
+    </DataLayerProvider>
+  );
+  expect(
+    screen.getByText(
+      "Widen this chart or filter another view to make each bar visible."
+    )
+  ).toBeInTheDocument();
+});
