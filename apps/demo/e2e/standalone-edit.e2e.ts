@@ -53,11 +53,13 @@ test("a typed Bin width reaches the host when the popover closes", async ({
   const shown = panel(page).getByRole("textbox", { name: "Bin width" });
   const before = await shown.inputValue();
 
-  // Type, pause, then click the section heading, outside the chart.
+  // Type, pause, then click the page's left margin, outside the chart. The
+  // popover opens above or below the gear and can cover page text, but it
+  // keeps 12px from the window's edges, so it never covers this point.
   const next = before === "7" ? "9" : "7";
   await typeInGear(page, next);
   await page.waitForTimeout(2000);
-  await page.getByRole("heading", { name: "Edit settings at runtime" }).click();
+  await page.mouse.click(4, 450);
   await expect(popover(page)).toHaveCount(0);
   await expect(shown).toHaveValue(next);
 
