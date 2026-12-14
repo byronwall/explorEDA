@@ -63,7 +63,7 @@ To put the settings somewhere else, such as a sidebar, place a `ChartSettings` w
 
 Try the gear on the chart, or the panel beside it: both edit the same state. The panel offers only the five fields listed in `fields`.
 
-- The short config draws exactly the same chart, so store it as it is.
+- The short config draws the same chart as the full one, so store it as it is. The exception is a chart that sums, averages, or otherwise summarizes a field (an Operation other than Count): its short config points at a grouped summary that it does not store, so it can't draw again until the summary is part of the config.
 - A color scale picked for a `colorField` is not part of the config. The chart picks the workspace's default scale again each time.
 - Settings that need the workspace, such as filters and calculated fields, have no effect on a standalone chart.
 

@@ -345,7 +345,7 @@ const CHART_PROPS: Record<keyof ChartProps, string> = {
   onConfigChange:
     "Called after each edit with the short config: the type, its main field, and only the settings that differ from the defaults. Passing it turns editing on: the settings button, and edits inside the chart such as a note's text. The chart is controlled, so an edit shows only once you pass the new config back as config.",
   fields:
-    'The fields that settings offer, such as ["Region", "Price"]. Fields the config already uses stay available. Without it, settings offer every field in data.',
+    'The fields that settings offer, such as ["Region", "Price"]. Fields the config plots stay available, but a measure a grouped summary reads is not kept, so leave `fields` out for a summed chart. Without it, settings offer every field in data.',
   settingsButton:
     "Shows the settings button when editing is on. Pass false to edit only through a ChartSettings you place yourself.",
   className: "A class for the chart's outer element.",

@@ -181,7 +181,7 @@ When a block's text has a problem, the block says what it is and on which line. 
 ## Check a notebook from the command line
 
 ```bash
-npx exploreda-dsl check forecast.eda.md
+npx -p exploreda exploreda-dsl check forecast.eda.md
 ```
 
 `check` reads the notebook's project data and lists each problem with its line and a suggested fix. Add `--data rows.csv` to check against a data file instead. `exploreda-dsl fmt forecast.eda.md --write` tidies the text inside `eda` blocks and leaves the prose alone.
