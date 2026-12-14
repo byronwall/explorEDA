@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tickStep } from "d3-array";
 import { useHeldTyping } from "@/components/settings/annotations/annotationInputs";
 import { Button } from "@/components/ui/button";
@@ -29,11 +29,15 @@ function NumberField({
   label,
   value,
   onCommit,
+  onFocus,
+  onBlur,
   valid = (number) => Number.isFinite(number),
 }: {
   label: string;
   value: number;
   onCommit: (value: number) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   valid?: (value: number) => boolean;
 }) {
   const typing = useHeldTyping();
@@ -53,10 +57,12 @@ function NumberField({
       onFocus={() => {
         setFocused(true);
         typing.onFocus();
+        onFocus?.();
       }}
       onBlur={() => {
         setFocused(false);
         typing.onBlur();
+        onBlur?.();
       }}
       onChange={(event) => {
         setText(event.target.value);
@@ -97,6 +103,30 @@ export function HistogramSettingsSection({
       ...next,
       ...fitIndices(source, next.width, next.origin),
     });
+  // The range a width or origin edit keeps, read when the field takes focus,
+  // so each keystroke rebins the same values instead of the last keystroke's.
+  const range = useRef<{ first: number; last: number } | undefined>(undefined);
+  const keepRange = () => {
+    if (width)
+      range.current = {
+        first: edgeAt(width.origin, width.width, width.firstIndex),
+        last: edgeAt(width.origin, width.width, width.lastIndex),
+      };
+  };
+  const dropRange = () => {
+    range.current = undefined;
+  };
+  const regrid = (next: Pick<WidthBinning, "width" | "origin">) => {
+    if (!width) return;
+    if (!range.current) keepRange();
+    const { first, last } = range.current!;
+    setBinning({
+      mode: "width",
+      ...next,
+      firstIndex: indexAtOrBelow(first, next.origin, next.width),
+      lastIndex: indexAtOrAbove(last, next.origin, next.width),
+    });
+  };
   const result = width ? widthEdges(width) : undefined;
   const problem = result && "problem" in result ? result.problem : undefined;
 
@@ -159,13 +189,21 @@ export function HistogramSettingsSection({
               label="Bin width"
               value={width.width}
               valid={(value) => !widthProblem(value, width.origin)}
-              onCommit={(value) => setBinning({ ...width, width: value })}
+              onFocus={keepRange}
+              onBlur={dropRange}
+              onCommit={(value) =>
+                regrid({ width: value, origin: width.origin })
+              }
             />
             <span className="eda-setting-label">Origin</span>
             <NumberField
               label="Bin origin"
               value={width.origin}
-              onCommit={(value) => setBinning({ ...width, origin: value })}
+              onFocus={keepRange}
+              onBlur={dropRange}
+              onCommit={(value) =>
+                regrid({ width: width.width, origin: value })
+              }
             />
             <span className="eda-setting-label">Range</span>
             <div className="flex min-w-0 items-center gap-1">
