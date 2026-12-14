@@ -1,5 +1,34 @@
 # exploreda
 
+## 0.8.0
+
+### Minor Changes
+
+- 196edf2: onStateChange now gets a second argument, { cause }: "layout" when the chart grid only lifted charts into empty rows of the settings it was given, "edit" otherwise, so a host can keep such reports out of its undo history. ExplorEdaProject takes fixedQuery to name a view's query without offering another, and a calculation formula you typed but did not apply now survives a settings change such as an undo.
+
+### Patch Changes
+
+- da91ca8: A bar chart with too many categories to draw (about 550 or more) now says to widen the chart or filter another view, instead of empty axes.
+- 8e186f3: A chart no longer rebuilds its data when its parent re-renders with an equal config or a new array of the same rows. An inline config literal used to cost about 180 ms per parent render at 50,000 rows; it now costs about 2 ms.
+- eea5e76: A folder project's CSV reads a quote inside an unquoted cell, such as 27" monitor, as text, and reports an unclosed quote as a problem instead of reading the rest of the file into one cell.
+- 8a8e601: A save that rewrites an analysis file keeps the charts and lines that could not be built, such as a chart with a misspelled field or one whose data is missing, as the file wrote them.
+- 0bdf01f: A standalone chart now profiles a field only when something reads it, so a 200,000-row bar with 15 columns no longer profiles the 14 it never draws and mounts several times faster. The workspace profiles each field once, not twice, when rows load. With the `fields` prop, a chart keeps every field its settings read, such as a metric card's `trendField`, a grouped summary's measure, local filters, facets, and note keys.
+- 0540e8a: A standalone `Chart` or `ChartSettings` now calls `onConfigChange` only for a person's edit. A chart that a host button opens no longer reports the defaults it fills in, such as a line chart's series colors, and a host that switches the chart while a control has focus gets no call. A typed value, such as a Bin width, now reaches the host when an outside click or Escape closes the chart's settings popover; before, it was lost and the chart reported no later edit.
+- 5943187: Bad quoted values in dashboard text, such as `map=West:"#34"x` or `sum("Revenue"x)`, now show a problem on their line instead of crashing `exploreda-dsl check` and the MCP tools. PNG and SVG export now keeps data-URI fonts whole and skips a font with an unreadable `url()`.
+- a76ceb8: Changing a standalone chart's type from its settings works again: the chart redraws as the new type and reports the new config. A chart you never titled takes the new type's name instead of keeping the old one.
+- cacc4b2: A chart type change now builds a whole chart of the new type from the same field, as Add chart does, and keeps the chart's title. Before, the old type's settings stayed and the new type's required settings stayed empty, so the saved chart did not reopen. Settings that only the old type has, such as a row chart's row heights, are dropped; Reset and Undo bring them back.
+- c1bdd93: Histograms, box plots, numeric color scales, line charts and other charts no longer crash on data with more than about 125,000 rows.
+- 3832870: Map categories opens a large saved mapping much faster, because it no longer parses the formula again. Checkboxes now follow the theme in light and dark mode, and the Map categories header box shows a partial state when only some values are selected.
+- 8bdfe4f: Partly filled nested settings (time, regression, per-series line settings, histogram, map view, missingness rule) now keep their defaults instead of crashing or drawing wrong labels. A sankey with no stages asks for them instead of crashing, a standalone summary no longer shows create-chart buttons that threw, a 3D scatter says why it went blank when the browser drops its drawing context, and a hexbin or density color maximum under 1 is read as 1.
+- e0a304c: QuerySummary's maxRows now limits every step of the query: a step that would build more rows stops before it builds them, so a query that expands and then filters no longer does the full work in a preview. In a read-only summary (no selections), missing counts and distribution marks show as plain readouts instead of filter buttons that did nothing.
+- 0379419: Row chart shares: the trace of a grouped sum now shows the share the bar draws, with the raw value on its own line, and each Other member lists both. A share is now each category's own value over the sum of every category's, and Other's share is the sum of its members', so shares add up to 100% under any grouping and a category keeps its all-rows share when a peer filter regroups Other.
+- 0240b64: Saves no longer write over a file another program changed: each write names the text it replaces, and the file adapters and the server refuse it with a conflict when the file holds other text. Saved analyses now reopen with every view's charts and calculations, including views on a second query, a query that returns no rows, and a view with only its own charts.
+- 6eaff5c: Two saves of one file sent to the server at once no longer both land: the second is refused when the file changed. A save that makes a new file never replaces a file another program made under that name first, and a save another program writes into a file after the server's check is kept.
+- b7bad2a: The folder app no longer crashes when you choose Start this view's charts over. The view now keeps its calculations, color scales, field settings, and grouped summaries, and the button is replaced by an explanation when the query can't run them.
+- 2e3e346: The README now shows the working command for the DSL checker: npx -p exploreda exploreda-dsl.
+- 2858d2e: The Schema diagram and a source's "used by" follow each append step: an appended field counts as used only through steps after the append, including an aggregate over it, and an append after a query's output no longer counts as a read.
+- d8a8811: Typing a new bin width or origin in a histogram's Bins settings now keeps the bins over the same range of values. Before, the chart kept the old bin positions, so a new width could push every value into a coverage tail.
+
 ## 0.7.0
 
 ### Minor Changes
