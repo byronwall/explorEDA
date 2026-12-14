@@ -41,13 +41,19 @@ export function ChartSettingsContent({ settings }: ChartSettingsContentProps) {
   }, [settings]);
 
   const handleSettingsChange = (updates: Partial<ChartSettings>) => {
-    for (const key of Object.keys(updates) as (keyof ChartSettings)[]) {
+    // A new type is a whole chart: the old type's settings don't carry over.
+    const retyped =
+      updates.type !== undefined && updates.type !== localSettings.type;
+    const keys = retyped
+      ? [...Object.keys(updates), ...Object.keys(settings)]
+      : Object.keys(updates);
+    for (const key of keys as (keyof ChartSettings)[]) {
       if (!(key in resetValues.current)) {
         Object.assign(resetValues.current, { [key]: settings[key] });
       }
     }
     const next = mergeWithDefaultSettings({
-      ...localSettings,
+      ...(retyped ? {} : localSettings),
       ...updates,
       id: settings.id,
       layout: settings.layout,

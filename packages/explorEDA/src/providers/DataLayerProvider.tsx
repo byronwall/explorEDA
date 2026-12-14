@@ -1094,7 +1094,15 @@ const createDataLayerStore = <T extends DatumObject>(
           return;
         }
 
-        const updatedChart = { ...chart, ...settings, id } as ChartSettings;
+        // A new type replaces the chart; the old type's settings would not
+        // reopen from the file.
+        const retyped =
+          settings.type !== undefined && settings.type !== chart.type;
+        const updatedChart = {
+          ...(retyped ? {} : chart),
+          ...settings,
+          id,
+        } as ChartSettings;
         crossfilterWrapper.updateChart(updatedChart);
         // Text, style, and composition edits leave every chart's rows as they
         // were. Keeping the live items skips a redraw of every other chart.

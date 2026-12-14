@@ -1,4 +1,6 @@
 import { chartRegistry, useChartDefinition } from "@/charts/registry";
+import { changeChartType } from "@/hooks/useCreateCharts";
+import { useDataLayer } from "@/providers/DataLayerProvider";
 import { ChartSettings } from "@/types/ChartTypes";
 import { ComboBox } from "../ComboBox";
 import { Label } from "../ui/label";
@@ -18,6 +20,7 @@ export function MainSettingsTab({
 }: MainSettingsTabProps) {
   const chartDefinition = useChartDefinition(settings.type);
   const chartTypes = chartRegistry.getAll();
+  const profiles = useDataLayer((s) => s.fieldProfiles);
 
   // this magic flies in the right settings for the chart type
   const SettingsPanel = chartDefinition.settingsPanel;
@@ -33,11 +36,9 @@ export function MainSettingsTab({
           options={chartTypes}
           onChange={(option) => {
             if (option) {
-              const newSettings = option.createDefaultSettings(
-                settings.layout,
-                mainField(settings)
+              onSettingsChange(
+                changeChartType(settings, option.type, profiles)
               );
-              onSettingsChange(newSettings);
             }
           }}
           optionToNode={(option) => {
@@ -74,18 +75,3 @@ export function MainSettingsTab({
  * The field a chart is mostly about, which a new chart type starts from: its
  * field, or a table's first column, an x field, or its first series.
  */
-function mainField(settings: ChartSettings): string {
-  const record = settings as unknown as {
-    field?: string;
-    columns?: Array<{ field?: string }>;
-    xField?: string;
-    seriesField?: string[];
-  };
-  return (
-    record.field ||
-    record.columns?.[0]?.field ||
-    record.xField ||
-    record.seriesField?.[0] ||
-    ""
-  );
-}
