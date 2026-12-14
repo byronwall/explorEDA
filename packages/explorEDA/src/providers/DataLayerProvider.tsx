@@ -1153,11 +1153,12 @@ const createDataLayerStore = <T extends DatumObject>(
         }
 
         // A new type replaces the chart; the old type's settings would not
-        // reopen from the file.
+        // reopen from the file. It starts with no filters, because with
+        // selections off the update above carries none.
         const retyped =
           settings.type !== undefined && settings.type !== chart.type;
         const updatedChart = {
-          ...(retyped ? {} : chart),
+          ...(retyped ? { filters: [] } : chart),
           ...settings,
           id,
         } as ChartSettings;

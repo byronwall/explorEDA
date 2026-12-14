@@ -11,15 +11,19 @@ const example = (page: Page) =>
 const panel = (page: Page) => example(page).locator(".eda-standalone").last();
 const popover = (page: Page) => page.locator(".eda-settings-popover");
 
-/** Turns the example into a histogram of Price with saved width bins. */
+/** Turns the example into a histogram of Rating with saved width bins. */
 async function makeHistogram(page: Page) {
   const settings = panel(page);
   await settings.getByRole("combobox", { name: "Chart type" }).click();
   await page.getByRole("option", { name: "Bar Chart", exact: true }).click();
-  // A bar chart from the scatter keeps its main field, Price, as a histogram.
+  // A bar chart from the scatter starts from its Y field, Rating, as a
+  // histogram, and the chart beside the panel redraws.
   await expect(
     settings.getByRole("combobox", { name: /chart field/i })
-  ).toHaveText("Price");
+  ).toHaveText("Rating");
+  await expect(
+    example(page).getByRole("group", { name: "Bar Chart" })
+  ).toBeVisible();
   await settings
     .getByRole("group", { name: "Bin edges" })
     .getByRole("radio", { name: "Width" })

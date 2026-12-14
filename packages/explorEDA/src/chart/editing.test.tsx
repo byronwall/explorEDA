@@ -185,6 +185,23 @@ describe("editing a standalone chart", () => {
     expect(colorSwitch()).toHaveAttribute("aria-checked", "false");
   });
 
+  // A type change replaces the chart, and a standalone chart takes no
+  // filter writes, so the new chart must not depend on one.
+  it("reports a chart type change", async () => {
+    const onChange = vi.fn();
+    render(<Host onChange={onChange} />);
+    act(() =>
+      fireEvent.click(screen.getByRole("combobox", { name: "Chart type" }))
+    );
+    const option = await screen.findByRole("option", { name: "Row Chart" });
+    act(() => fireEvent.click(option));
+    await settle();
+    // No title: the old type's name is not the person's title.
+    const next = onChange.mock.calls.at(-1)![0];
+    expect(next).toMatchObject({ type: "row", field: "Region" });
+    expect(next).not.toHaveProperty("title");
+  });
+
   it("offers only the host's fields, plus those the config uses", async () => {
     render(
       <ChartSettings
