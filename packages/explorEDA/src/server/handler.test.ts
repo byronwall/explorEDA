@@ -77,6 +77,24 @@ describe("local server", () => {
     expect((await get("/api/file?path=nope.csv", auth)).status).toBe(404);
   });
 
+  it("saves one of two PUTs sent at once from the same text", async () => {
+    const auth = { [TOKEN_HEADER]: token };
+    writeFileSync(path.join(root, "race.eda"), "one\n");
+    const put = (text: string) =>
+      get(
+        "/api/file?path=race.eda",
+        { ...auth, "x-exploreda-if-version": textVersion("one\n") },
+        "PUT",
+        text
+      );
+    const [first, second] = await Promise.all([put("two\n"), put("three\n")]);
+    expect([first!.status, second!.status].sort()).toEqual([200, 409]);
+    expect(readFileSync(path.join(root, "race.eda"), "utf8")).toBe(
+      first!.status === 200 ? "two\n" : "three\n"
+    );
+    await get("/api/file?path=race.eda", auth, "DELETE");
+  });
+
   it("refuses API requests without the key", async () => {
     expect((await get("/api/files")).status).toBe(403);
     expect((await get("/api/files", { [TOKEN_HEADER]: "wrong" })).status).toBe(
