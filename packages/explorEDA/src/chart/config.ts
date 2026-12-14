@@ -62,6 +62,11 @@ export function toSavedData(
   };
 }
 
+/** A config as text: equal configs give equal keys, whatever their key order. */
+export function configKey(config: ChartConfig | string) {
+  return typeof config === "string" ? config : sortedText(config);
+}
+
 /** JSON with object keys sorted, so equal settings give equal text. */
 export function sortedText(value: unknown) {
   return JSON.stringify(value, (_key, item: unknown) =>
