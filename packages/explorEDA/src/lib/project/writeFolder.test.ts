@@ -75,6 +75,130 @@ describe("writing a project folder", () => {
     ]);
   });
 
+  it("keeps the text of charts it could not build through an edit", async () => {
+    const csv = "region,revenue,cost\nWest,10,4\nEast,20,9\n";
+    const text = [
+      "eda query=sales",
+      'dashboard "Sales"',
+      "",
+      "view Overview {",
+      '  row sales.region title="By region"',
+      '  scatter x=sales.revenue y=sales.cots title="Cost vs revenue"',
+      "  heatmap sales.region {",
+      '    title="Region heat"',
+      "  }",
+      '  note "recheck East"',
+      "  hist sales.revenue title=Revenue",
+      "}",
+      "",
+      "view Second {",
+      "  hist sales.cost title=Cost",
+      "  line x=sales.nope title=Trend",
+      "}",
+      "",
+    ].join("\n");
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": "source @sales path=sales.csv\n",
+        "sales.csv": csv,
+        "sales.eda": text,
+      })
+    );
+    const analysis = folder.analyses[0]!;
+    const write = (views: typeof analysis.result.views) =>
+      analysisFileText(
+        folder,
+        analysis.path,
+        views,
+        folder.project,
+        analysis.result.name
+      );
+    const [overview, second] = analysis.result.views;
+    const charts = overview!.settings.charts;
+
+    // Retitle one chart: each skipped block stays, in its place.
+    const retitled = write([
+      {
+        ...overview!,
+        settings: {
+          ...overview!.settings,
+          charts: charts.map((chart) =>
+            chart.title === "By region"
+              ? { ...chart, title: "Per region" }
+              : chart
+          ),
+        },
+      },
+      second!,
+    ]);
+    const lines = retitled.split("\n");
+    const at = (line: string) => lines.indexOf(line);
+    expect(at('  row sales.region title="Per region"')).toBeGreaterThan(-1);
+    expect(retitled).toContain(
+      [
+        '  scatter x=sales.revenue y=sales.cots title="Cost vs revenue"',
+        "  heatmap sales.region {",
+        '    title="Region heat"',
+        "  }",
+        '  note "recheck East"',
+      ].join("\n")
+    );
+    expect(at('  row sales.region title="Per region"')).toBeLessThan(
+      at('  scatter x=sales.revenue y=sales.cots title="Cost vs revenue"')
+    );
+    expect(at('  note "recheck East"')).toBeLessThan(
+      at("  hist sales.revenue title=Revenue")
+    );
+    expect(at("  line x=sales.nope title=Trend")).toBeGreaterThan(
+      at("view Second {")
+    );
+
+    // Delete the chart before them on purpose: only that chart goes.
+    const deleted = write([
+      {
+        ...overview!,
+        settings: {
+          ...overview!.settings,
+          charts: charts.filter((chart) => chart.title !== "By region"),
+        },
+      },
+      second!,
+    ]);
+    expect(deleted).not.toContain("sales.region title=");
+    expect(deleted).toContain(
+      '  scatter x=sales.revenue y=sales.cots title="Cost vs revenue"'
+    );
+    expect(deleted).toContain("  line x=sales.nope title=Trend");
+  });
+
+  it("keeps every chart of an analysis whose data is missing", async () => {
+    // The demo folder's data is fetched at build time, so a checkout has none.
+    const demoDir = path.resolve(
+      __dirname,
+      "../../../../../docker/demo/project"
+    );
+    const files = Object.fromEntries(
+      readdirSync(demoDir)
+        .filter((name) => name.endsWith(".eda"))
+        .map((name) => [name, readFileSync(path.join(demoDir, name), "utf8")])
+    );
+    const folder = await readProjectFolder(memoryProjectFiles(files));
+    for (const analysis of folder.analyses) {
+      const text = analysisFileText(
+        folder,
+        analysis.path,
+        analysis.result.views,
+        folder.project,
+        analysis.result.name
+      );
+      for (const line of files[analysis.path]!.split("\n")) {
+        if (/^\s*(metric|row|hist|table|line|bar|scatter)\b/.test(line)) {
+          expect(text).toContain(line);
+        }
+      }
+    }
+  });
+
   it("keeps an analysis's own source in the short form it was written in", async () => {
     const text = `source @sales path=sales.csv
 row sales.region title="By region"
