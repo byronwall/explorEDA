@@ -1,7 +1,10 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { ChartSettings } from "@/types/ChartTypes";
 import type { DatumObject, HasId } from "@/providers/DataLayerProvider";
-import { getChartFields } from "@/components/charts/chartAccessibility";
+import {
+  getChartFields,
+  namedFields,
+} from "@/components/charts/chartAccessibility";
 import { CalculationManager } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import { EMPTY_SETTINGS } from "@/lib/dsl/compile";
@@ -70,6 +73,8 @@ function chartUses(chart: ChartSettings): { field: string; role: string }[] {
     add(chart.facet.rowVariable, "facet");
     if (chart.facet.type === "grid") add(chart.facet.columnVariable, "facet");
   }
+  // Record keys, label fields, and supplied interval bounds.
+  namedFields(chart.annotations).forEach((field) => add(field, "annotation"));
   return uses;
 }
 

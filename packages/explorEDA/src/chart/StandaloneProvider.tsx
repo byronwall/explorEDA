@@ -2,7 +2,7 @@ import { chartRegistry } from "@/charts/registry";
 import { registerHint } from "./imports";
 import { allRegistered, typeLoading, typeStatus } from "./typeLoading";
 import { ChartEditableContext } from "@/components/charts/chartEditable";
-import { getChartFields } from "@/components/charts/chartAccessibility";
+import { settingsFieldUsage } from "@/components/project/settingsCompatibility";
 import {
   DataLayerProvider,
   type DatumObject,
@@ -120,13 +120,24 @@ function useTypesReady(config: ChartConfig | string) {
   return !need;
 }
 
-/** Rows with only the offered fields and the fields the chart uses. */
+/**
+ * Rows with only the offered fields and the fields the settings read: the
+ * chart's own, its filters, facets, notes, grouped summaries, and the
+ * fields its calculations read.
+ */
 function useOfferedRows(
   data: DatumObject[],
-  chart: ChartSettings | undefined,
+  savedData: SavedDataStructure,
   fields: string[] | undefined
 ) {
-  const used = chart ? getChartFields(chart) : [];
+  const calculated = new Set(
+    savedData.calculations.map((calculation) => calculation.resultColumnName)
+  );
+  const used = fields
+    ? settingsFieldUsage(savedData)
+        .uses.map((use) => use.field)
+        .filter((field) => !calculated.has(field))
+    : [];
   const keep = fields ? [...new Set([...fields, ...used])] : undefined;
   // Field lists arrive as new arrays on each render; key on their content.
   const key = keep?.join("\u0000");
@@ -186,7 +197,7 @@ export function StandaloneProvider({
     ]
   );
   const shown = savedData.charts[0] as ChartSettings | undefined;
-  const rows = useOfferedRows(data, shown, fields);
+  const rows = useOfferedRows(data, savedData, fields);
 
   // The config the chart shows, as text. Read in render so an edit's echo
   // is recognized as soon as the host passes it back.
@@ -232,6 +243,7 @@ export function StandaloneProvider({
       data={rows}
       savedData={savedData}
       selections={false}
+      lazyProfiles
       onStateChange={onConfigChange ? onStateChange : undefined}
     >
       <ChartEditableContext.Provider value={Boolean(onConfigChange)}>

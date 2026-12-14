@@ -80,24 +80,68 @@ export function emptyFieldProfile(profile: FieldProfile): FieldProfile {
   };
 }
 
+/** Every field in the rows, after `fieldNames`, without the row id. */
+function rowFieldNames(
+  rows: Array<Record<string, datum>>,
+  fieldNames: Iterable<string>
+): string[] {
+  const fields = new Set(fieldNames);
+  for (const row of rows) {
+    for (const field of Object.keys(row)) {
+      if (field !== "__ID") fields.add(field);
+    }
+  }
+  return Array.from(fields);
+}
+
+/** One field's profile, read from the rows. */
+export function buildRowsFieldProfile(
+  rows: Array<Record<string, datum>>,
+  name: string,
+  typeOverride?: DataType
+): FieldProfile {
+  const columnData: Record<number, datum> = {};
+  rows.forEach((row, index) => {
+    columnData[index] = row[name];
+  });
+  return buildFieldProfile(name, columnData, typeOverride);
+}
+
+/**
+ * A profile that reads its column the first time something asks for more
+ * than its name. Every read, `in` check, and spread sees the full profile.
+ */
+function lazyFieldProfile(name: string, build: () => FieldProfile) {
+  const target = { name } as FieldProfile;
+  let built = false;
+  const full = () => {
+    if (!built) {
+      built = true;
+      Object.assign(target, build());
+    }
+    return target;
+  };
+  return new Proxy(target, {
+    get: (_, key) => (key === "name" ? name : Reflect.get(full(), key)),
+    has: (_, key) => Reflect.has(full(), key),
+    ownKeys: () => Reflect.ownKeys(full()),
+    getOwnPropertyDescriptor: (_, key) =>
+      Reflect.getOwnPropertyDescriptor(full(), key),
+  });
+}
+
+/**
+ * A profile of each field in the rows. With `lazy`, each profile reads its
+ * column only when first used, so fields nothing reads cost no time.
+ */
 export function buildFieldProfiles(
   rows: Array<Record<string, datum>>,
   typeOverrides: Record<string, DataType> = {},
-  fieldNames: Iterable<string> = []
+  fieldNames: Iterable<string> = [],
+  lazy = false
 ): FieldProfile[] {
-  const fields = new Set(fieldNames);
-  for (const row of rows) {
-    Object.keys(row)
-      .filter((field) => field !== "__ID")
-      .forEach((field) => fields.add(field));
-  }
-
-  return Array.from(fields, (name) => {
-    const columnData: Record<number, datum> = {};
-    rows.forEach((row, index) => {
-      columnData[index] = row[name];
-    });
-
-    return buildFieldProfile(name, columnData, typeOverrides[name]);
+  return rowFieldNames(rows, fieldNames).map((name) => {
+    const build = () => buildRowsFieldProfile(rows, name, typeOverrides[name]);
+    return lazy ? lazyFieldProfile(name, build) : build();
   });
 }

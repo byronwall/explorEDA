@@ -95,6 +95,26 @@ describe("editing a standalone chart", () => {
     expect(options).not.toContain("Rating");
   });
 
+  it("offers every column when the host names no fields", async () => {
+    render(
+      <ChartSettings
+        data={SAMPLE_ROWS}
+        config={BAR}
+        onConfigChange={() => {}}
+      />
+    );
+    act(() =>
+      fireEvent.click(screen.getByRole("combobox", { name: /chart field/i }))
+    );
+    const list = await screen.findByRole("listbox");
+    const options = within(list)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toEqual(
+      expect.arrayContaining(Object.keys(SAMPLE_ROWS[0]!))
+    );
+  });
+
   it("reports nothing when a chart only settles after mounting", async () => {
     // Earlier tests clicked; this mount comes long after any input.
     const later = performance.now() + 60_000;
