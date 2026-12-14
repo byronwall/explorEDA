@@ -255,6 +255,7 @@ export function buildChartSettings(
 /**
  * The chart the type picker makes when it turns `chart` into `type`: a new
  * chart of that type from the same field, with the chart's ID, place, and title.
+ * A title that is only the old type's name becomes the new type's name.
  * Settings only the old type knows are dropped, so the file can reopen it.
  */
 export function changeChartType(
@@ -262,10 +263,12 @@ export function changeChartType(
   type: ChartType,
   profiles: FieldProfile[]
 ): ChartSettings {
+  const typeName = (of: ChartType) =>
+    getChartDefinition(of)?.createDefaultSettings(chart.layout, "").title;
   return {
     ...buildChartSettings(type, mainField(chart), chart.layout, profiles),
     id: chart.id,
-    title: chart.title,
+    title: chart.title === typeName(chart.type) ? typeName(type) : chart.title,
   } as ChartSettings;
 }
 
