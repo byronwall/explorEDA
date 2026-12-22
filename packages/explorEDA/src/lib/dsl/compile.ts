@@ -62,6 +62,7 @@ import {
 import type { ChartAnnotation } from "@/lib/annotations/types";
 import { listChildWords, lowerListChild } from "./lists";
 import { DSL_REFERENCE } from "./describe";
+import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { isCompositionDefinition } from "@/components/charts/Composition/validateComposition";
 import { boundaryAssetId, listBoundarySets } from "@/lib/boundaries/registry";
 import "@/lib/boundaries/regionFunction";
@@ -213,35 +214,13 @@ const TYPE_NAMES: Record<string, DataType> = {
   boolean: "boolean",
 };
 
+export { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS };
+
 const TYPE_WORDS: Record<DataType, string> = {
   numeric: "number",
   categorical: "category",
   datetime: "date",
   boolean: "boolean",
-};
-
-/** Words that start a chart, and the native chart type each builds. */
-export const DSL_CHART_KEYWORDS: Record<string, string> = {
-  scatter: "scatter",
-  hist: "bar",
-  histogram: "bar",
-  bar: "bar",
-  row: "row",
-  metric: "metric-card",
-  table: "data-table",
-  summary: "summary",
-  composition: "composition",
-  boxplot: "boxplot",
-  calendar: "calendar",
-  ecdf: "ecdf",
-  heatmap: "heatmap",
-  line: "line",
-  pivot: "pivot",
-  parallel: "parallel-coordinates",
-  sankey: "sankey",
-  hierarchy: "hierarchy",
-  markdown: "markdown",
-  map: "map",
 };
 
 /** Chart words whose head names one field, as in `row Region`. */
@@ -264,24 +243,6 @@ const NO_FIELD_WORDS = [
   "hierarchy",
   "markdown",
   "map",
-];
-
-export const DSL_OTHER_KEYWORDS = [
-  "scale",
-  "group",
-  "rows",
-  "filter",
-  "eda",
-  "dashboard",
-  "grid",
-  "theme",
-  "source",
-  "calc",
-  "field",
-  "chart",
-  "view",
-  "layout",
-  "finding",
 ];
 
 const FINDING_KEYS = ["chart", "where.<field>", "population", "digits"];

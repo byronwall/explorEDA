@@ -1,6 +1,5 @@
 export {
   compileDocument,
-  DSL_CHART_KEYWORDS,
   type DslChartResult,
   type DslCompileOptions,
   type DslCompileResult,
@@ -21,6 +20,7 @@ export {
 } from "./export";
 export { highlightDsl, type DslToken, type DslTokenKind } from "./highlight";
 export { formatDsl } from "./format";
+export { DSL_CHART_KEYWORDS } from "./keywords";
 export { compositionReference } from "./composition";
 export { normalizeChart, normalizeDashboard } from "./normalize";
 export { chartSettingReference, COMMON_WORDS, settingWords } from "./schema";

@@ -17,11 +17,8 @@ import type {
   RelationshipDefinition,
   SourceDefinition,
 } from "@/types/AnalysisProject";
-import {
-  DSL_CHART_KEYWORDS,
-  DSL_OTHER_KEYWORDS,
-  type DslDiagnostic,
-} from "./compile";
+import type { DslDiagnostic } from "./compile";
+import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { parseDocument, type DslDeclaration, type DslSpan } from "./parse";
 import { encodeScalar } from "./paths";
 import { block } from "./print";

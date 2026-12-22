@@ -3,7 +3,7 @@
  * with the parser's own lexer, so a piece is colored the way the parser will
  * read it. The pieces of a line join back into that exact line.
  */
-import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./compile";
+import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { splitPair, tokenize } from "./parse";
 
 export type DslTokenKind =
