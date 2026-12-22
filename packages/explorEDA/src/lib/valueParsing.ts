@@ -126,8 +126,8 @@ export function parseBoolean(value: datum): boolean | undefined {
 /**
  * A cell as a filter compares it with `value`. A CSV column has one type, so
  * numbers and codes such as 007 can be text, and TRUE can be a boolean. Each
- * still compares with a value of the other kind that reads the same. An
- * integer too long for a JavaScript number stays text.
+ * still compares with a value of the other kind that reads the same. A value
+ * that a JavaScript number may have rounded finds only exact numbers.
  */
 export function comparable(cell: datum, value: datum): datum {
   if (typeof cell === "boolean") {
@@ -138,9 +138,10 @@ export function comparable(cell: datum, value: datum): datum {
   if (typeof cell !== "string") return cell;
   if (typeof value === "number") {
     const number = parseNumber(cell);
-    return isNumericValue(cell) || Math.abs(number) <= Number.MAX_SAFE_INTEGER
-      ? number
-      : cell;
+    const reads =
+      isNumericValue(cell) ||
+      (Number.isFinite(number) && Math.abs(value) <= Number.MAX_SAFE_INTEGER);
+    return reads ? number : cell;
   }
   if (typeof value === "boolean") return parseBoolean(cell) ?? cell;
   return cell;

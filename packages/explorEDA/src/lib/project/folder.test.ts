@@ -464,6 +464,29 @@ query @seven "Seven" glyph=◆ {
     ).toMatchObject([[{ values: [true] }], [{ values: ["007"] }]]);
   });
 
+  it.each([
+    ["= 9007199254740993", ["9007199254740993"]],
+    ["!= 9007199254740993", ["9007199254740992", "5"]],
+    ["> 5", ["9007199254740993", "9007199254740992"]],
+  ])("filters long whole-number IDs: %s", async (test, expected) => {
+    const { project, tables } = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @d path=d.csv
+
+query @q "Q" glyph=◆ {
+  source d
+  filter @f d.v ${test}
+}
+`,
+        "d.csv": "v\n9007199254740993\n9007199254740992\n5\n",
+      })
+    );
+    const { rows } = evaluateAnalysisQuery(project, tables, "q");
+    expect(rows.map((row) => row.values["d.v"])).toEqual(expected);
+  });
+
   it("leaves a column its own name when a repeated header needs one", () => {
     expect(parseCsv("Value,Value,Value_2\n2,20,200\n")).toEqual([
       { Value: 2, Value_3: 20, Value_2: 200 },

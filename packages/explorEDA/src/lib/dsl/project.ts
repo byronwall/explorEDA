@@ -705,9 +705,13 @@ function scalar(item: { text: string; quoted: boolean }) {
     return item.text === "true";
   }
   const number = Number(item.text);
-  return item.text.trim() !== "" && Number.isFinite(number)
-    ? number
-    : item.text;
+  // A whole number too long for a JavaScript number stays text, as readers
+  // keep it, so an ID isn't rounded to another one.
+  return item.text.trim() === "" ||
+    !Number.isFinite(number) ||
+    (/^-?\d+$/.test(item.text) && !Number.isSafeInteger(number))
+    ? item.text
+    : number;
 }
 
 /** Reads `field op value` from a filter's tokens, however they were spaced. */
