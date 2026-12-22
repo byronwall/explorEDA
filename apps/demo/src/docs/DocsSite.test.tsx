@@ -15,6 +15,15 @@ beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
   // jsdom lays nothing out, so it has no scrollIntoView.
   Element.prototype.scrollIntoView = vi.fn();
+  // Nor ResizeObserver, which code blocks measure with.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+  );
 });
 
 afterEach(() => vi.restoreAllMocks());
