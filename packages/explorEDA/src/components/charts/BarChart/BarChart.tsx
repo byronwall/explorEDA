@@ -10,7 +10,7 @@ import { ValueFilter } from "@/types/FilterTypes";
 import type { ScaleLinear } from "d3-scale";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { BaseChart } from "../BaseChart";
-import { buildScale } from "../Axis/axisPlan";
+import { GUIDE_DESCRIPTION, buildScale } from "../Axis/axisPlan";
 import { ChartReadout } from "../ChartReadout";
 import { formatFieldValue as formatValue } from "@/lib/fieldSettings";
 import { useGetColumnData, useGetColumnDataForIds } from "../useGetColumnData";
@@ -763,6 +763,7 @@ function SingleBarChart({
                 role="button"
                 tabIndex={0}
                 aria-label={`${barLabel(bar, formatField, Boolean(plan.histogram))}: ${measureLabel}${bar.selectedPart ? `, ${bar.selectedPart.value.toLocaleString()} selected` : ""}`}
+                aria-description={GUIDE_DESCRIPTION}
                 aria-pressed={bar.selected}
                 className={`chart-mark eda-bar ${clickable ? "cursor-pointer" : ""}`}
                 style={{

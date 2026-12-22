@@ -1,3 +1,4 @@
+import { GUIDE_DESCRIPTION } from "../Axis/axisPlan";
 import {
   SMALL_SAMPLE,
   aggregationLabel,
@@ -997,6 +998,7 @@ export function RowChart({
                   rx={2}
                   role="button"
                   tabIndex={0}
+                  aria-description={GUIDE_DESCRIPTION}
                   aria-label={
                     summarized && spec
                       ? `${other ? "Other categories" : label}, ${spec.name}: ${valueText(count, rows)}`

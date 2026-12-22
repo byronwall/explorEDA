@@ -9,6 +9,9 @@ import {
 import type { MarginSettings } from "@/types/ChartTypes";
 import { numericScale } from "./numericScale";
 
+/** How a screen reader says that a mark or an axis part can be traced. */
+export const GUIDE_DESCRIPTION = "Alt+Enter to inspect";
+
 export type AxisName = "x" | "y";
 export type ChartScale = ScaleLinear<number, number> | ScaleBand<string>;
 
