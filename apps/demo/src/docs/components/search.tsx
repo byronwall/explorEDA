@@ -9,6 +9,7 @@ import {
 import {
   createContext,
   Fragment,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -104,7 +105,14 @@ function EntryIcon({ entry }: { entry: SearchEntry }) {
   return <Icon aria-hidden="true" className="size-4" />;
 }
 
-function SearchPalette({ onClose }: { onClose: () => void }) {
+function SearchPalette({
+  onClose,
+  onDismiss,
+}: {
+  onClose: () => void;
+  /** Closes without going anywhere. */
+  onDismiss: () => void;
+}) {
   const navigate = useNavigate();
   const [entries, setEntries] = useState<SearchEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -177,7 +185,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-foreground/25 backdrop-blur-[3px] dark:bg-black/60"
-        onClick={onClose}
+        onClick={onDismiss}
       />
       <div
         role="dialog"
@@ -187,7 +195,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
-            onClose();
+            onDismiss();
           } else if (event.key === "ArrowDown") {
             event.preventDefault();
             setActive((index) => Math.min(index + 1, ordered.length - 1));
@@ -362,6 +370,22 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
  */
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // What had focus before the palette opened; Escape goes back to it.
+  const opener = useRef<Element | null>(null);
+  const show = useCallback(() => {
+    opener.current ??= document.activeElement;
+    setOpen(true);
+  }, []);
+  const close = () => {
+    opener.current = null;
+    setOpen(false);
+  };
+  const dismiss = () => {
+    if (opener.current instanceof HTMLElement) {
+      opener.current.focus({ preventScroll: true });
+    }
+    close();
+  };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -376,16 +400,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           return;
         }
         event.preventDefault();
-        setOpen(true);
+        show();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [show]);
   return (
-    <SearchContext.Provider value={() => setOpen(true)}>
+    <SearchContext.Provider value={show}>
       {children}
-      {open && <SearchPalette onClose={() => setOpen(false)} />}
+      {open && <SearchPalette onClose={close} onDismiss={dismiss} />}
     </SearchContext.Provider>
   );
 }

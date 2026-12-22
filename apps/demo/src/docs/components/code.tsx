@@ -3,6 +3,7 @@ import { DslCode } from "@/DslCode";
 import { Check, Copy } from "lucide-react";
 import { Highlight, type PrismTheme, type Token } from "prism-react-renderer";
 import { isValidElement, useEffect, useState, type ReactNode } from "react";
+import { ScrollPre } from "./scrollPre";
 
 /** Copies text, and says so for a moment. */
 function CopyButton({ text }: { text: string }) {
@@ -194,14 +195,16 @@ export function CodeFrame({
         </span>
         {!busy && <CopyButton text={code} />}
       </div>
-      <pre
+      <ScrollPre
+        role="group"
+        aria-label={`${heading} code`}
         aria-busy={busy}
         className="max-h-[32rem] overflow-auto p-4 font-mono text-[0.8rem] leading-6 text-foreground [scrollbar-width:thin]"
       >
         <code>
           <HighlightedCode code={code} language={language} />
         </code>
-      </pre>
+      </ScrollPre>
     </div>
   );
 }
