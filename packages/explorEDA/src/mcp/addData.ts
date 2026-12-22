@@ -272,12 +272,22 @@ export async function addData(
   );
 
   // The source goes in the project text, where the app would put it.
+  const existing = projectLayout(listed).projectPath;
   const projectPath =
-    projectLayout(listed).projectPath ??
-    (options.hidden ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
+    existing ?? (options.hidden ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
+  let exists = existing !== undefined;
   /** The project text now, and the same text with the source added. */
   const withSource = async () => {
     const current = await readIfThere(files, projectPath);
+    // Only a folder with no project gets a new one. A project that was here
+    // and is gone moved or was removed, and a new file would hide the move.
+    if (exists && current === undefined) {
+      throw new ToolError(
+        `${projectPath} was moved or removed while adding ${path}, so nothing was added.`,
+        "Call project to see the folder as it is now, then add_data again."
+      );
+    }
+    exists = current !== undefined;
     const compiled = current ? compileProjectText(current) : undefined;
     const taken = compiled?.project.sources.map((source) => source.id) ?? [];
     const already = Object.entries(compiled?.paths ?? {}).find(

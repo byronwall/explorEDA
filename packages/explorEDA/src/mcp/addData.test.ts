@@ -103,6 +103,34 @@ describe("add_data", () => {
     expect(saved["exploreda.eda"]).toContain("source @other path=other.csv");
   });
 
+  it("starts no second project when the project file moves during the call", async () => {
+    const text = "project @shop\n\nsource @old path=old.csv\n";
+    // The file moves before the tool reads it, or between that and the save.
+    for (const movesOn of ["read", "write"] as const) {
+      const files = memoryProjectFiles({ "exploreda.eda": text });
+      const move = async (path: string) => {
+        if (path !== "exploreda.eda" || !files.snapshot()[path]) return;
+        await files.remove(path);
+        await files.write(".exploreda/project.eda", text);
+      };
+      const moving: typeof files = {
+        ...files,
+        read: async (path) => {
+          if (movesOn === "read") await move(path);
+          return files.read(path);
+        },
+        write: async (path, next, version) => {
+          if (movesOn === "write") await move(path);
+          return files.write(path, next, version);
+        },
+      };
+      await expect(
+        addData(moving, { path: "new.csv", rows: CSV })
+      ).rejects.toThrow(/moved or removed/);
+      expect(files.snapshot()).toEqual({ ".exploreda/project.eda": text });
+    }
+  });
+
   it("starts an empty folder from rows, ready to chart", async () => {
     const files = memoryProjectFiles();
     const added = await addData(files, { path: "data/sales.csv", rows: CSV });
