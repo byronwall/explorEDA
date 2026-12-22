@@ -37,7 +37,7 @@ Setting names are the names the workspace saves. Each chart's page lists every s
 
 <StandaloneText />
 
-- A line can use what Dashboard text offers, such as `sum(Units)` or a calculated field, and the chart keeps it.
+- A line can use what Dashboard text offers for its chart type, such as `metric sum(Units)` or a calculated field, and the chart keeps it. A bar chart counts rows, so it ignores a `sum(Units)`.
 - A line that builds no chart shows the compiler's message in place of the chart.
 - After an edit, `onConfigChange` gives the object form. Store that, or keep the text and leave editing off.
 
@@ -65,7 +65,7 @@ Try the gear on the chart, or the panel beside it: both edit the same state. The
 
 - The short config draws the same chart as the full one, so store it as it is. A chart that sums, averages, or otherwise summarizes a field carries its grouped summary in `aggregates`.
 - A color scale picked for a `colorField` is not part of the config. The chart picks the workspace's default scale again each time.
-- Settings that need the workspace, such as filters and calculated fields, have no effect on a standalone chart.
+- A filter or a calculated field in the config applies to this chart only.
 
 ### ChartSettings props
 
@@ -117,7 +117,7 @@ registerCharts(barChartDefinition, scatterPlotDefinition);
 
 - Call `registerCharts` once, before the first chart draws, such as at the top of the module.
 - With `chart-core`, a chart whose type isn't registered shows the two lines to add in its place.
-- Map shapes load only when a map draws, with either entry.
+- Country, state, and county shapes load only when a map draws, with either entry. A small outline of the land comes with every chart.
 
 What the example app's pages load up front, React included:
 

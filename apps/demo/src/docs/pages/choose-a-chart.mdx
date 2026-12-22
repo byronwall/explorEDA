@@ -53,7 +53,7 @@ Use a [Sankey chart](/docs/sankey) to follow rows through a sequence of category
 Use [joint missingness](/docs/joint-missingness) before you model or join data, to see which fields are missing together.
 
 - Set two to twelve fields. The chart counts rows by their exact set of missing fields.
-- Blank text, null, and null tokens such as `NA` count as missing. Zero and false are present.
+- Blank text and null count as missing. A token such as `NA` counts only after you add it to the field's null tokens. Zero and false are present.
 - Set **Compare groups** to compare the gap patterns of each group, such as each sales channel.
 - Check **Inputs a later step needs** to count the rows that a later step can use.
 
@@ -77,7 +77,7 @@ Use a [scatter matrix](/docs/scatter-matrix) to check every pair of fields befor
 
 Use a [hierarchy](/docs/hierarchy) to show how a total divides through nested categories.
 
-- Set one to three **levels**, from the outermost category in. Each row is one path through them.
+- Set one to six **levels**, from the outermost category in. Each row is one path through them.
 - Node size is a count of rows, or a sum of a measure.
 - Set **Arrangement** to a treemap for areas, an icicle for depth, or a sunburst for a radial view. All three show the same values.
 

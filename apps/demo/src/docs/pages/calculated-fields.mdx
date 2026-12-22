@@ -12,7 +12,7 @@ Press **Calculations** in the toolbar to create and edit calculated fields. Comb
 ## In charts and tables
 
 - An ƒx marker on a chart or table field opens its formula and the chain of fields it depends on.
-- The editor previews a draft before **Apply**. Inserting a field or function places it at the cursor.
+- The editor previews a draft before **Create calculation** or **Apply changes** saves it. Inserting a field or function places it at the cursor.
 - A row that lacks a field the formula uses reads that field as missing, both in the calculated values and in the row's trace. An error in a field the formula depends on, such as division by zero, still shows in the trace.
 - Calculations save as formula text, such as `["Gross sales"] - ["Discount amount"]`.
 - Inside `["…"]`, a field's label or the column name after its table works too: `["Sack"]` saves as `["qb_dropbacks.sack"]`. When a name fits more than one field, the error lists the ids to choose from.

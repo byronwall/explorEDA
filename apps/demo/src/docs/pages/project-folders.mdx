@@ -4,7 +4,7 @@ You need [Node.js](https://nodejs.org) 22 or later. In a terminal, in any empty 
 
 1. **Copy and open the sample.** Run `npx exploreda --example`. It copies a small shop project into `./exploreda-example` and opens your browser on its **Orders** analysis: 80 orders, with counts, revenue, and charts by region and channel.
 2. **Filter from a chart.** Click **East** in **Orders by region**. Every other chart and the row count narrow to the 22 orders from the East. Click it again to clear the filter.
-3. **Change the analysis.** Choose **Add chart**, pick **Histogram**, and choose **Add to grid**. The sidebar says **Saved to the folder**, and `exploreda-example/orders.eda` now has a `hist` line for the new chart.
+3. **Change the analysis.** Choose **Add chart**, pick **Histogram**, choose **Add to grid**, and then **Place chart**. The sidebar says **Saved to the folder**, and `exploreda-example/orders.eda` now has a `hist` line for the new chart.
 4. **Reopen it.** Stop the server with Ctrl-C and run `npx exploreda --example` again. It opens the same folder, and the new chart is still there.
 
 Run `npx exploreda` in a folder of your own data files to do the same with your data.
@@ -72,6 +72,7 @@ project @shop
 
 source @orders key=orderId path=data/orders.csv {
   field orderId string
+  field customerId string
   field amount number
   field orderedAt Ordered date
 }

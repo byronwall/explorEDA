@@ -301,6 +301,10 @@ function main(args: string[]): number | Promise<number> {
     return at >= 0 ? rest[at + 1] : undefined;
   };
   const dataPath = option("--data");
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE);
+    return 0;
+  }
   if (command === "fmt") {
     const file = rest.find((item) => !item.startsWith("--"));
     if (!file) {

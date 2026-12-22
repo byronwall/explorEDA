@@ -87,7 +87,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
   },
   hierarchy: {
     useFor: "Seeing how a total divides through nested categories.",
-    needs: "One to three category fields. A measure to sum is optional.",
+    needs: "One to six category fields. A measure to sum is optional.",
     gestures: [
       ["Click", "Select a branch"],
       ["Double-click", "Zoom into a branch"],

@@ -3,6 +3,7 @@ import path from "node:path";
 import { createServer, type Plugin } from "vite";
 import { head } from "./dailyCorpus.mjs";
 import { SITE } from "./dailyLinks.mjs";
+import { BUILDER_TOPIC } from "./src/docs/paths";
 
 type Prerender = {
   render: (url: string) => Promise<string>;
@@ -15,6 +16,9 @@ const INDEX_DESCRIPTION =
 
 const EXAMPLES_DESCRIPTION =
   "Every example, grouped by kind, each opening as a live workspace you can filter, inspect, and change.";
+
+const BUILDER_DESCRIPTION =
+  "Pick a chart type, paste your own rows, change settings, and copy the code.";
 
 /**
  * Writes each docs page and the examples index as static HTML, so fetch tools and search engines get
@@ -76,6 +80,16 @@ export function docsPrerender(): Plugin {
             await page(`/docs/${topic}`, title, lede)
           );
         }
+        // The chart builder is a tool, so its page is the app's shell.
+        await writeFile(
+          path.join(outDir, `docs/${BUILDER_TOPIC}.html`),
+          head(
+            template,
+            "Chart builder",
+            BUILDER_DESCRIPTION,
+            `${SITE}/docs/${BUILDER_TOPIC}`
+          )
+        );
         await mkdir(path.join(outDir, "examples"), { recursive: true });
         for (const { id, title, description } of examples) {
           await writeFile(
