@@ -508,6 +508,54 @@ query @all "All sales" glyph=◆ {
     expect(folder.tables.t!.map((row) => row.id)).toEqual(ids);
   });
 
+  it.each([
+    ["gt 40", 1],
+    ["neq 29", 3],
+    ["eq 29", 1],
+  ])(
+    "filters numbers in a column with a text cell: %s",
+    async (test, count) => {
+      const [operator, value] = test.split(" ");
+      const { project, tables } = await readProjectFolder(
+        memoryProjectFiles({
+          "exploreda.eda": "project @p\nsource @trips path=trips.csv\n",
+          "trips.csv": "Hours\n29.0\n41\nunknown\n7\n",
+        })
+      );
+      const query = project.queries[0]!;
+      const filtered = {
+        ...query,
+        steps: [
+          ...query.steps,
+          {
+            id: "f",
+            kind: "filter" as const,
+            inputStepId: query.outputStepId,
+            fieldId: "trips.Hours",
+            operator: operator as "gt",
+            value: Number(value),
+          },
+          {
+            id: "c",
+            kind: "calculate" as const,
+            inputStepId: "f",
+            fieldId: "twice",
+            label: "Twice",
+            expression: '["trips.Hours"] * 2',
+          },
+        ],
+        outputStepId: "c",
+      };
+      const { rows } = evaluateAnalysisQuery(
+        { ...project, queries: [filtered] },
+        tables,
+        query.id
+      );
+      expect(rows).toHaveLength(count);
+      if (operator === "gt") expect(rows[0]!.values.twice).toBe(82);
+    }
+  );
+
   it("reads a quote inside an unquoted cell as text", async () => {
     const lines = ["item,price"];
     for (let i = 0; i < 1000; i++) {

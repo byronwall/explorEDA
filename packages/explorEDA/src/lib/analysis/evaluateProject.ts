@@ -2,6 +2,8 @@ import { reduceNumbers } from "@/lib/aggregates";
 import {
   isDateText,
   numericExclusionReason,
+  isNumericValue,
+  parseBoolean,
   parseNumber,
 } from "@/lib/valueParsing";
 import { Calculator } from "@/lib/calculations/engine/Calculator";
@@ -710,6 +712,18 @@ function calculateFrame(
   };
 }
 
+/**
+ * A cell as a filter compares it with `value`. One text cell makes a CSV
+ * column text, so its numbers and booleans still compare as what they read as.
+ */
+function comparable(cell: AnalysisScalar, value: AnalysisScalar) {
+  if (typeof cell !== "string") return cell;
+  if (typeof value === "number" && isNumericValue(cell))
+    return parseNumber(cell);
+  if (typeof value === "boolean") return parseBoolean(cell) ?? cell;
+  return cell;
+}
+
 function filterFrame(
   step: FilterStep,
   input: Frame,
@@ -731,7 +745,7 @@ function filterFrame(
     return { rows: [], fields: input.fields };
   }
   const rows = input.rows.filter((row) => {
-    const left = row.values[step.fieldId];
+    const left = comparable(row.values[step.fieldId], value);
     switch (step.operator) {
       case "eq":
         return left === value && left != null;
