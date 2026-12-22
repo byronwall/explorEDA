@@ -296,12 +296,24 @@ export function DocsLayout({
 }) {
   const [navOpen, setNavOpen] = useState(false);
   const [rail, setRail] = useState<HTMLElement | null>(null);
+  const main = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   useEffect(() => setNavOpen(false), [pathname]);
 
   return (
     <div className="landing docs-root min-h-screen bg-background text-foreground">
       <SearchProvider>
+        <a
+          href="#docs-content"
+          className="fixed left-4 top-2 z-50 -translate-y-16 rounded-md border border-border bg-background px-3 py-2 text-sm font-medium shadow-md focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-ring"
+          onClick={(event) => {
+            // The hash belongs to the page's own headings.
+            event.preventDefault();
+            main.current?.focus();
+          }}
+        >
+          Skip to content
+        </a>
         <DocsHeader onOpenNav={() => setNavOpen(true)} />
         <NavDrawer open={navOpen} onClose={() => setNavOpen(false)} />
         <div
@@ -318,7 +330,14 @@ export function DocsLayout({
             </div>
           </aside>
           <RailContext.Provider value={withRail ? rail : null}>
-            <main className="min-w-0 pb-24">{children}</main>
+            <main
+              ref={main}
+              id="docs-content"
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-14 pb-24 outline-none"
+            >
+              {children}
+            </main>
           </RailContext.Provider>
           {withRail && (
             <aside className="hidden xl:block">

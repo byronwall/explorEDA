@@ -1,6 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { Highlight, themes } from "prism-react-renderer";
 import { useState, type ReactNode } from "react";
+import { ScrollPre } from "../docs/components/scrollPre";
 import { useRootIsDark } from "../docs/components/theme";
 
 export function CopyButton({
@@ -102,13 +103,13 @@ export function CodePanel({ files }: { files: CodeFile[] }) {
         </div>
         <CopyButton text={code} label={file.name} />
       </div>
-      <pre
+      <ScrollPre
         role="tabpanel"
         aria-label={file.name}
         className="h-[28rem] overflow-auto whitespace-pre-wrap break-words bg-card p-4 text-xs leading-relaxed [scrollbar-width:thin] sm:p-5 sm:text-[13px]"
       >
         <HighlightedCode code={code} />
-      </pre>
+      </ScrollPre>
       {file.note && (
         <p className="border-t border-border bg-muted/30 px-5 py-3 text-xs text-muted-foreground">
           {file.note}
