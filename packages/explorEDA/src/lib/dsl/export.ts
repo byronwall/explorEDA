@@ -12,13 +12,14 @@ import {
   getPath,
   parsePath,
 } from "./paths";
+import { getChartDefinition } from "@/charts/registry";
 import { splitPair } from "./parse";
 import { formulaLine } from "./quoting";
 import { wordForPath } from "./schema";
 import { layoutLines } from "./layout";
 import { block } from "./print";
 import { encodeValue, liftComposition } from "./composition";
-import { dateText, liftAnnotations, type DateAxes } from "./annotations";
+import { axisValue, liftAnnotations, type DateAxes } from "./annotations";
 import { liftListChildren } from "./lists";
 import { FIELD_SETTING_WORDS, GRID_SETTING_WORDS } from "./settingKeys";
 
@@ -225,7 +226,7 @@ function dateAxes(
 function dateLimit(token: string, axes: DateAxes): string {
   const match = /^(x|y)\.(min|max)=(-?[\d.]+)$/.exec(token);
   return match && axes[match[1] as "x"] && Number.isFinite(Number(match[3]))
-    ? `${match[1]}.${match[2]}=${dateText(Number(match[3]))}`
+    ? `${match[1]}.${match[2]}=${axisValue(Number(match[3]), true)}`
     : token;
 }
 
@@ -662,6 +663,12 @@ export function exportParts(
           (chart as unknown as Record<string, unknown>)[key],
           [key]
         ).filter((pair) => !AXIS_PLACEHOLDER.test(pair))
+      );
+    }
+    // The reader skips a chart that isn't filled in yet, such as a new pivot.
+    if (!getChartDefinition(chart.type).validateSettings(chart as never)) {
+      omitted.push(
+        `${head}: the chart is missing a required setting, so opening the text skips it`
       );
     }
     return [

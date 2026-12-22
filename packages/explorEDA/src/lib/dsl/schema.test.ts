@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
-import { getChartDefinition } from "@/charts/registry";
+import { chartRegistry, getChartDefinition } from "@/charts/registry";
 import { compileDocument } from "./compile";
 import { exportDocument } from "./export";
 import { normalizeChart } from "./normalize";
@@ -28,6 +28,39 @@ describe("setting words", () => {
     expect(lines.some((line) => line.startsWith("binCount"))).toBe(false);
     expect(lines.some((line) => line.startsWith("xAxisLabel"))).toBe(false);
     expect(lines).toContain("categoryOrder=");
+  });
+
+  it("takes each listed value, with the setting its line says it needs", () => {
+    const refused = chartRegistry.getAll().flatMap(({ type }) =>
+      chartSettingReference(type).flatMap((line) => {
+        const [pair, help = ""] = line.split(/ {2,}/);
+        const [key, shown] = pair!.split("=") as [string, string];
+        // Any value of the partner's kind will do: a field, or a number.
+        const partners = [...help.matchAll(/(?:facet|time|bins)\.\w+/g)]
+          .map(([word]) =>
+            /Variable|measure/.test(word)
+              ? `${word}=Region`
+              : `${word}=${word === "bins.last" ? 2 : 1}`
+          )
+          .join(" ");
+        return (/[<\s]/.test(shown) ? [] : shown.split("|"))
+          .filter((value) => value || key.endsWith("[]"))
+          .flatMap((value) => {
+            const build = (settings: string) =>
+              compileDocument(
+                `chart ${type} @c field=Region ${settings}`,
+                { rows },
+                { keepIncomplete: true }
+              ).diagnostics.length;
+            const text = `${key}=${value}`;
+            return build(text) > build("") &&
+              build(`${partners} ${text}`) > build(partners)
+              ? [`${type}: ${text}`]
+              : [];
+          });
+      })
+    );
+    expect(refused).toEqual([]);
   });
 
   it("writes words, never the paths they stand for", () => {
