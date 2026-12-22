@@ -306,7 +306,9 @@ export async function addData(
     : withSource;
 
   try {
-    if (!adopt) await files.write(path, text);
+    // Only makes the file: another call may have added it since the list, and
+    // its file isn't this call's to replace, or to remove below.
+    if (!adopt) await files.write(path, text, textVersion(undefined));
     await files.write(projectPath, projectText, textVersion(current));
   } catch (error) {
     // Leave no data file without its source.

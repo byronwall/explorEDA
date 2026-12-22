@@ -123,6 +123,30 @@ describe("project actions", () => {
     expect(next.project.queries.map((item) => item.id)).toContain("west");
   });
 
+  it("leaves a source's SQL file alone when another tab took its ID", async () => {
+    const { files, folder } = await twoTabs({
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    });
+    const add = (sql: string) =>
+      addDatabaseSources(files, folder, {
+        sources: [
+          {
+            sourceId: "plays",
+            database: { connection: "app", sql, sqlFile: "queries/plays.sql" },
+          },
+        ],
+        main: "plays",
+        projectName: "shop",
+        layout: "visible",
+      });
+    await add("SELECT a FROM plays");
+    await expect(add("SELECT b FROM plays")).rejects.toThrow(
+      "already has a source named plays"
+    );
+    expect(files.snapshot()["queries/plays.sql"]).toBe("SELECT a FROM plays\n");
+  });
+
   it("keeps a hidden project's text in .exploreda", async () => {
     const files = memoryProjectFiles({ "sales.csv": SALES });
     await chartDataFile(files, await readProjectFolder(files), {

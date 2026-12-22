@@ -189,6 +189,13 @@ export async function addDatabaseSources(
     }
     return next!;
   });
+  // After the IDs are this page's: a file named for a source another tab
+  // added isn't this one's to write.
+  for (const { database } of sources) {
+    if (database.sqlFile && database.sql) {
+      await files.write(database.sqlFile, `${database.sql}\n`);
+    }
+  }
   return writeNew(files, takenPaths(folder), main, (analysis) =>
     newAnalysisText(main, analysis, labelFromId(main), { starter: true })
   );
@@ -297,6 +304,18 @@ export async function openView(
       );
       if (clash) {
         throw new Error(`The project already has a query named ${clash.id}.`);
+      }
+      const gone = added
+        .flatMap((query) => query.steps)
+        .find(
+          (step) =>
+            "sourceId" in step &&
+            !now.project.sources.some((item) => item.id === step.sourceId)
+        );
+      if (gone && "sourceId" in gone) {
+        throw new Error(
+          `The project no longer has a source named ${gone.sourceId}.`
+        );
       }
       return projectFileText(now, {
         ...now.project,

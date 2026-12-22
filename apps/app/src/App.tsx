@@ -435,11 +435,8 @@ export function App({
     replace = false
   ) => {
     await saver.flush();
-    for (const { sourceId, database } of sources) {
-      if (database.sqlFile && database.sql) {
-        await files.write(database.sqlFile, `${database.sql}\n`);
-      }
-      if (replace) {
+    if (replace) {
+      for (const { sourceId } of sources) {
         await removeSource(files, folder, sourceId);
       }
     }

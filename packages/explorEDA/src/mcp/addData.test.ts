@@ -65,6 +65,26 @@ describe("add_data", () => {
     expect(after.next).toBeUndefined();
   });
 
+  it("keeps the first file when two calls add one path at once", async () => {
+    const files = memoryProjectFiles();
+    const add = (source: string, region: string) =>
+      addData(files, {
+        path: "report.csv",
+        rows: `id,region\n1,${region}\n`,
+        source,
+      });
+    const results = await Promise.allSettled([
+      add("north", "North"),
+      add("south", "South"),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(files.snapshot()["report.csv"]).toContain("North");
+    expect(files.snapshot()["exploreda.eda"]).toContain("source @north");
+  });
+
   it("starts an empty folder from rows, ready to chart", async () => {
     const files = memoryProjectFiles();
     const added = await addData(files, { path: "data/sales.csv", rows: CSV });
