@@ -1,6 +1,10 @@
-import type { AxisGuide, AxisHidden, ChartAxesPlan } from "./axisPlan";
+import {
+  GUIDE_DESCRIPTION,
+  type AxisGuide,
+  type AxisHidden,
+  type ChartAxesPlan,
+} from "./axisPlan";
 
-const GUIDE_DESCRIPTION = "Alt+Enter to inspect";
 const FIELD_DESCRIPTION =
   "Command-click or open the context menu to inspect the field";
 
@@ -14,7 +18,8 @@ function interactiveProps(guide: AxisGuide, interactive: boolean) {
         "aria-label": guide.ariaLabel,
         "aria-description": GUIDE_DESCRIPTION,
       }
-    : { "aria-label": guide.ariaLabel };
+    : // A label needs a role to be read.
+      { role: "img", "aria-label": guide.ariaLabel };
 }
 
 /**

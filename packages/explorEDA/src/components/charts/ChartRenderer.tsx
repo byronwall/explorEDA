@@ -1,6 +1,7 @@
 import { useChartDefinition } from "@/charts/registry";
 import { IdType, useDataLayer } from "@/providers/DataLayerProvider";
 import { ChartSettings } from "@/types/ChartTypes";
+import { ChartKeys } from "./ChartKeys";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface ChartRendererProps {
@@ -55,14 +56,16 @@ export function ChartRenderer({
   }
 
   return (
-    <ChartComponent
-      settings={settings}
-      width={width}
-      height={height}
-      facetIds={facetIds}
-      facetKey={facetKey}
-      toolbarTarget={toolbarTarget}
-      onSettingsChange={onSettingsChange}
-    />
+    <ChartKeys>
+      <ChartComponent
+        settings={settings}
+        width={width}
+        height={height}
+        facetIds={facetIds}
+        facetKey={facetKey}
+        toolbarTarget={toolbarTarget}
+        onSettingsChange={onSettingsChange}
+      />
+    </ChartKeys>
   );
 }
