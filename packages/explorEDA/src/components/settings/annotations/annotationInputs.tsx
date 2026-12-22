@@ -48,27 +48,11 @@ export function useHeldTyping() {
  * from before the typing, so the typed one is written again over it. A
  * value the host itself changed, as when it shows another chart, stays.
  */
-export function useTypedValue<T>(
-  value: T,
-  onChange: (value: T) => void,
-  {
-    stored = (typed) => typed,
-    valid = () => true,
-  }: {
-    /** The value the settings hold for a typed one, such as a rounded edge. */
-    stored?: (typed: T) => T;
-    /** Whether a typed value still fits what the host set around it. */
-    valid?: (typed: T) => boolean;
-  } = {}
-) {
-  const [typed, setTyped] = useState<{
-    value: T;
-    stored: T;
-    before: T;
-  }>();
+export function useTypedValue<T>(value: T, onChange: (value: T) => void) {
+  const [typed, setTyped] = useState<{ value: T; before: T }>();
   useLayoutEffect(() => {
-    if (!typed || typed.stored === value) return;
-    if (typed.before === value && valid(typed.value)) onChange(typed.value);
+    if (!typed || typed.value === value) return;
+    if (typed.before === value) onChange(typed.value);
     else setTyped(undefined);
     // Typing changes the value itself; only the host's change matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -77,11 +61,7 @@ export function useTypedValue<T>(
     /** The value typed so far, until the edit ends. */
     typed,
     type: (next: T) => {
-      setTyped({
-        value: next,
-        stored: stored(next),
-        before: typed ? typed.before : value,
-      });
+      setTyped({ value: next, before: typed ? typed.before : value });
       onChange(next);
     },
     end: () => setTyped(undefined),

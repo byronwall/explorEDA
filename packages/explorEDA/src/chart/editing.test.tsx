@@ -497,7 +497,7 @@ describe("editing a standalone chart", () => {
   async function typeThenHost(
     start: ChartConfig,
     label: string,
-    text: string,
+    texts: string[],
     next: ChartConfig | undefined
   ) {
     const onChange = vi.fn();
@@ -507,7 +507,8 @@ describe("editing a standalone chart", () => {
     );
     const input = screen.getByRole("textbox", { name: label });
     act(() => input.focus());
-    act(() => fireEvent.change(input, { target: { value: text } }));
+    for (const value of texts)
+      act(() => fireEvent.change(input, { target: { value } }));
     rerender(
       <ChartSettings
         data={next ? SAMPLE_ROWS : [...SAMPLE_ROWS, { ...SAMPLE_ROWS[0]! }]}
@@ -522,6 +523,9 @@ describe("editing a standalone chart", () => {
       ([config]) => (config as { histogram: unknown }).histogram
     );
   }
+  type Bins = ChartConfig & {
+    histogram: { binning: { origin: number }; spec?: object };
+  };
   const bins = (width: number, lastIndex: number, spec?: object) =>
     ({
       type: "bar",
@@ -530,46 +534,63 @@ describe("editing a standalone chart", () => {
         binning: { mode: "width", width, origin: 0, firstIndex: 0, lastIndex },
         ...(spec ? { spec } : {}),
       },
-    }) as ChartConfig & { histogram: unknown };
+    }) as Bins;
 
   it.each([
+    ["a width", bins(10, 10), "Bin width", ["5"], bins(5, 20)],
     [
-      "an edge between two bins, over new rows",
+      "an edge between two bins",
       bins(10, 10),
       "Last edge",
-      "111",
-      undefined,
+      ["111"],
       bins(10, 12),
     ],
     [
-      "a width, over the host's new range",
-      bins(10, 10),
-      "Bin width",
-      "5",
-      bins(10, 20),
-      bins(5, 40),
+      "the last edge that fits",
+      bins(10, 5),
+      "First edge",
+      ["25", "90"],
+      { ...bins(10, 5), first: 2 },
     ],
     [
-      "a limit, over the host's other limit",
+      "a limit",
       bins(10, 4, { lower: 10, upper: 30 }),
       "Lower specification limit",
-      "15",
-      bins(10, 4, { lower: 10, upper: 20 }),
-      bins(10, 4, { lower: 15, upper: 20 }),
+      ["15"],
+      bins(10, 4, { lower: 15, upper: 30 }),
     ],
+  ] as [string, Bins, string, string[], Bins & { first?: number }][])(
+    "keeps %s being typed over new rows",
+    async (_, start, label, texts, kept) => {
+      const binning = kept.histogram.binning;
+      expect(await typeThenHost(start, label, texts, undefined)).toEqual([
+        {
+          ...kept.histogram,
+          binning: { ...binning, firstIndex: kept.first ?? 0 },
+        },
+      ]);
+    }
+  );
+
+  it.each([
+    ["range", "Bin width", "5", bins(10, 20)],
+    ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
+    ["width", "Last edge", "111", bins(25, 4)],
     [
-      "no limit past the host's other one",
-      bins(10, 4, { lower: 10, upper: 30 }),
+      "other limit",
       "Lower specification limit",
       "25",
-      bins(10, 4, { lower: 10, upper: 20 }),
-      undefined,
+      bins(10, 10, { lower: 10, upper: 20 }),
     ],
-  ] as const)("keeps %s", async (_, start, label, text, next, kept) => {
-    expect(await typeThenHost(start, label, text, next)).toEqual(
-      kept ? [kept.histogram] : []
-    );
-  });
+  ] as [string, string, string, Bins & { origin?: number }][])(
+    "keeps the %s a host sets over a value being typed beside it",
+    async (_, label, text, next) => {
+      const { origin = 0, ...config } = next;
+      config.histogram.binning.origin = origin;
+      const start = bins(10, 10, { lower: 10, upper: 30 });
+      expect(await typeThenHost(start, label, [text], config)).toEqual([]);
+    }
+  );
 
   it("reports text being typed when the host removes the chart", async () => {
     const onChange = vi.fn();
