@@ -140,7 +140,9 @@ export function addSourceFromRows(
   };
 }
 
-const FIELD_KEY = /(^field$|Field$|Variable$)/;
+// Settings whose text, or list of text, names fields: `xField`, `rowFields`,
+// `rowVariable`, a Sankey's `stages`, a hierarchy's `levels`.
+const FIELD_KEY = /(^fields?$|Fields?$|Variable$|^stages$|^levels$)/;
 
 /**
  * Renames field references in saved settings: chart and Rows settings that

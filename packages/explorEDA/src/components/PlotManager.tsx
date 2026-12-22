@@ -58,6 +58,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { ChartGridLayout } from "./ChartGridLayout";
+import { compactChartLayouts } from "./chartGridCompact";
 import { FieldList } from "./FieldList/FieldList";
 import { focusChartInContainer, highlightChartInContainer } from "./chartFocus";
 
@@ -148,11 +149,16 @@ export function PlotManager({
 } = {}) {
   const charts = useDataLayer((state) => state.charts);
   const addChart = useDataLayer((state) => state.addChart);
+  const updateChartLayouts = useDataLayer((state) => state.updateChartLayouts);
   const removeChart = useDataLayer((state) => state.removeChart);
   const openDetails = useChartDetailsStore((state) => state.open);
   const removeAllCharts = useDataLayer((state) => state.removeAllCharts);
   const clearAllFilters = useDataLayer((state) => state.clearAllFilters);
   const gridSettings = useDataLayer((state) => state.gridSettings);
+  // Chart panels keep an old callback while their own settings stay the same,
+  // so a duplicate reads the grid as it is when someone asks for it.
+  const grid = useRef({ charts, gridSettings });
+  grid.current = { charts, gridSettings };
   const themeId = resolveThemeId(useDataLayer((state) => state.theme));
   const saveToStructure = useDataLayer((state) => state.saveToStructure);
   const saveAnalysisToStructure = useDataLayer(
@@ -1068,12 +1074,21 @@ export function PlotManager({
                         settings={chart}
                         onDelete={() => removeChart(chart)}
                         onDuplicate={() => {
-                          const chartWithoutId = Object.fromEntries(
-                            Object.entries(chart).filter(
-                              ([key]) => key !== "id"
-                            )
-                          ) as Omit<typeof chart, "id">;
-                          addChart(chartWithoutId);
+                          // The grid moves charts that overlap, but only on
+                          // screen in a narrow window. Place the copy first,
+                          // so the saved layout has no overlap.
+                          const placed = compactChartLayouts({
+                            ...grid.current,
+                            charts: [
+                              ...grid.current.charts,
+                              { ...chart, id: "copy" },
+                            ],
+                          }).charts.map(({ id, layout }) => [id, layout]);
+                          const { copy, ...others } =
+                            Object.fromEntries(placed);
+                          const { id: _id, ...settings } = chart;
+                          updateChartLayouts(others);
+                          addChart({ ...settings, layout: copy });
                         }}
                         width={size.width}
                         height={size.height}
