@@ -38,7 +38,9 @@ function shopFiles(): Record<string, string> {
 function openApp(
   initial: Record<string, string>,
   /** Waited on before each listing of the folder, to hold a reload. */
-  beforeList?: () => Promise<void> | undefined
+  beforeList?: () => Promise<void> | undefined,
+  /** Waited on after a file is read, to hold its text back. */
+  afterRead?: (path: string) => Promise<void> | undefined
 ) {
   const memory = memoryProjectFiles(initial);
   const files: AppFiles = {
@@ -46,6 +48,11 @@ function openApp(
     list: async () => {
       await beforeList?.();
       return memory.list();
+    },
+    read: async (path) => {
+      const text = await memory.read(path);
+      await afterRead?.(path);
+      return text;
     },
     info: async () => ({
       name: "shop",
@@ -225,6 +232,129 @@ row customer.region title="By region" at=0,10,12,5
       { timeout: 3000 }
     );
     expect(gates.length).toBe(0);
+  });
+
+  it("saves a chart title still being typed when another file's change is read", async () => {
+    const memory = openApp(shopFiles());
+    const title = await screen.findByText("Orders by region");
+    fireEvent.mouseDown(title, { button: 0, detail: 2 });
+    fireEvent.change(await screen.findByLabelText("Chart title"), {
+      target: { value: "Orders by area" },
+    });
+    memory.editOutside(
+      "products.eda",
+      `${memory.snapshot()["products.eda"]}# a note\n`
+    );
+    await screen.findByText(/changed on disk/);
+    await screen.findByText("Orders by area");
+    expect(memory.snapshot()["orders.eda"]).toContain("Orders by area");
+  });
+
+  it("reads the folder again after a read that failed, and says so when it can't", async () => {
+    let failures = 0;
+    const memory = openApp(shopFiles(), () =>
+      failures-- > 0
+        ? Promise.reject(new Error("The disk is busy."))
+        : undefined
+    );
+    await screen.findByText("Orders by region");
+    const rename = (from: string, to: string) =>
+      memory.editOutside(
+        "orders.eda",
+        memory.snapshot()["orders.eda"]!.replace(from, to)
+      );
+    failures = 1;
+    rename("Orders by region", "Second try");
+    await screen.findByText("Second try");
+
+    failures = 2;
+    rename("Second try", "Not read");
+    await screen.findByText(/couldn't be read again: The disk is busy/);
+    expect(screen.queryByText("Not read")).toBeNull();
+    // The page is behind the file, so an edit asks for the folder again.
+    fireEvent.click(await button("Duplicate Second try"));
+    await screen.findByText("Not read");
+    expect(screen.queryByText(/couldn't be read again/)).toBeNull();
+  });
+
+  it("ends on an outside change that lands while an action's reload reads the folder", async () => {
+    let release = () => {};
+    let slow = false;
+    let reads = 0;
+    const memory = openApp(
+      { ...shopFiles(), "extra.csv": "id,size\n1,2\n" },
+      undefined,
+      // The action's reload gets this file's text late.
+      (path) => {
+        if (path === "orders.eda") reads += 1;
+        if (!slow || path !== "orders.eda") return undefined;
+        slow = false;
+        return new Promise<void>((resolve) => (release = resolve));
+      }
+    );
+    await screen.findByText("Orders by region");
+    slow = true;
+    fireEvent.click(await button("Chart extra.csv"));
+    await waitFor(() => expect(slow).toBe(false));
+    const orders = memory.snapshot()["orders.eda"]!;
+    memory.editOutside(
+      "orders.eda",
+      orders.replace("Orders by region", "Renamed outside")
+    );
+    // The outside change's reload waits, or this older text would end last.
+    const started = reads;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reads).toBe(started);
+    release();
+    // The action's reload opens what it made.
+    await waitFor(() =>
+      expect(
+        document.querySelector(".app-row-main[aria-current]")?.textContent
+      ).toBe("Extra")
+    );
+    const analyses = screen.getByRole("navigation", { name: /^Analyses/ });
+    fireEvent.click(within(analyses).getByRole("button", { name: "Orders" }));
+    await screen.findByText("Renamed outside");
+  });
+
+  it("keeps an edit to a file whose outside change an action's reload already showed", async () => {
+    const gates: Array<() => void> = [];
+    let hold = false;
+    const memory = openApp(
+      { ...shopFiles(), "extra.csv": "id,size\n1,2\n" },
+      () =>
+        hold ? new Promise<void>((resolve) => gates.push(resolve)) : undefined
+    );
+    await screen.findByText("Orders by region");
+    hold = true;
+    fireEvent.click(await button("Chart extra.csv"));
+    await waitFor(() => expect(gates.length).toBe(1));
+    const orders = memory.snapshot()["orders.eda"]!;
+    memory.editOutside(
+      "orders.eda",
+      orders.replace("Orders by region", "Renamed outside")
+    );
+    gates.shift()!();
+    await waitFor(() =>
+      expect(
+        document.querySelector(".app-row-main[aria-current]")?.textContent
+      ).toBe("Extra")
+    );
+    const analyses = screen.getByRole("navigation", { name: /^Analyses/ });
+    fireEvent.click(within(analyses).getByRole("button", { name: "Orders" }));
+    const title = await screen.findByText("Renamed outside");
+    fireEvent.mouseDown(title, { button: 0, detail: 2 });
+    const input = await screen.findByLabelText("Chart title");
+    fireEvent.change(input, { target: { value: "Renamed here" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("Renamed here");
+    hold = false;
+    gates.shift()?.();
+    await waitFor(
+      () => expect(memory.snapshot()["orders.eda"]).toContain("Renamed here"),
+      { timeout: 3000 }
+    );
+    expect(screen.getByText("Renamed here")).toBeTruthy();
   });
 
   it("keeps a formula that was typed and not applied", async () => {
