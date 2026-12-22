@@ -31,14 +31,24 @@ export function Members({
   const [role, setRole] = useState<"author" | "viewer">("viewer");
   const root = useRef<HTMLDivElement>(null);
 
+  // Two quick changes each reload the list. Only the newest reload counts,
+  // whatever order the answers arrive in.
+  const newest = useRef(0);
   const load = async () => {
+    const mine = ++newest.current;
     try {
-      setMembers(await listMembers(project));
+      const list = await listMembers(project);
+      if (mine !== newest.current) {
+        return;
+      }
+      setMembers(list);
       if (canManage) {
         setPeople(await listPeople());
       }
     } catch (failure) {
-      setError(message(failure));
+      if (mine === newest.current) {
+        setError(message(failure));
+      }
     }
   };
 
