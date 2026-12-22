@@ -22,6 +22,7 @@ import { isDataFile, parseTable } from "@/lib/project/tables";
 import {
   fields,
   LINKS_NEXT,
+  readIfThere,
   suggestedLinks,
   ToolError,
   type FieldsResult,
@@ -271,52 +272,73 @@ export async function addData(
   );
 
   // The source goes in the project text, where the app would put it.
-  const { projectPath: existing } = projectLayout(listed);
   const projectPath =
-    existing ?? (options.hidden ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
-  const current = existing ? await files.read(existing) : undefined;
-  const compiled = current ? compileProjectText(current) : undefined;
-  const taken = compiled?.project.sources.map((source) => source.id) ?? [];
-  const already = Object.entries(compiled?.paths ?? {}).find(
-    ([, file]) => file === path
-  )?.[0];
-  if (already) {
-    throw new ToolError(
-      `${path} is already source ${already}.`,
-      `Chart it in an analysis that starts with eda query=${already}.`
-    );
-  }
-  const source = input.source ?? sourceIdForFile(path, taken);
-  if (taken.includes(source)) {
-    throw new ToolError(
-      `A source is already named ${source}.`,
-      "Send another source= ID."
-    );
-  }
-  const withSource = addSourceText(current, {
-    projectId: path
-      .split("/")
-      .at(-1)!
-      .replace(/\.\w+$/, ""),
-    sourceId: source,
-    path,
-  });
-  const projectText = note
-    ? withSource.replace(/(source @\S+ path=\S+\n)$/, `${note}\n$1`)
-    : withSource;
-
+    projectLayout(listed).projectPath ??
+    (options.hidden ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
+  /** The project text now, and the same text with the source added. */
+  const withSource = async () => {
+    const current = await readIfThere(files, projectPath);
+    const compiled = current ? compileProjectText(current) : undefined;
+    const taken = compiled?.project.sources.map((source) => source.id) ?? [];
+    const already = Object.entries(compiled?.paths ?? {}).find(
+      ([, file]) => file === path
+    )?.[0];
+    if (already) {
+      throw new ToolError(
+        `${path} is already source ${already}.`,
+        `Chart it in an analysis that starts with eda query=${already}.`
+      );
+    }
+    const source = input.source ?? sourceIdForFile(path, taken);
+    if (taken.includes(source)) {
+      throw new ToolError(
+        `A source is already named ${source}.`,
+        "Send another source= ID."
+      );
+    }
+    const next = addSourceText(current, {
+      projectId: path
+        .split("/")
+        .at(-1)!
+        .replace(/\.\w+$/, ""),
+      sourceId: source,
+      path,
+    });
+    return {
+      source,
+      current,
+      next: note
+        ? next.replace(/(source @\S+ path=\S+\n)$/, `${note}\n$1`)
+        : next,
+    };
+  };
+  let plan = await withSource();
+  // Only makes the file: another call may have added it since the list.
+  if (!adopt) await files.write(path, text, textVersion(undefined));
   try {
-    // Only makes the file: another call may have added it since the list, and
-    // its file isn't this call's to replace, or to remove below.
-    if (!adopt) await files.write(path, text, textVersion(undefined));
-    await files.write(projectPath, projectText, textVersion(current));
+    for (;;) {
+      try {
+        await files.write(projectPath, plan.next, textVersion(plan.current));
+        break;
+      } catch (error) {
+        // Another call, or a tab, changed the project text: add to that.
+        if ((error as { code?: string }).code !== "conflict") throw error;
+        plan = await withSource();
+      }
+    }
   } catch (error) {
-    // Leave no data file without its source.
-    if (!adopt && (error as { path?: string }).path === projectPath) {
+    // Leave no data file without its source. A call that sent the same rows
+    // may have given it one.
+    const now = await readIfThere(files, projectPath).catch(() => undefined);
+    const used =
+      now !== undefined &&
+      Object.values(compileProjectText(now).paths).includes(path);
+    if (!adopt && !used) {
       await files.remove(path).catch(() => undefined);
     }
     throw error;
   }
+  const { source } = plan;
   const described = await fields(files, { query: source });
   const links = suggestedLinks(await readProjectFolder(files), source);
   return {

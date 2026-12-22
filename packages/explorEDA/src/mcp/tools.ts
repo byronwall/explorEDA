@@ -217,7 +217,7 @@ export function versionOf(text: string) {
 }
 
 /** The file's text, or undefined when there is none. */
-async function readIfThere(files: ProjectFiles, path: string) {
+export async function readIfThere(files: ProjectFiles, path: string) {
   try {
     return await files.read(path);
   } catch (error) {

@@ -85,6 +85,24 @@ describe("add_data", () => {
     expect(files.snapshot()["exploreda.eda"]).toContain("source @north");
   });
 
+  it("keeps the file when two calls send the same rows, and both of two files", async () => {
+    const files = memoryProjectFiles();
+    const results = await Promise.allSettled([
+      addData(files, { path: "same.csv", rows: CSV, source: "north" }),
+      addData(files, { path: "same.csv", rows: CSV, source: "south" }),
+      addData(files, { path: "other.csv", rows: CSV }),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "rejected",
+      "fulfilled",
+    ]);
+    const saved = files.snapshot();
+    expect(saved["same.csv"]).toBe(CSV);
+    expect(saved["exploreda.eda"]).toContain("source @north path=same.csv");
+    expect(saved["exploreda.eda"]).toContain("source @other path=other.csv");
+  });
+
   it("starts an empty folder from rows, ready to chart", async () => {
     const files = memoryProjectFiles();
     const added = await addData(files, { path: "data/sales.csv", rows: CSV });
