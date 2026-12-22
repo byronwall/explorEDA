@@ -1,0 +1,42 @@
+/** Words that start a chart, and the native chart type each builds. */
+export const DSL_CHART_KEYWORDS: Record<string, string> = {
+  scatter: "scatter",
+  hist: "bar",
+  histogram: "bar",
+  bar: "bar",
+  row: "row",
+  metric: "metric-card",
+  table: "data-table",
+  summary: "summary",
+  composition: "composition",
+  boxplot: "boxplot",
+  calendar: "calendar",
+  ecdf: "ecdf",
+  heatmap: "heatmap",
+  line: "line",
+  pivot: "pivot",
+  parallel: "parallel-coordinates",
+  sankey: "sankey",
+  hierarchy: "hierarchy",
+  markdown: "markdown",
+  map: "map",
+};
+
+/** Every other word that starts a declaration. */
+export const DSL_OTHER_KEYWORDS = [
+  "scale",
+  "group",
+  "rows",
+  "filter",
+  "eda",
+  "dashboard",
+  "grid",
+  "theme",
+  "source",
+  "calc",
+  "field",
+  "chart",
+  "view",
+  "layout",
+  "finding",
+];

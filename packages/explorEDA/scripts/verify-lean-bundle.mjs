@@ -8,9 +8,39 @@ import {
 import { spawnSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const root = resolve(new URL("..", import.meta.url).pathname);
+
+// Entries the README says run without React: no chunk they load may import it.
+for (const entry of [
+  "analysis",
+  "readers",
+  "calculations",
+  "analysis-worker",
+]) {
+  const files = new Set([join(root, `dist/${entry}.js`)]);
+  const packages = new Set();
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    for (const [, path] of source.matchAll(
+      /(?:^|[;}\s])(?:import|export)\s*(?:[^"';()]*?\sfrom\s*)?["']([^"']+)["']/g
+    )) {
+      if (path.startsWith(".")) files.add(join(dirname(file), path));
+      else packages.add(path);
+    }
+  }
+  const react = [...packages].filter((name) =>
+    /^(react|react-dom|lucide-react|@radix-ui)(\/|$)/.test(name)
+  );
+  if (react.length > 0) {
+    throw new Error(
+      `exploreda/${entry} must run without React: it loads ${react.join(", ")}`
+    );
+  }
+  console.log(`${entry}: ${files.size} files, no React`);
+}
+
 const temp = mkdtempSync(join(tmpdir(), "exploreda-lean-"));
 const input = join(temp, "consumer.ts");
 const output = join(temp, "consumer.js");
