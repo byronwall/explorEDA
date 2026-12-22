@@ -107,6 +107,17 @@ line @sales x=Date y=net {
 line @sales x=Date y=net seriesSettings.net.lineWidth=4`);
     expect(paths.result.diagnostics).toEqual([]);
     expect(paths.charts).toEqual(lines.charts);
+    // A series line for one field keeps what a path set for another.
+    const both =
+      build(`line @sales x=Date y=Revenue,Units seriesSettings.Units.lineWidth=4 {
+  series Revenue lineWidth=2
+}`);
+    const two = build(`line @sales x=Date y=Revenue,Units {
+  series Units lineWidth=4
+  series Revenue lineWidth=2
+}`);
+    expect(both.result.diagnostics).toEqual([]);
+    expect(both.charts).toEqual(two.charts);
     expect(
       build(
         "line @sales x=Date y=Revenue seriesSettings.Revenue.lineWidth=wide"
