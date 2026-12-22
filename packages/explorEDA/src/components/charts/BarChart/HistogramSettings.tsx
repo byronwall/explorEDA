@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { tickStep } from "d3-array";
-import { useHeldTyping } from "@/components/settings/annotations/annotationInputs";
+import {
+  useHeldTyping,
+  useTypedValue,
+} from "@/components/settings/annotations/annotationInputs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -97,6 +100,12 @@ export function HistogramSettingsSection({
     onSettingsChange({ ...settings, histogram });
   const setBinning = (next: WidthBinning) =>
     setHistogram({ ...settings.histogram, binning: next });
+  // Typing keeps the whole grid it made, so a host that sets any part of the
+  // grid itself wins, and no field works out its edges on another grid.
+  const { type, end } = useTypedValue(JSON.stringify(width), (grid) =>
+    setBinning(JSON.parse(grid!) as WidthBinning)
+  );
+  const typeBinning = (next: WidthBinning) => type(JSON.stringify(next));
   const fit = (next: Pick<WidthBinning, "width" | "origin">) =>
     setBinning({
       mode: "width",
@@ -114,13 +123,14 @@ export function HistogramSettingsSection({
       };
   };
   const dropRange = () => {
+    end();
     range.current = undefined;
   };
   const regrid = (next: Pick<WidthBinning, "width" | "origin">) => {
     if (!width) return;
     if (!range.current) keepRange();
     const { first, last } = range.current!;
-    setBinning({
+    typeBinning({
       mode: "width",
       ...next,
       firstIndex: indexAtOrBelow(first, next.origin, next.width),
@@ -217,8 +227,9 @@ export function HistogramSettingsSection({
                     width.width
                   );
                   if (firstIndex < width.lastIndex)
-                    setBinning({ ...width, firstIndex });
+                    typeBinning({ ...width, firstIndex });
                 }}
+                onBlur={end}
               />
               <span className="text-xs text-muted-foreground">to</span>
               <NumberField
@@ -231,8 +242,9 @@ export function HistogramSettingsSection({
                     width.width
                   );
                   if (lastIndex > width.firstIndex)
-                    setBinning({ ...width, lastIndex });
+                    typeBinning({ ...width, lastIndex });
                 }}
+                onBlur={end}
               />
               <Button
                 type="button"
@@ -269,11 +281,13 @@ function LimitField({
   value,
   valid,
   onCommit,
+  onBlur,
 }: {
   label: string;
   value: number | undefined;
   valid: (value: number | undefined) => boolean;
   onCommit: (value: number | undefined) => void;
+  onBlur: () => void;
 }) {
   const typing = useHeldTyping();
   const [text, setText] = useState(value === undefined ? "" : String(value));
@@ -302,6 +316,7 @@ function LimitField({
       onBlur={() => {
         setFocused(false);
         typing.onBlur();
+        onBlur();
       }}
       onChange={(event) => {
         setText(event.target.value);
@@ -335,6 +350,10 @@ export function SpecSettingsSection({
           : { binning, ...(empty ? {} : { spec: next }) },
     });
   };
+  // Both limits together: a host that sets either one wins.
+  const { type, end } = useTypedValue(JSON.stringify(spec), (limits) =>
+    set(JSON.parse(limits) as SpecLimits)
+  );
   return (
     <section aria-label="Specification limits" className="eda-setting-section">
       <h5>Specification</h5>
@@ -351,7 +370,8 @@ export function SpecSettingsSection({
                   spec.upper === undefined ||
                   lower <= spec.upper
                 }
-                onCommit={(lower) => set({ ...spec, lower })}
+                onCommit={(lower) => type(JSON.stringify({ ...spec, lower }))}
+                onBlur={end}
               />
             </span>
           </ActionTooltip>
@@ -366,7 +386,8 @@ export function SpecSettingsSection({
                   spec.lower === undefined ||
                   upper >= spec.lower
                 }
-                onCommit={(upper) => set({ ...spec, upper })}
+                onCommit={(upper) => type(JSON.stringify({ ...spec, upper }))}
+                onBlur={end}
               />
             </span>
           </ActionTooltip>

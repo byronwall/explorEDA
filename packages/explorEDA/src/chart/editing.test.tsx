@@ -415,6 +415,228 @@ describe("editing a standalone chart", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  /** A host whose rows and callouts can grow, and that can drop the chart. */
+  function LiveHost({ onChange }: { onChange: (config: ChartConfig) => void }) {
+    const callout = (id: string, text: string) => ({
+      id,
+      type: "callout",
+      text,
+      attach: { kind: "category", value: "East" },
+      offset: { dx: 20, dy: -20 },
+    });
+    const [config, setConfig] = useState({
+      ...BAR,
+      annotations: [callout("a", "First")],
+    } as ChartConfig);
+    const [rows, setRows] = useState(SAMPLE_ROWS);
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button onClick={() => setRows([...rows, { ...rows[0]! }])}>
+          add row
+        </button>
+        <button
+          onClick={() =>
+            setConfig({
+              ...BAR,
+              annotations: [callout("a", "First"), callout("b", "Second")],
+            } as ChartConfig)
+          }
+        >
+          add callout
+        </button>
+        <button onClick={() => setShown(false)}>remove</button>
+        {shown && (
+          <ChartSettings
+            data={rows}
+            config={config}
+            onConfigChange={(next) => {
+              onChange(next);
+              setConfig(next);
+            }}
+          />
+        )}
+      </>
+    );
+  }
+  const texts = (config: unknown) =>
+    (config as { annotations: { text: string }[] }).annotations.map(
+      (item) => item.text
+    );
+  /** Opens the callout's text field and types in it, without leaving it. */
+  async function typeCallout(text: string) {
+    const tab = screen.getByRole("tab", { name: /notes|annotations/i });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    const field = (await screen.findAllByLabelText("Text"))[0]!;
+    act(() => field.focus());
+    act(() => fireEvent.change(field, { target: { value: text } }));
+    return () => screen.getAllByLabelText<HTMLInputElement>("Text")[0]!;
+  }
+
+  it("keeps text being typed when the host adds rows or callouts", async () => {
+    const onChange = vi.fn();
+    render(<LiveHost onChange={onChange} />);
+    const field = await typeCallout("Typed");
+    // Host updates that arrive on their own; no press takes the focus.
+    for (const name of ["add row", "add callout"]) {
+      act(() => screen.getByRole("button", { name }).click());
+      await settle();
+      expect(field().value).toBe("Typed");
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => field().blur());
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(texts(onChange.mock.calls[0]![0])).toEqual(["Typed", "Second"]);
+  });
+
+  /** Types in a held field, then the host sets `next` before it is left. */
+  async function typeThenHost(
+    start: ChartConfig,
+    label: string,
+    texts: string[],
+    next: ChartConfig | undefined
+  ) {
+    const onChange = vi.fn();
+    const props = { onConfigChange: onChange };
+    const { rerender } = render(
+      <ChartSettings data={SAMPLE_ROWS} config={start} {...props} />
+    );
+    const input = screen.getByRole("textbox", { name: label });
+    act(() => input.focus());
+    for (const value of texts)
+      act(() => fireEvent.change(input, { target: { value } }));
+    rerender(
+      <ChartSettings
+        data={next ? SAMPLE_ROWS : [...SAMPLE_ROWS, { ...SAMPLE_ROWS[0]! }]}
+        config={next ?? start}
+        {...props}
+      />
+    );
+    await settle();
+    act(() => screen.getByRole("textbox", { name: label }).blur());
+    await settle();
+    return onChange.mock.calls.map(
+      ([config]) => (config as { histogram: unknown }).histogram
+    );
+  }
+  type Bins = ChartConfig & {
+    histogram: { binning: { origin: number }; spec?: object };
+  };
+  const bins = (width: number, lastIndex: number, spec?: object) =>
+    ({
+      type: "bar",
+      field: "Price",
+      histogram: {
+        binning: { mode: "width", width, origin: 0, firstIndex: 0, lastIndex },
+        ...(spec ? { spec } : {}),
+      },
+    }) as Bins;
+
+  it.each([
+    ["a width", bins(10, 10), "Bin width", ["5"], bins(5, 20)],
+    [
+      "an edge between two bins",
+      bins(10, 10),
+      "Last edge",
+      ["111"],
+      bins(10, 12),
+    ],
+    [
+      "the last edge that fits",
+      bins(10, 5),
+      "First edge",
+      ["25", "90"],
+      { ...bins(10, 5), first: 2 },
+    ],
+    [
+      "a limit",
+      bins(10, 4, { lower: 10, upper: 30 }),
+      "Lower specification limit",
+      ["15"],
+      bins(10, 4, { lower: 15, upper: 30 }),
+    ],
+  ] as [string, Bins, string, string[], Bins & { first?: number }][])(
+    "keeps %s being typed over new rows",
+    async (_, start, label, texts, kept) => {
+      const binning = kept.histogram.binning;
+      expect(await typeThenHost(start, label, texts, undefined)).toEqual([
+        {
+          ...kept.histogram,
+          binning: { ...binning, firstIndex: kept.first ?? 0 },
+        },
+      ]);
+    }
+  );
+
+  it.each([
+    ["range", "Bin width", "5", bins(10, 20)],
+    ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
+    ["width", "Last edge", "111", bins(25, 4)],
+    [
+      "other limit",
+      "Lower specification limit",
+      "25",
+      bins(10, 10, { lower: 10, upper: 20 }),
+    ],
+  ] as [string, string, string, Bins & { origin?: number }][])(
+    "keeps the %s a host sets over a value being typed beside it",
+    async (_, label, text, next) => {
+      const { origin = 0, ...config } = next;
+      config.histogram.binning.origin = origin;
+      const start = bins(10, 10, { lower: 10, upper: 30 });
+      expect(await typeThenHost(start, label, [text], config)).toEqual([]);
+    }
+  );
+
+  it("reports text being typed when the host removes the chart", async () => {
+    const onChange = vi.fn();
+    render(<LiveHost onChange={onChange} />);
+    await typeCallout("Typed");
+    act(() => screen.getByRole("button", { name: "remove" }).click());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(texts(onChange.mock.calls[0]![0])).toEqual(["Typed"]);
+  });
+
+  it("keeps a host's 3D camera over a reader's move that hasn't saved", async () => {
+    const onChange = vi.fn();
+    const scatter = {
+      type: "3d-scatter",
+      xField: "Price",
+      yField: "Rating",
+      zField: "Units",
+    } as ChartConfig;
+    const preset = {
+      ...scatter,
+      cameraPosition: { x: 4, y: 7, z: 15 },
+      cameraTarget: { x: 2, y: 3, z: 0 },
+    } as ChartConfig;
+    const { container } = render(
+      <Page start={scatter} next={preset} onChange={onChange} />
+    );
+    await settle();
+    const canvas = container.querySelector("canvas")!;
+    canvas.setPointerCapture = () => {};
+    canvas.releasePointerCapture = () => {};
+    Object.defineProperty(canvas, "clientHeight", { value: 240 });
+    const saved = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 1300)));
+    const zoom = () => act(() => void fireEvent.wheel(canvas, { deltaY: 100 }));
+    // A move alone saves, a second later.
+    zoom();
+    await saved();
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // A preset within that second wins, also while the pointer is down.
+    zoom();
+    press("switch");
+    await saved();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it("reports nothing when the host turns editing on for a note", async () => {
     const onChange = vi.fn();
     const note = {
