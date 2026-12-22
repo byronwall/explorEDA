@@ -195,22 +195,26 @@ export function App({
 
   /** The last reload asked for. Each waits for the one before it. */
   const reloads = useRef<Promise<unknown>>(Promise.resolve());
+  /** Orders file reads and outside changes. */
+  const clock = useRef(0);
+  /** When the last reload began to read each file it shows. */
+  const shownReads = useRef(new Map<string, number>());
   /**
    * Reads the folder with every edit the page has made in it, and starts
    * the workspace over from that. An edit made while the folder is read is
    * saved and the folder read again. The old workspace is gone as soon as
    * the last read is in, so no edit can fall between the two. Reloads run
    * one at a time, so the last one asked for is the one that stays.
+   * `needed` is asked when its turn comes; false reads nothing.
    */
   const startOver = (
     change: { notice?: string; panel?: OpenPanel },
     path?: string,
-    before?: () => void
+    needed: () => boolean = () => true
   ) => {
-    const run = reloads.current.then(() => {
-      before?.();
-      return startOverNow(change, path);
-    });
+    const run = reloads.current.then(() =>
+      needed() ? startOverNow(change, path) : undefined
+    );
     reloads.current = run.catch(() => {});
     return run;
   };
@@ -218,8 +222,17 @@ export function App({
     change: { notice?: string; panel?: OpenPanel },
     path?: string
   ) => {
+    const reads = new Map<string, number>();
+    const timed: AppFiles = {
+      ...files,
+      read: (file) => {
+        reads.set(file, ++clock.current);
+        return files.read(file);
+      },
+    };
     const { folder, fetched } = await saver.reading(async () => {
-      const read = await readAll(files);
+      reads.clear();
+      const read = await readAll(timed);
       // Text still being typed, such as a chart's title, is an edit once
       // its field is left. The new workspace would drop the field.
       const field = document.activeElement;
@@ -227,6 +240,7 @@ export function App({
       await rendered();
       return read;
     });
+    shownReads.current = reads;
     selection.current = path ? { path, index: 0 } : selection.current;
     flushSync(() =>
       setLoaded((previous) =>
@@ -299,13 +313,27 @@ export function App({
           saver.cancel(path);
         }
       };
+      const notice = describeChange(changed, by);
+      const at = ++clock.current;
       // At once, so a write of these files that waits behind a slow save,
-      // or behind a reload still under way, never starts. Then again when
-      // the reload starts: one that just ended read these files before they
-      // changed, and its workspace took that text as what they hold.
+      // or behind a reload still under way, never starts.
       cancel();
       const read = () =>
-        startOver({ notice: describeChange(changed, by) }, undefined, cancel);
+        startOver({ notice }, undefined, () => {
+          // A reload that read these files after they changed shows them as
+          // they are, and a person may have edited them since.
+          if (
+            changed.every((file) => (shownReads.current.get(file) ?? 0) > at)
+          ) {
+            setLoaded((previous) =>
+              previous.status === "ready" ? { ...previous, notice } : previous
+            );
+            return false;
+          }
+          // Again: one that read them before took the old text as current.
+          cancel();
+          return true;
+        });
       void read()
         // A change that didn't save stays on screen, with its failure. A
         // read that failed is tried once more.

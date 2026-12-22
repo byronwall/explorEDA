@@ -317,6 +317,46 @@ row customer.region title="By region" at=0,10,12,5
     await screen.findByText("Renamed outside");
   });
 
+  it("keeps an edit to a file whose outside change an action's reload already showed", async () => {
+    const gates: Array<() => void> = [];
+    let hold = false;
+    const memory = openApp(
+      { ...shopFiles(), "extra.csv": "id,size\n1,2\n" },
+      () =>
+        hold ? new Promise<void>((resolve) => gates.push(resolve)) : undefined
+    );
+    await screen.findByText("Orders by region");
+    hold = true;
+    fireEvent.click(await button("Chart extra.csv"));
+    await waitFor(() => expect(gates.length).toBe(1));
+    const orders = memory.snapshot()["orders.eda"]!;
+    memory.editOutside(
+      "orders.eda",
+      orders.replace("Orders by region", "Renamed outside")
+    );
+    gates.shift()!();
+    await waitFor(() =>
+      expect(
+        document.querySelector(".app-row-main[aria-current]")?.textContent
+      ).toBe("Extra")
+    );
+    const analyses = screen.getByRole("navigation", { name: /^Analyses/ });
+    fireEvent.click(within(analyses).getByRole("button", { name: "Orders" }));
+    const title = await screen.findByText("Renamed outside");
+    fireEvent.mouseDown(title, { button: 0, detail: 2 });
+    const input = await screen.findByLabelText("Chart title");
+    fireEvent.change(input, { target: { value: "Renamed here" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByText("Renamed here");
+    hold = false;
+    gates.shift()?.();
+    await waitFor(
+      () => expect(memory.snapshot()["orders.eda"]).toContain("Renamed here"),
+      { timeout: 3000 }
+    );
+    expect(screen.getByText("Renamed here")).toBeTruthy();
+  });
+
   it("keeps a formula that was typed and not applied", async () => {
     openApp(shopFiles());
     fireEvent.click(await button("Duplicate Orders by region"));
