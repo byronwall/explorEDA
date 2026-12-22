@@ -799,6 +799,35 @@ describe("LandingPage routing", () => {
       );
     });
 
+    it("asks before an example replaces a file's edited analysis", async () => {
+      storeSession(undefined, undefined, 1);
+      const saved = localStorage.getItem("exploreda.saved-views.v1");
+      const fetched = vi.fn(() => new Promise(() => {}));
+      vi.stubGlobal("fetch", fetched);
+      const router = renderAt("/examples/palmer-penguins");
+
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+      expect(localStorage.getItem("exploreda.saved-views.v1")).toBe(saved);
+      expect(fetched).not.toHaveBeenCalled();
+
+      await act(() => router.navigate("/examples/palmer-penguins"));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Replace analysis" })
+      );
+      await waitFor(() => expect(fetched).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    });
+
+    it("goes from one edited example to another without asking", async () => {
+      storeSession("earthquakes-2023", undefined, 1);
+      const fetched = vi.fn(() => new Promise(() => {}));
+      vi.stubGlobal("fetch", fetched);
+      renderAt("/examples/palmer-penguins");
+      await waitFor(() => expect(fetched).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    });
+
     it("keeps the saved analysis when Back returns home", async () => {
       storeSession();
       const router = renderAt("/viewer");
