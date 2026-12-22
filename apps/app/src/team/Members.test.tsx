@@ -32,7 +32,7 @@ it("keeps the newest role when an older reload answers last", async () => {
 
   render(<Members project="shop" canManage />);
   fireEvent.click(screen.getByRole("button", { name: "Members" }));
-  reloads[0]("author");
+  reloads[0]?.("author");
   const role = await screen.findByLabelText<HTMLSelectElement>("Role for Ana");
 
   fireEvent.change(role, { target: { value: "viewer" } });
@@ -41,9 +41,9 @@ it("keeps the newest role when an older reload answers last", async () => {
   await settle();
   expect(reloads).toHaveLength(3);
 
-  reloads[2]("author");
+  reloads[2]?.("author");
   await settle();
-  reloads[1]("viewer");
+  reloads[1]?.("viewer");
   await settle();
   expect(role.value).toBe("author");
 });
