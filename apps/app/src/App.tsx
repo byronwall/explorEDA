@@ -348,7 +348,7 @@ export function App({
             previous.status === "ready"
               ? {
                   ...previous,
-                  notice: `${changed.join(", ")} changed on disk, but the folder couldn't be read again: ${error instanceof Error ? error.message : String(error)} Edits here to ${changed.length === 1 ? "that file" : "those files"} aren't saved.`,
+                  notice: `${changed.join(", ")} changed on disk, but the folder couldn't be read again: ${(error instanceof Error ? error.message : String(error)).replace(/\.?$/, ".")} Edits here to ${changed.length === 1 ? "that file" : "those files"} aren't saved.`,
                   unread: true,
                 }
               : previous
