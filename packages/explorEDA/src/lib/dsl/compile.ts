@@ -2893,12 +2893,29 @@ export function compileDocument(
     ) {
       return "unknown";
     }
+    const definition = getChartDefinition(chart.type);
+    // Each entry of a keyed record, such as a line's seriesSettings, starts
+    // from the type's defaults too. Its name may be an alias.
+    const entry = (
+      definition.entryDefaults as Record<string, unknown> | undefined
+    )?.[top];
+    if (entry && path.segments.length > 2) {
+      const name = aliases.get(path.segments[1]!) ?? path.segments[1]!;
+      path.segments[1] = name;
+      const entries = (chart as unknown as Record<string, unknown>)[top] as
+        | Record<string, unknown>
+        | undefined;
+      if (!entries || !Object.hasOwn(entries, name)) {
+        chart = {
+          ...chart,
+          [top]: { ...entries, [name]: structuredClone(entry) },
+        } as ChartSettings;
+      }
+    }
     // An optional record, such as a line's time settings, is one record;
     // the first key starts it from the type's defaults.
     const seed = (
-      getChartDefinition(chart.type).nestedDefaults as
-        | Record<string, unknown>
-        | undefined
+      definition.nestedDefaults as Record<string, unknown> | undefined
     )?.[top];
     if (
       seed &&

@@ -152,7 +152,7 @@ const HEAD_KEYS = new Set(["layout", "filters", "localFilters", "colorField"]);
 const NESTED_HINTS: Record<string, string[]> = {
   time: [
     "time.interval=day|week|month|year",
-    "time.aggregation=count|sum|average",
+    "time.aggregation=count|sum|average  sum and average need time.measureField",
     "time.measureField=<field>",
     "time.splitField=<field>  one line per value",
     "time.display=line|area|stacked-area",
@@ -162,7 +162,7 @@ const NESTED_HINTS: Record<string, string[]> = {
   style: ["style.titleSize=", "style.titleWeight=", "style.subtitleSize="],
   facet: [
     "facet.enabled=true|false",
-    "facet.type=wrap|grid",
+    "facet.type=wrap|grid  grid needs facet.columnVariable, wrap needs facet.columnCount",
     "facet.rowVariable=<field>",
     "facet.columnVariable=<field>  grid only",
     "facet.columnCount=  wrap only",
@@ -176,11 +176,13 @@ function nestedKeys(key: string, value: unknown, prefix = key): string[] {
   }
   return Object.entries(value as Record<string, unknown>).flatMap(
     ([name, item]) =>
-      item && typeof item === "object" && !Array.isArray(item)
-        ? nestedKeys(name, item, `${prefix}.${name}`)
-        : [
-            `${prefix}.${name}=${item === undefined ? "" : JSON.stringify(item).replace(/^"|"$/g, "")}`,
-          ]
+      Array.isArray(item)
+        ? [`${prefix}.${name}[]=`]
+        : item && typeof item === "object"
+          ? nestedKeys(name, item, `${prefix}.${name}`)
+          : [
+              `${prefix}.${name}=${item === undefined ? "" : JSON.stringify(item).replace(/^"|"$/g, "")}`,
+            ]
   );
 }
 

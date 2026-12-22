@@ -69,6 +69,21 @@ describe("annotations", () => {
     expect(rebuilt.settings.charts).toEqual(result.settings.charts);
   });
 
+  it("keeps a date line's value when no date text can hold it", () => {
+    const { result } = build("line @sales x=Date y=Revenue {\n  rule x=0\n}");
+    const [chart] = result.settings.charts as SavedChartSettings[];
+    for (const value of [Date.UTC(2024, 5, 1), 1717200000000.5, 9e15, -1e14]) {
+      const annotations = [{ ...chart!.annotations![0]!, value }];
+      const settings = {
+        ...result.settings,
+        charts: [{ ...chart!, annotations }],
+      } as typeof result.settings;
+      const { text } = exportDocument(settings, { rows });
+      const [back] = compileDocument(text, { rows }).settings.charts;
+      expect(back!.annotations, text).toEqual(annotations);
+    }
+  });
+
   it("names a bad annotation line and builds the chart", () => {
     const { result, charts } = build(`scatter x=Units y=Revenue {
   rule z=4
@@ -83,6 +98,33 @@ describe("annotations", () => {
 });
 
 describe("lists of records", () => {
+  it("sets one series setting by its path, by field or alias", () => {
+    const lines = build(`net=Revenue
+line @sales x=Date y=net {
+  series net lineWidth=4
+}`);
+    const paths = build(`net=Revenue
+line @sales x=Date y=net seriesSettings.net.lineWidth=4`);
+    expect(paths.result.diagnostics).toEqual([]);
+    expect(paths.charts).toEqual(lines.charts);
+    // A series line for one field keeps what a path set for another.
+    const both =
+      build(`line @sales x=Date y=Revenue,Units seriesSettings.Units.lineWidth=4 {
+  series Revenue lineWidth=2
+}`);
+    const two = build(`line @sales x=Date y=Revenue,Units {
+  series Units lineWidth=4
+  series Revenue lineWidth=2
+}`);
+    expect(both.result.diagnostics).toEqual([]);
+    expect(both.charts).toEqual(two.charts);
+    expect(
+      build(
+        "line @sales x=Date y=Revenue seriesSettings.Revenue.lineWidth=wide"
+      ).result.diagnostics
+    ).toHaveLength(1);
+  });
+
   it("writes columns, values, and axes as child lines and reads them back", () => {
     const { result, again } = build(`table @orders {
   column Revenue width=140

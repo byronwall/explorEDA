@@ -198,10 +198,13 @@ export function lowerListChild(
   const full = { ...child.defaults(record), ...record };
   if (!started.has(child.key)) {
     started.add(child.key);
-    chart[child.key] = child.keyed ? {} : [];
+    // A keyed record keeps what a dotted path, such as
+    // seriesSettings.Units.lineWidth=4, set on the chart's own line.
+    chart[child.key] = child.keyed ? { ...(chart[child.key] as Record_) } : [];
   }
   if (child.keyed) {
-    (chart[child.key] as Record_)[name] = full;
+    const records = chart[child.key] as Record_;
+    records[name] = { ...full, ...(records[name] as Record_), ...record };
   } else {
     (chart[child.key] as Record_[]).push(full);
   }

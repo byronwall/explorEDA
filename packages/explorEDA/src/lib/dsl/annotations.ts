@@ -61,16 +61,25 @@ function naturalIds(annotations: ChartAnnotation[], chartId: string) {
   });
 }
 
+/** The last timestamp a Date can hold, on either side of 1970. */
+const MAX_DATE = 8.64e15;
+
 /** A timestamp as ISO text, without a time at midnight UTC. */
-export function dateText(ms: number): string {
+function dateText(ms: number): string {
   const iso = new Date(ms).toISOString();
   return iso.endsWith("T00:00:00.000Z")
     ? iso.slice(0, 10)
     : iso.replace(/\.000Z$/, "Z");
 }
 
-function axisValue(value: number, date: boolean): string {
-  return date && Number.isFinite(value) ? dateText(value) : String(value);
+/**
+ * A value on an axis: ISO text on a date axis, or the plain number when that
+ * text would not read back as it, such as a year past 275760.
+ */
+export function axisValue(value: number, date: boolean): string {
+  const text =
+    date && Math.abs(value) <= MAX_DATE ? dateText(value) : String(value);
+  return readNumber(text) === value ? text : String(value);
 }
 
 /** One side of `Field:value`, quoted when it holds a colon or a backslash. */

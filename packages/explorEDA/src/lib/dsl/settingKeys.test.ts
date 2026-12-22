@@ -218,6 +218,18 @@ describe("dashboard text coverage", () => {
     }
   });
 
+  it("names each new chart that opening the text would skip", () => {
+    for (const { type, createDefaultSettings } of chartRegistry.getAll()) {
+      const layout = { x: 0, y: 0, w: 6, h: 4 };
+      const chart = {
+        ...createDefaultSettings(layout, "Region"),
+        id: "new",
+      } as SavedChartSettings;
+      const { text, omitted, rebuilt } = roundTrip(dashboard([chart]));
+      expect(omitted, text).toHaveLength(rebuilt.charts.length ? 0 : 1);
+    }
+  });
+
   it("rebuilds a scatter that plots and selects rows by sequence", () => {
     const chart = {
       ...defaults("scatter"),
