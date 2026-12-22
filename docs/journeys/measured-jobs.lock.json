@@ -1,0 +1,28 @@
+{
+  "map": "docs/journeys/measured-jobs.yaml",
+  "stamped": "2026-12-22T05:46:45+00:00",
+  "map_hash": "d03a9ba0fac3e0d0c9f6154afceb2a66c70682578deecaabcca5ff73d8308431",
+  "commit": "71066df89029ac60980380b2ee56dbead44e3222",
+  "files": {
+    "apps/demo/src/SavedViewTabs.tsx": "d2e7ed0418a3874c7b764b9cf4336a426664b0a2896492054e1a0745b567d185",
+    "apps/demo/src/demos/analyses/shop.ts": "cc7bfcbbb8527e2f5dd45ddd333e0e2da25cd176946bcd882e9114a49ff51a2d",
+    "packages/explorEDA/src/components/ActiveFilterStatus.tsx": "91e8bb2aa60c00bfb1e24689589a867ee7081b84fcabf3deda983b5b9bf42bfc",
+    "packages/explorEDA/src/components/ChartSettingsContent.tsx": "883acbae526aa66622b5e694e64da0d231c86450b3fa54a21fd079048efe6835",
+    "packages/explorEDA/src/components/ComboBox.tsx": "208fb640127adcc0dc0c24976b50c90c17fb7fe2bb18122a909f66adc51d1069",
+    "packages/explorEDA/src/components/PlotChartPanel.tsx": "faa880a08c3f24c3081dcad47cd166ea6bc94f5982b9a2b4fbe2a7afd31282e6",
+    "packages/explorEDA/src/components/PlotManager.tsx": "428d1f7f7349792922a42bc3e9e1a4920b03776814eda596830e0094dbe87771",
+    "packages/explorEDA/src/components/WorkspaceFilterEditor.tsx": "d32d9afc621514fdb8ed3ade390854c2148284ecbfdbf0aac8823b7756ecde5a",
+    "packages/explorEDA/src/components/charts/BoxPlot/BoxPlot.tsx": "27de992571fa6969b29f43a865b3ef3c1cc91ef146f3f24ec8c24a6ce8594edb",
+    "packages/explorEDA/src/components/charts/BoxPlot/BoxPlotSettingsPanel.tsx": "96b37c76fe56337fe7047678c311c8e031c23c94039141e4d61349b15b8bcd85",
+    "packages/explorEDA/src/components/charts/DataTable/DataTable.tsx": "9c878c8c9962be046c42c661e8dfe3cd73d87407984021047f0cf1991bbdb38d",
+    "packages/explorEDA/src/components/charts/DataTable/DataTableBody.tsx": "e886bf79728ea8ba891611036e1a0307b6b619851ab065c0a89ff673f8f0c53d",
+    "packages/explorEDA/src/components/charts/DataTable/DataTableHeader.tsx": "2eef148e040fd012fe59a23fc860d8fffda727749fccec3e10caba222d2a7ea3",
+    "packages/explorEDA/src/components/charts/DataTable/DataTableToolbar.tsx": "796ee9b31452dcbe818c6fc0c24717d3858285309029e59b579761837e403c4c",
+    "packages/explorEDA/src/components/charts/MetricCard/MetricCard.tsx": "df07e3d131dfc986c3f06a3c603690e6f2fed98923d7d7038b0b6388d14e9cd5",
+    "packages/explorEDA/src/components/charts/RowChart/RowChart.tsx": "4a4c973224e46c8566a82317d4200e34c306495a03453338850fa4aa16b85413",
+    "packages/explorEDA/src/components/plot/ChartCreationButtons.tsx": "c53974ee249f42fd69915a710a300fcf49ed80482da27c93807a981dbafbf3c2",
+    "packages/explorEDA/src/components/settings/LabelsSettingsTab.tsx": "0b67fb2e4a2b5e786bd78fc50c103572bba1edb7ba962f1faa209409c32cae6a",
+    "packages/explorEDA/src/index.css": "d4105309d663194be46a26d06404d25eb0f6e04bf41bf78d2387536d48448afc"
+  },
+  "proposals": {}
+}
