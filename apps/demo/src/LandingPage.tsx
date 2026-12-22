@@ -219,6 +219,19 @@ export function LandingPage() {
     [dropTableLoad]
   );
   const [restoreFailed, setRestoreFailed] = useState(false);
+  // What the person chose to open, while the page asks about the edited
+  // analysis it would replace.
+  const [replacement, setReplacement] = useState<{
+    kind: "analysis" | "project";
+    open: () => void;
+  }>();
+  const openOver = (kind: "analysis" | "project", open: () => void) => {
+    const saved = readSavedViewsSessionResult(
+      kind === "project" ? PROJECT_STORAGE_KEY : STORAGE_KEY
+    ).session;
+    if (saved && saved.history.length > 1) setReplacement({ kind, open });
+    else open();
+  };
   const [analysisJson, setAnalysisJson] = useState("");
   const [analysisJsonError, setAnalysisJsonError] = useState<string | null>(
     null
@@ -437,38 +450,42 @@ export function LandingPage() {
   const openImported = (
     rows: DatumObject[],
     savedData?: SavedDataStructure,
-    fieldTypes?: Record<string, DeclaredFieldType>
-  ) => {
-    setRestoreFailed(false);
-    // A new source starts a new saved analysis.
-    clearStoredSession();
-    setWorkspace({ kind: "rows", rows, fieldTypes, savedData });
-    setLoadError(null);
-    navigate(VIEWER_PATH);
-  };
+    fieldTypes?: Record<string, DeclaredFieldType>,
+    notes: string[] = []
+  ) =>
+    openOver("analysis", () => {
+      setRestoreFailed(false);
+      // A new source starts a new saved analysis.
+      clearStoredSession();
+      setWorkspace({ kind: "rows", rows, fieldTypes, savedData });
+      setLoadError(null);
+      navigate(VIEWER_PATH);
+      if (notes.length > 0) toast(notes.join(" "));
+    });
 
-  const handleTableImport = (table: TableFile) => {
-    openImported(table.rows as DatumObject[], undefined, table.fieldTypes);
-    if (table.notes.length > 0) toast(table.notes.join(" "));
-  };
+  const handleTableImport = (table: TableFile) =>
+    openImported(
+      table.rows as DatumObject[],
+      undefined,
+      table.fieldTypes,
+      table.notes
+    );
 
   // A project file keeps its own saved session beside the single-table one.
-  const handleProjectImport = (file: AnalysisProjectFile) => {
-    setRestoreFailed(false);
-    setAnalysisJsonError(null);
-    setLoadError(null);
-    openSession(projectSession(file));
-    navigate(PROJECT_VIEWER_PATH);
-  };
+  const handleProjectImport = (file: AnalysisProjectFile, focus?: string) =>
+    openOver("project", () => {
+      setSchemaFocus(focus);
+      setRestoreFailed(false);
+      setAnalysisJsonError(null);
+      setLoadError(null);
+      openSession(projectSession(file));
+      navigate(PROJECT_VIEWER_PATH);
+    });
 
   // Add source in a single-table workspace opens it as a project, with the
   // new table selected in the Schema diagram. The single-table session stays
   // saved and restorable.
   const [schemaFocus, setSchemaFocus] = useState<string>();
-  const openPromotedProject = (file: AnalysisProjectFile, sourceId: string) => {
-    setSchemaFocus(sourceId);
-    handleProjectImport(file);
-  };
 
   const handleAnalysisJson = () => {
     try {
@@ -788,7 +805,7 @@ export function LandingPage() {
                     fieldTypes={workspace.fieldTypes}
                     initialSettings={workspace.savedData}
                     viewName="Analysis"
-                    onPromoteToProject={openPromotedProject}
+                    onPromoteToProject={handleProjectImport}
                   />
                 ) : workspace?.kind === "example" ? (
                   <SavedViewsWorkspace
@@ -805,13 +822,23 @@ export function LandingPage() {
                     exampleId={workspace.example.id}
                     tablesFromExample={Boolean(workspace.example.analysis)}
                     initialTab={initialTab}
-                    onPromoteToProject={openPromotedProject}
+                    onPromoteToProject={handleProjectImport}
                   />
                 ) : null}
               </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
+        {replacement && (
+          <ReplaceDialog
+            kind={replacement.kind}
+            onCancel={() => setReplacement(undefined)}
+            onReplace={() => {
+              setReplacement(undefined);
+              replacement.open();
+            }}
+          />
+        )}
         {isLoading && (
           <div
             className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center"
@@ -827,6 +854,45 @@ export function LandingPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Asks before opening data drops an analysis the person has edited. */
+function ReplaceDialog({
+  kind,
+  onCancel,
+  onReplace,
+}: {
+  kind: "analysis" | "project";
+  onCancel: () => void;
+  onReplace: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="replace-heading"
+      aria-describedby="replace-text"
+      onClose={onCancel}
+      className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/40"
+    >
+      <h2 id="replace-heading" className="font-semibold">
+        Replace your last {kind}?
+      </h2>
+      <p id="replace-text" className="mt-1.5 text-sm text-muted-foreground">
+        This browser keeps one, so your changes to it would be lost. To keep
+        them, cancel, reopen it, and export it first.
+      </p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="destructive" size="sm" onClick={onReplace}>
+          Replace {kind}
+        </Button>
+      </div>
+    </dialog>
   );
 }
 
