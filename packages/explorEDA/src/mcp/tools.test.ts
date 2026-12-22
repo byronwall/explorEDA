@@ -344,6 +344,20 @@ describe("MCP tools", () => {
     ] as const) {
       expect((await summarize(codes, { query: "d", where })).rows).toBe(count);
     }
+    // A boolean column has no spelling to ask for, and a code reads as 7.
+    const flags = memoryProjectFiles({
+      "exploreda.eda": "source @d path=d.csv\n",
+      "d.csv": "paid,code\nTRUE,007\nFALSE,008\nTRUE,009\n",
+    });
+    for (const [where, count] of [
+      ["d.paid = TRUE", 2],
+      ['d.paid = "TRUE"', 2],
+      ["d.paid != true", 1],
+      ["d.code = 7", 1],
+      ['d.code = "7"', 0],
+    ] as const) {
+      expect((await summarize(flags, { query: "d", where })).rows).toBe(count);
+    }
     await expect(
       summarize(shop(), { query: "order-lines", measure: "orders.channel" })
     ).rejects.toThrow(/has no numbers/);

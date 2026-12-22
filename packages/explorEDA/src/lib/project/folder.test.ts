@@ -431,6 +431,39 @@ describe("project files", () => {
     expect(parseCsv(text)).toEqual(readTableText(text).rows);
   });
 
+  it("finds TRUE and the number 7 in saved filters and selections", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @d path=d.csv
+
+query @paid "Paid" glyph=◆ {
+  source d
+  filter @f d.paid = TRUE
+}
+
+query @seven "Seven" glyph=◆ {
+  source d
+  filter @f d.code = 7
+}
+`,
+        "d.csv": "id,paid,code\n1,TRUE,007\n2,FALSE,008\n3,TRUE,009\n",
+        "v.eda":
+          "eda query=d\nrow d.id select.d.paid=TRUE\nrow d.paid select.d.code=7\n",
+      })
+    );
+    expect(folder.problems).toEqual([]);
+    const count = (id: string) =>
+      evaluateAnalysisQuery(folder.project, folder.tables, id).rows.length;
+    expect([count("paid"), count("seven")]).toEqual([2, 1]);
+    expect(
+      folder.analyses[0]!.result.views[0]!.settings!.charts.map(
+        (chart) => chart.filters
+      )
+    ).toMatchObject([[{ values: [true] }], [{ values: ["007"] }]]);
+  });
+
   it("leaves a column its own name when a repeated header needs one", () => {
     expect(parseCsv("Value,Value,Value_2\n2,20,200\n")).toEqual([
       { Value: 2, Value_3: 20, Value_2: 200 },

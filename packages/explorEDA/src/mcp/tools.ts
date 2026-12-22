@@ -15,11 +15,9 @@ import {
   formatDsl,
   type DslDiagnostic,
 } from "@/lib/dsl";
-import {
-  comparable,
-  evaluateAnalysisQuery,
-} from "@/lib/analysis/evaluateProject";
-import type { AnalysisScalar } from "@/types/AnalysisProject";
+import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import { equalsWritten } from "@/lib/valueParsing";
+import type { datum } from "@/types/ChartTypes";
 import { COMMON_WORDS } from "@/lib/dsl/schema";
 import { AGGREGATIONS, isAggregation, reduceNumbers } from "@/lib/aggregates";
 import {
@@ -687,21 +685,9 @@ export async function fields(
   };
 }
 
-/**
- * Text as written, or the number or boolean a query's filter reads it as. A
- * quoted value is text only, so "12.0" is not the label 12.
- */
-function equals(cell: unknown, text: string, quoted: boolean) {
-  if (String(cell) === text) return true;
-  if (quoted || text === "") return false;
-  const value =
-    text === "true" || text === "false" ? text === "true" : Number(text);
-  return comparable(cell as AnalysisScalar, value) === value;
-}
-
 const COMPARE = {
-  "=": equals,
-  "!=": (a: unknown, b: string, quoted: boolean) => !equals(a, b, quoted),
+  "=": equalsWritten,
+  "!=": (a: datum, b: string, quoted: boolean) => !equalsWritten(a, b, quoted),
   ">": (a: unknown, b: unknown) => Number(a) > Number(b),
   ">=": (a: unknown, b: unknown) => Number(a) >= Number(b),
   "<": (a: unknown, b: unknown) => Number(a) < Number(b),

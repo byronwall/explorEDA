@@ -46,7 +46,11 @@ import {
   type FindingDefinition,
   type MetricFinding,
 } from "@/lib/notebook/findings";
-import { isMissingValue, parseDateText } from "@/lib/valueParsing";
+import {
+  equalsWritten,
+  isMissingValue,
+  parseDateText,
+} from "@/lib/valueParsing";
 import { parsePath, setPath } from "./paths";
 import { canonicalPattern } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { settingWords } from "./schema";
@@ -2264,6 +2268,14 @@ export function compileDocument(
       }
       if (present.has(text)) {
         values.push(present.get(text)!);
+        continue;
+      }
+      // TRUE finds the boolean true, and 7 finds the code 007.
+      const same = [...present.values()].filter((raw) =>
+        equalsWritten(raw, text, quoted)
+      );
+      if (same.length) {
+        values.push(...same);
         continue;
       }
       const near = closestName(text, present.keys());

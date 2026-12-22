@@ -1,9 +1,8 @@
 import { reduceNumbers } from "@/lib/aggregates";
 import {
+  comparable,
   isDateText,
   numericExclusionReason,
-  isNumericValue,
-  parseBoolean,
   parseNumber,
 } from "@/lib/valueParsing";
 import { Calculator } from "@/lib/calculations/engine/Calculator";
@@ -710,18 +709,6 @@ function calculateFrame(
       },
     ],
   };
-}
-
-/**
- * A cell as a filter compares it with `value`. One text cell makes a CSV
- * column text, so its numbers and booleans still compare as what they read as.
- */
-export function comparable(cell: AnalysisScalar, value: AnalysisScalar) {
-  if (typeof cell !== "string") return cell;
-  if (typeof value === "number" && isNumericValue(cell))
-    return parseNumber(cell);
-  if (typeof value === "boolean") return parseBoolean(cell) ?? cell;
-  return cell;
 }
 
 function filterFrame(
