@@ -106,9 +106,9 @@ it.each([600, 1200])(
     await waitFor(() =>
       expect(onStateChange.mock.lastCall?.[0].charts).toHaveLength(3)
     );
-    const first = onStateChange.mock.calls.find(
-      ([saved]) => saved.charts.length === 3
-    )![0];
+    // One change, so one Undo takes back the copy and the moves it made.
+    const first = onStateChange.mock.calls[0]![0];
+    expect(first.charts).toHaveLength(3);
     expect(
       first.charts.map((chart: { layout: object }) => chart.layout)
     ).toEqual([

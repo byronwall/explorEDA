@@ -423,7 +423,11 @@ interface DataLayerState<T extends DatumObject> extends DataLayerProps<T> {
 
   // Chart state
   charts: ChartSettings[];
-  addChart: (chart: Omit<ChartSettings, "id">) => void;
+  /** Adds a chart, and moves others out of its way in the same change. */
+  addChart: (
+    chart: Omit<ChartSettings, "id">,
+    moved?: Record<string, ChartLayout>
+  ) => void;
   removeChart: (chart: ChartSettings) => void;
   removeAllCharts: () => void;
   updateChart: (id: string, settings: Partial<ChartSettings>) => void;
@@ -1104,7 +1108,7 @@ const createDataLayerStore = <T extends DatumObject>(
         );
       },
 
-      addChart: (chartSettings) => {
+      addChart: (chartSettings, moved = {}) => {
         const { crossfilterWrapper } = get();
         const newChart = {
           ...chartSettings,
@@ -1113,7 +1117,12 @@ const createDataLayerStore = <T extends DatumObject>(
 
         crossfilterWrapper.addChart(newChart);
         set((state) => ({
-          charts: [...state.charts, newChart],
+          charts: [
+            ...state.charts.map((chart) =>
+              moved[chart.id] ? { ...chart, layout: moved[chart.id]! } : chart
+            ),
+            newChart,
+          ],
           liveItems: crossfilterWrapper.getAllData(),
         }));
       },

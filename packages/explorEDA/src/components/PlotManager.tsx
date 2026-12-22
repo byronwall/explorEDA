@@ -149,7 +149,6 @@ export function PlotManager({
 } = {}) {
   const charts = useDataLayer((state) => state.charts);
   const addChart = useDataLayer((state) => state.addChart);
-  const updateChartLayouts = useDataLayer((state) => state.updateChartLayouts);
   const removeChart = useDataLayer((state) => state.removeChart);
   const openDetails = useChartDetailsStore((state) => state.open);
   const removeAllCharts = useDataLayer((state) => state.removeAllCharts);
@@ -1077,18 +1076,18 @@ export function PlotManager({
                           // The grid moves charts that overlap, but only on
                           // screen in a narrow window. Place the copy first,
                           // so the saved layout has no overlap.
+                          const copyId = crypto.randomUUID();
                           const placed = compactChartLayouts({
                             ...grid.current,
                             charts: [
                               ...grid.current.charts,
-                              { ...chart, id: "copy" },
+                              { ...chart, id: copyId },
                             ],
                           }).charts.map(({ id, layout }) => [id, layout]);
-                          const { copy, ...others } =
+                          const { [copyId]: layout, ...others } =
                             Object.fromEntries(placed);
                           const { id: _id, ...settings } = chart;
-                          updateChartLayouts(others);
-                          addChart({ ...settings, layout: copy });
+                          addChart({ ...settings, layout: layout! }, others);
                         }}
                         width={size.width}
                         height={size.height}
