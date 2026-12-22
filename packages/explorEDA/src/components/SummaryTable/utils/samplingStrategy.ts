@@ -37,24 +37,3 @@ export function sampleData(
 
   return Object.fromEntries(shuffled.slice(0, sampleSize));
 }
-
-export function estimateStatisticalSignificance(
-  sampleSize: number,
-  populationSize: number
-): {
-  marginOfError: number;
-  confidenceInterval: [number, number];
-} {
-  // Using standard error formula for finite populations
-  const z = 1.96; // z-score for 95% confidence level
-  const p = 0.5; // assuming maximum variance
-  const marginOfError =
-    z *
-    Math.sqrt((p * (1 - p)) / sampleSize) *
-    Math.sqrt((populationSize - sampleSize) / (populationSize - 1));
-
-  return {
-    marginOfError,
-    confidenceInterval: [0.5 - marginOfError, 0.5 + marginOfError],
-  };
-}

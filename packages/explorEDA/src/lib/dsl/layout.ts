@@ -34,11 +34,6 @@ export interface LayoutProblem {
 const ROW_HEAD = /^(\d+):$/;
 const CELL = /^(?:"((?:[^"\\]|\\.)*)"|([^\s":]+))(?::(\d+))?$/;
 
-/** True for a word that starts a layout line, such as `5:`. */
-export function isLayoutRow(keyword: string) {
-  return ROW_HEAD.test(keyword);
-}
-
 /** Reads the lines of a `layout` block. */
 export function parseLayout(
   layout: DslDeclaration,

@@ -37,12 +37,6 @@ export const SURFACES = {
   "surface:filter-chips": "Filter bar",
 } as const;
 
-export type FlowTarget = keyof typeof FLOWS;
-export type SurfaceTarget = keyof typeof SURFACES;
-
-/** A chart type a page covers, written as its coverage feature id. */
-export type ChartTarget = `chart:${string}`;
-
 export type DocsTarget = string;
 
 /** Every target the docs must cover, given the registered chart types. */

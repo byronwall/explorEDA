@@ -53,10 +53,3 @@ export type SchemaSelection =
   | { kind: "relationship"; edgeId: string }
   | { kind: "proposal"; from: SchemaEndpoint; to: SchemaEndpoint }
   | { kind: "suggestion"; id: string };
-
-export function sameSelection(
-  a: SchemaSelection | undefined,
-  b: SchemaSelection | undefined
-) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}

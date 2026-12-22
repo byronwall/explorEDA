@@ -31,8 +31,6 @@ export interface ColorContext {
   dark: boolean;
 }
 
-export const LIGHT_COMPACT: ColorContext = { themeId: "compact", dark: false };
-
 export function themePaletteId(themeId: WorkspaceThemeId) {
   return THEME_PALETTES[themeId];
 }

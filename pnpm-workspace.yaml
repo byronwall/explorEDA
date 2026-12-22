@@ -10,6 +10,3 @@ minimumReleaseAgeExclude:
   - "@uwdata/flechette@2.7.0"
   - "@uwdata/wk-geojson@0.0.1"
   - "@draftably/runtime@0.13.0"
-
-patchedDependencies:
-  use-custom-compare@1.4.0: packages/explorEDA/patches/use-custom-compare@1.4.0.patch

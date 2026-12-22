@@ -634,8 +634,6 @@ export function liveExampleHeight(spec: LiveExampleSpec) {
   return rows * rowHeight + containerPadding * 2 + (spec.chrome ? 100 : 0);
 }
 
-export type LiveExampleId = keyof typeof liveExamples;
-
 export function findLiveExample(id: string): LiveExampleSpec | undefined {
   return (liveExamples as Record<string, LiveExampleSpec>)[id];
 }

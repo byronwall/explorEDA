@@ -62,8 +62,3 @@ export interface PivotTableData {
   /** Each column across every row, and the grand total. */
   totals?: { cells: PivotCell[]; total?: PivotCell[] };
 }
-
-export interface FilterState {
-  field: string;
-  values: Set<string | number>;
-}

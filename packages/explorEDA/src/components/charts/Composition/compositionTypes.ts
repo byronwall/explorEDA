@@ -107,8 +107,6 @@ export interface LegendItem {
 
 export type LegendPart = "main" | "muted" | "band" | "median" | "missing";
 
-export type CompositionElementKind = CompositionElement["kind"];
-
 interface ElementBase {
   id: string;
   /** The layer name the inspector lists. */

@@ -1838,13 +1838,6 @@ export function getFeatureGapCount(featureId: CoverageFeatureId): number {
   return feature?.gaps?.length ?? 0;
 }
 
-export function getOpenGapCount(): number {
-  return typedCoverageFeatures.reduce(
-    (total, feature) => total + (feature.gaps?.length ?? 0),
-    0
-  );
-}
-
 export function findCoverageErrors(
   manifest: readonly ExampleCoverage[] = exampleCoverage,
   knownExampleIds: readonly string[] = examples.map(({ id }) => id)

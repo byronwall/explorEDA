@@ -756,15 +756,6 @@ export function planChartMargin({
   };
 }
 
-export function axisGuides(plan: ChartAxesPlan): AxisGuide[] {
-  return [
-    ...plan.x.gridGuides,
-    ...plan.y.gridGuides,
-    ...plan.x.guides,
-    ...plan.y.guides,
-  ];
-}
-
 export function findAxisGuide(plan: ChartAxesPlan, id: string) {
   for (const axis of [plan.x, plan.y]) {
     const guide =

@@ -1,12 +1,20 @@
 import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import { categoryLabel, categoryValue } from "@/lib/categories";
-import { finiteNumber, finiteNumbers, isMissingValue } from "@/lib/valueParsing";
+import {
+  finiteNumber,
+  finiteNumbers,
+  isMissingValue,
+} from "@/lib/valueParsing";
 import { useColorScales } from "@/hooks/useColorScales";
 import { IdType } from "@/providers/DataLayerProvider";
 import { useMemo } from "react";
 import { useGetColumnDataForIds } from "../useGetColumnData";
 import { useGetLiveData, useGetLiveIds } from "../useGetLiveData";
-import { jitter, JITTER_SHARE, type ScatterCategory } from "../ScatterPlot/scatterAxis";
+import {
+  jitter,
+  JITTER_SHARE,
+  type ScatterCategory,
+} from "../ScatterPlot/scatterAxis";
 import { datum } from "@/types/ChartTypes";
 import { ThreeDScatterSettings } from "./types";
 
@@ -63,11 +71,6 @@ export function toCube(value: number, [min, max]: Domain) {
   return max > min
     ? ((value - min) / (max - min)) * 2 * CUBE_HALF - CUBE_HALF
     : 0;
-}
-
-/** Maps a cube position back to a value on the axis. */
-export function fromCube(position: number, [min, max]: Domain) {
-  return min + ((position + CUBE_HALF) / (2 * CUBE_HALF)) * (max - min);
 }
 
 const labelOrder = new Intl.Collator(undefined, { numeric: true });

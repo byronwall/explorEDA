@@ -47,16 +47,3 @@ export function inSpecRegion(
 export function chartSpec(chart: object): SpecLimits | undefined {
   return (chart as { histogram?: { spec?: SpecLimits } }).histogram?.spec;
 }
-
-/** Why limits are unusable: non-finite, or lower above upper. */
-export function specProblem(limits: SpecLimits) {
-  const { lower, upper } = limits;
-  if (
-    (lower !== undefined && !Number.isFinite(lower)) ||
-    (upper !== undefined && !Number.isFinite(upper))
-  )
-    return "Limits must be finite numbers.";
-  if (lower !== undefined && upper !== undefined && lower > upper)
-    return "The lower limit is above the upper limit.";
-  return undefined;
-}

@@ -8,10 +8,7 @@ import {
   WrapFacetSettings,
 } from "@/types/ChartTypes";
 import { Filter } from "@/types/FilterTypes";
-import { DataTableSettings } from "@/components/charts/DataTable/definition";
-import { PivotTableSettings } from "@/components/charts/PivotTable/definition";
 import { ScatterPlotSettings } from "@/components/charts/ScatterPlot/definition";
-import { SummaryTableSettings } from "@/components/charts/SummaryTable/definition";
 
 /**
  * Every new chart spreads these defaults, so its axes, margin, facet, layout,
@@ -73,14 +70,6 @@ export const DEFAULT_CHART_SETTINGS: Omit<BaseChartSettings, "id"> = frozen({
   filters: [] as Filter[],
 });
 
-export const DEFAULT_PIVOT_SETTINGS: Omit<PivotTableSettings, "id"> = frozen({
-  ...DEFAULT_CHART_SETTINGS,
-  type: "pivot",
-  rowFields: [],
-  columnField: "",
-  valueFields: [],
-});
-
 export const DEFAULT_ROW_SETTINGS: Omit<RowChartSettings, "id"> = frozen({
   ...DEFAULT_CHART_SETTINGS,
   type: "row",
@@ -101,25 +90,6 @@ export const DEFAULT_SCATTER_SETTINGS: Omit<ScatterPlotSettings, "id"> = frozen(
     filters: [],
   }
 );
-
-export const DEFAULT_SUMMARY_SETTINGS: Omit<SummaryTableSettings, "id"> =
-  frozen({
-    ...DEFAULT_CHART_SETTINGS,
-    type: "summary",
-    title: "Data Summary",
-    layout: { x: 0, y: 0, w: 12, h: 8 },
-  });
-
-export const DEFAULT_DATA_TABLE_SETTINGS: Omit<DataTableSettings, "id"> =
-  frozen({
-    ...DEFAULT_CHART_SETTINGS,
-    type: "data-table",
-    columns: [],
-
-    sortDirection: "asc",
-    filters: [] as Filter[],
-    globalSearch: "",
-  });
 
 export function mergeWithDefaultSettings<T extends ChartSettings>(
   settings: T
