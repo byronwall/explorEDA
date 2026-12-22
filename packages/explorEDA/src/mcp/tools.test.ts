@@ -323,6 +323,15 @@ describe("MCP tools", () => {
       where: "orders.channel = 'Web'",
     });
     expect(web.rows).toBeGreaterThan(0);
+    // One text cell makes the column text; its numbers still compare.
+    const mixed = await summarize(
+      memoryProjectFiles({
+        "exploreda.eda": "source @d path=d.csv\n",
+        "d.csv": "Hours\n29.0\nn/a?\n30.5\n",
+      }),
+      { query: "d", where: "d.Hours = 29" }
+    );
+    expect(mixed.rows).toBe(1);
     await expect(
       summarize(shop(), { query: "order-lines", measure: "orders.channel" })
     ).rejects.toThrow(/has no numbers/);

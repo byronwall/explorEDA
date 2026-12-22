@@ -15,7 +15,11 @@ import {
   formatDsl,
   type DslDiagnostic,
 } from "@/lib/dsl";
-import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import {
+  comparable,
+  evaluateAnalysisQuery,
+} from "@/lib/analysis/evaluateProject";
+import type { AnalysisScalar } from "@/types/AnalysisProject";
 import { COMMON_WORDS } from "@/lib/dsl/schema";
 import { AGGREGATIONS, isAggregation, reduceNumbers } from "@/lib/aggregates";
 import {
@@ -683,9 +687,18 @@ export async function fields(
   };
 }
 
+/** Text as written, or the number or boolean a query's filter reads it as. */
+function equals(cell: unknown, text: unknown) {
+  if (String(cell) === String(text)) return true;
+  if (text === "") return false;
+  const value =
+    text === "true" || text === "false" ? text === "true" : Number(text);
+  return comparable(cell as AnalysisScalar, value) === value;
+}
+
 const COMPARE = {
-  "=": (a: unknown, b: unknown) => String(a) === String(b),
-  "!=": (a: unknown, b: unknown) => String(a) !== String(b),
+  "=": equals,
+  "!=": (a: unknown, b: unknown) => !equals(a, b),
   ">": (a: unknown, b: unknown) => Number(a) > Number(b),
   ">=": (a: unknown, b: unknown) => Number(a) >= Number(b),
   "<": (a: unknown, b: unknown) => Number(a) < Number(b),

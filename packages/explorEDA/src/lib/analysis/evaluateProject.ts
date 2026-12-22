@@ -716,7 +716,7 @@ function calculateFrame(
  * A cell as a filter compares it with `value`. One text cell makes a CSV
  * column text, so its numbers and booleans still compare as what they read as.
  */
-function comparable(cell: AnalysisScalar, value: AnalysisScalar) {
+export function comparable(cell: AnalysisScalar, value: AnalysisScalar) {
   if (typeof cell !== "string") return cell;
   if (typeof value === "number" && isNumericValue(cell))
     return parseNumber(cell);
