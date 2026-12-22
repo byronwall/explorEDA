@@ -276,6 +276,7 @@ describe("a project", () => {
 query @big glyph=■ {
   source orders
   calc margin = orders.amount * 0.2
+  append @more orders match=a:b
   filter @web orders.channel = web
   aggregate @sums by=orders.channel {
     sum @total orders.amount
@@ -296,6 +297,9 @@ query @big glyph=■ {
         for (const step of query.steps) {
           if (step.kind === "calculate") {
             step.label = text;
+          } else if (step.kind === "append") {
+            step.field = text;
+            step.match = { [text]: text, "a:b": "c d" };
           } else if (step.kind === "filter") {
             step.fieldId = text;
             step.value = text;

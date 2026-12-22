@@ -73,9 +73,9 @@ function axisValue(value: number, date: boolean): string {
   return date && Number.isFinite(value) ? dateText(value) : String(value);
 }
 
-/** One side of `Field:value`, quoted when it holds a colon of its own. */
-function keyPart(value: unknown): string {
-  return typeof value === "string" && value.includes(":")
+/** One side of `Field:value`, quoted when it holds a colon or a backslash. */
+export function keyPart(value: unknown): string {
+  return typeof value === "string" && /[:\\]/.test(value)
     ? quote(value)
     : encodeValue(value);
 }
@@ -256,11 +256,13 @@ function readKey(text: string): string | number {
 }
 
 /**
- * Splits `Field:value` at the last colon outside quotes. A quoted value
- * stays text, so "17" doesn't read as a number.
+ * Splits `Field:value` at the last colon outside quotes, not counting one
+ * after a backslash, which older files hold in a record's key. A quoted
+ * value stays text, so "17" doesn't read as a number.
  */
 export function splitColon(raw: string): [string, string | number] | undefined {
-  const isColon = (char: string) => char === ":";
+  const isColon = (char: string, index: number) =>
+    char === ":" && raw[index - 1] !== "\\";
   let at = findUnquoted(raw, isColon);
   for (let next = at; next >= 0; next = findUnquoted(raw, isColon, next + 1)) {
     at = next;
