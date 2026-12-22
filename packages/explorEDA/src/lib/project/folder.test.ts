@@ -428,6 +428,27 @@ describe("project files", () => {
     ]);
   });
 
+  it("keeps every chart when a file is refreshed to only its header", async () => {
+    const read = (body: string) =>
+      readProjectFolder(
+        memoryProjectFiles({
+          "exploreda.eda": "project @p\n\nsource @d path=d.csv\n",
+          "d.csv": `id,region,day,amount\n${body}`,
+          "v.eda":
+            "eda query=d\nrow d.region\nhist d.amount\nline x=d.day y=d.amount\n",
+        })
+      );
+    const charts = (folder: Awaited<ReturnType<typeof read>>) =>
+      folder.analyses[0]!.result.views[0]!.settings!.charts.map(
+        (chart) => chart.type
+      );
+    const full = await read("1,East,2024-01-01,5\n2,West,2024-01-02,6\n");
+    const empty = await read("");
+    expect(charts(full)).toEqual(["row", "bar", "line"]);
+    expect(charts(empty)).toEqual(charts(full));
+    expect(empty.problems).toEqual([]);
+  });
+
   it("reads a quote inside an unquoted cell as text", async () => {
     const lines = ["item,price"];
     for (let i = 0; i < 1000; i++) {

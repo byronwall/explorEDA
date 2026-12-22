@@ -41,11 +41,13 @@ function outputFields(project: AnalysisProject, sourceId: string) {
 /**
  * The source's own query and the fields it gives, as text, to tell when
  * either changed. A column renamed outside the app keeps the query's text
- * but changes its fields.
+ * but changes its fields. The key counts too: a draft's selection names rows
+ * by it, and an undeclared key can move to another column.
  */
 export const ownQuery = (project: AnalysisProject, sourceId: string) =>
   JSON.stringify({
     query: project.queries.find((query) => query.id === sourceId),
+    key: project.sources.find((source) => source.id === sourceId)?.entityKey,
     // By ID: columns that only move in the file change nothing the draft
     // reads.
     fields: outputFields(project, sourceId)

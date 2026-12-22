@@ -36,7 +36,7 @@ import {
   withoutNestedProjects,
   type ProjectFiles,
 } from "./files";
-import { isDataFile, parseTable } from "./tables";
+import { headerFields, isDataFile, parseTable } from "./tables";
 import {
   isStaleSnapshot,
   parseSnapshot,
@@ -145,20 +145,31 @@ export function projectLayout(paths: readonly string[]): {
   return { layout: "none" };
 }
 
-/** Fills in a source's fields and key from its rows, where text left them out. */
+/**
+ * Fills in a source's fields and key from its rows, where text left them out.
+ * A file with a header and no rows still names its fields; their types wait
+ * for values.
+ */
 function inferSource(
   source: SourceDefinition,
-  rows: AnalysisSourceRow[]
+  rows: AnalysisSourceRow[],
+  header: readonly string[] = []
 ): { source: SourceDefinition; rows: AnalysisSourceRow[] } | undefined {
   if (source.fields.length && source.entityKey) {
     return undefined;
   }
-  const inferred = sourceFromRows(source.id, source.name, rows);
+  const inferred = sourceFromRows(
+    source.id,
+    source.name,
+    rows,
+    header.map((id) => ({ id, name: id }))
+  );
   const fields = source.fields.length
     ? source.fields
     : inferred.source.fields.map((field) => ({
         ...field,
         name: labelFromId(field.id),
+        ...(header.includes(field.id) ? { type: undefined } : {}),
       }));
   return {
     source: {
@@ -402,8 +413,11 @@ export async function readProjectFolder(
       outsideSources.push(source.id);
     }
     let rows: AnalysisSourceRow[];
+    let header: string[] = [];
     try {
-      rows = parseTable(path, await files.read(path));
+      const text = await files.read(path);
+      rows = parseTable(path, text);
+      if (!rows.length) header = headerFields(path, text);
     } catch (error) {
       missingSources.push(source.id);
       tables[source.id] = [];
@@ -422,7 +436,7 @@ export async function readProjectFolder(
       );
       continue;
     }
-    const inferred = inferSource(source, rows);
+    const inferred = inferSource(source, rows, header);
     if (inferred) {
       declaredSources[source.id] = source;
       project.sources[index] = inferred.source;
