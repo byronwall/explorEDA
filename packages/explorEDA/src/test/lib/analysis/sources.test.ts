@@ -85,6 +85,37 @@ describe("singleTableProject", () => {
     });
   });
 
+  it("moves fields a chart names in a list", () => {
+    const names = ["route", "service"];
+    const base = { layout: { x: 0, y: 0, w: 6, h: 4 }, filters: [], title: "" };
+    const charts = [
+      { ...base, id: "a", type: "sankey", stages: names },
+      { ...base, id: "b", type: "hierarchy", levels: names },
+      { ...base, id: "c", type: "scatter-matrix", fields: names },
+      { ...base, id: "d", type: "pivot", rowFields: names, valueFields: [] },
+      { ...base, id: "e", type: "row", annotations: [{ keyFields: names }] },
+    ] as unknown as SavedDataStructure["charts"];
+    const { view } = singleTableProject({
+      name: "Lists",
+      sourceName: "Deliveries.csv",
+      rows,
+      settings: { ...settings, charts, calculations: [] },
+    });
+    expect(
+      view.settings!.charts.map((item) => {
+        const saved = item as unknown as Record<string, unknown>;
+        const [note] = (saved.annotations ?? []) as { keyFields: string[] }[];
+        return (
+          saved.stages ??
+          saved.levels ??
+          saved.fields ??
+          saved.rowFields ??
+          note?.keyFields
+        );
+      })
+    ).toEqual(charts.map(() => ["deliveries.route", "deliveries.service"]));
+  });
+
   it("resolves every field the settings read in the new query", () => {
     const evaluation = evaluateAnalysisQuery(
       promoted.project,

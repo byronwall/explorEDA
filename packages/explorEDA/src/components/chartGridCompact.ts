@@ -17,9 +17,9 @@ const { compact, correctBounds } = (
  * settings load and when they are restored, and the result reaches the host
  * through `onStateChange`.
  */
-export function compactChartLayouts(
-  settings: SavedDataStructure
-): SavedDataStructure {
+export function compactChartLayouts<
+  T extends Pick<SavedDataStructure, "charts" | "gridSettings">,
+>(settings: T): T {
   const cols = settings.gridSettings.columnCount;
   const placed = settings.charts.filter((chart) => chart.layout);
   const lifted = compact(
