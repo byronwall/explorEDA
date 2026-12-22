@@ -1,5 +1,6 @@
 import { compileDocument } from "@/lib/dsl/compile";
 import { normalizeChart } from "@/lib/dsl/normalize";
+import type { AggregateSpec } from "@/lib/aggregates";
 import type { DatumObject } from "@/providers/DataLayerProvider";
 import type { ChartLayout, ChartSettings } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
@@ -21,10 +22,15 @@ type DeepPartial<T> = T extends readonly unknown[]
  * `time: { interval: "week" }` counts rows, `regression: {}` draws a linear
  * fit, and `seriesSettings: { Sales: { lineColor } }` keeps the other line
  * settings. Lists, such as `columns`, are taken whole.
+ *
+ * `aggregates` holds the grouped summary that `aggregateId` names, for a
+ * chart that sums or averages a field.
  */
 export type ChartConfig = ChartSettings extends infer S
   ? S extends ChartSettings
-    ? { type: S["type"] } & DeepPartial<Omit<S, Managed>>
+    ? { type: S["type"]; aggregates?: AggregateSpec[] } & DeepPartial<
+        Omit<S, Managed>
+      >
     : never
   : never;
 
@@ -33,8 +39,9 @@ const LAYOUT: ChartLayout = { x: 0, y: 0, w: 12, h: 8 };
 
 /** The chart a config describes, with every setting filled from defaults. */
 export function toChartSettings(config: ChartConfig, id: string) {
+  const { aggregates: _aggregates, ...chart } = config;
   return normalizeChart({
-    ...config,
+    ...chart,
     id,
     layout: LAYOUT,
     filters: [],
@@ -49,6 +56,7 @@ export function toSavedData(
   return {
     charts: [toChartSettings(config, id)],
     calculations: [],
+    ...(config.aggregates ? { aggregates: config.aggregates } : {}),
     gridSettings: {
       columnCount: 12,
       rowHeight: 40,
@@ -107,9 +115,13 @@ function changes(
 /**
  * The shortest config that draws `chart`: its type, its main field, and
  * only the settings that differ from that type's defaults. `Chart` reports
- * edits in this form, so a host stores a few keys, not every setting.
+ * edits in this form, so a host stores a few keys, not every setting. The
+ * grouped summary the chart draws goes with it, from `aggregates`.
  */
-export function shortConfig(chart: ChartSettings): ChartConfig {
+export function shortConfig(
+  chart: ChartSettings,
+  aggregates: AggregateSpec[] = []
+): ChartConfig {
   // Normalizing drops placeholders that mean nothing, such as `xAxis.min`.
   const {
     id,
@@ -125,9 +137,13 @@ export function shortConfig(chart: ChartSettings): ChartConfig {
     ...(chart.field ? { field: chart.field } : {}),
   };
   const base = toChartSettings(head as ChartConfig, id);
+  const summary = aggregates.filter(
+    (item) => "aggregateId" in chart && item.id === chart.aggregateId
+  );
   return {
     ...head,
     ...changes(rest, base as unknown as Record<string, unknown>),
+    ...(summary.length ? { aggregates: summary } : {}),
   } as ChartConfig;
 }
 

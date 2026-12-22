@@ -105,6 +105,28 @@ describe("planBarChart", () => {
     expect(bars.xScale.domain.slice(0, 3)).toEqual(["Big", "Mid", "Small"]);
   });
 
+  it("draws no shares beside a negative part", () => {
+    const result = calculateGroupedAggregate(
+      [
+        { __ID: 1, group: "Sales", amount: 100 },
+        { __ID: 2, group: "Refunds", amount: -20 },
+      ],
+      {
+        id: "sales",
+        name: "Sales",
+        groupField: "group",
+        measureField: "amount",
+        aggregation: "sum",
+      }
+    );
+    const shares = plan("amount", [100, -20], {
+      aggregate: result,
+      extra: { aggregateId: "sales", share: true },
+    });
+    expect(shares.bars).toEqual([]);
+    expect(shares.notice).toMatch(/^Refunds is negative/);
+  });
+
   it("marks selected groups of a grouped result and fades the rest", () => {
     const result = calculateGroupedAggregate(
       [

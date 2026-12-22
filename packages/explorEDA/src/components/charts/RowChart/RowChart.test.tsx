@@ -602,6 +602,18 @@ describe("shares of a grouped sum", () => {
     };
   }
 
+  it("says why there are no shares beside a negative part", () => {
+    setup(
+      [
+        { Name: "Sales", Id: "a", Amount: 100, Set: "few" },
+        { Name: "Refunds", Id: "b", Amount: -20, Set: "few" },
+      ],
+      {}
+    );
+    expect(screen.getByText(/^Refunds is negative/)).toBeInTheDocument();
+    expect(screen.queryByText(/125/)).toBeNull();
+  });
+
   it("traces a share as the bar shows it, with the raw sum apart", () => {
     const rows: Row[] = [
       { Name: "X", Id: "x", Amount: 20, Set: "few" },

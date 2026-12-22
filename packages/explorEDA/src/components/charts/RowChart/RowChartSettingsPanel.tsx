@@ -27,6 +27,7 @@ export function RowChartSettingsPanel({
   const { getOrCreateScaleForField } = useColorScales();
   const aggregates = useDataLayer((state) => state.aggregates);
   const addAggregate = useDataLayer((state) => state.addAggregate);
+  const holdStateChanges = useDataLayer((state) => state.holdStateChanges);
   const updateAggregate = useDataLayer((state) => state.updateAggregate);
   const sharedWith = useDataLayer(
     (state) =>
@@ -95,6 +96,8 @@ export function RowChartSettingsPanel({
   };
   const updateDefinition = (updates: Partial<AggregateSpec>) => {
     if (!aggregate) return;
+    // The summary and the chart change as one edit.
+    const release = holdStateChanges();
     try {
       const next = { ...aggregate, ...updates };
       const name = aggregateName(
@@ -115,6 +118,8 @@ export function RowChartSettingsPanel({
       setError(
         cause instanceof Error ? cause.message : "Could not update summary"
       );
+    } finally {
+      release();
     }
   };
 

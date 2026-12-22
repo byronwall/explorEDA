@@ -11,6 +11,7 @@ import {
   rateIsFraction,
   resolveValueFormat,
   shareOf,
+  shareProblem,
   significant,
   valueFormatters,
 } from "../valueFormat";
@@ -1026,7 +1027,14 @@ export function planBarChart({
     notice:
       tooNarrow > 0 && bars.length === 0
         ? "Widen this chart or filter another view to make each bar visible."
-        : undefined,
+        : shared
+          ? shareProblem(
+              rawRows.map((row) => ({
+                label: row.groupLabel,
+                value: row.value,
+              }))
+            )
+          : undefined,
     domain: {
       population:
         mode !== "aggregate"
