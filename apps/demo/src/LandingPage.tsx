@@ -199,12 +199,24 @@ export function LandingPage() {
   const currentWorkspace = useRef(workspace);
   currentWorkspace.current = workspace;
   const nextKey = useRef(0);
+  // A saved analysis's tables still on their way. Leaving the page or opening
+  // anything else drops them, so they can't replace what is showing by then.
+  const tableLoad = useRef<AbortController | undefined>(undefined);
+  const dropTableLoad = useCallback(() => {
+    if (tableLoad.current) {
+      tableLoad.current.abort();
+      tableLoad.current = undefined;
+      setIsLoading(false);
+    }
+  }, []);
   const setWorkspace = useCallback(
-    (value: WorkspaceInput | null) =>
+    (value: WorkspaceInput | null) => {
+      dropTableLoad();
       setWorkspaceState(
         value && ({ ...value, key: ++nextKey.current } as Workspace)
-      ),
-    []
+      );
+    },
+    [dropTableLoad]
   );
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [analysisJson, setAnalysisJson] = useState("");
@@ -271,28 +283,36 @@ export function LandingPage() {
           setRestoreFailed(true);
           return;
         }
+        dropTableLoad();
+        const load = new AbortController();
+        tableLoad.current = load;
         setIsLoading(true);
-        loadAnalysisTables(source.analysis)
-          .then((tables) =>
-            setWorkspace({
-              kind: "session",
-              session: { ...session, tables },
-              example,
-            })
-          )
-          .catch(() => {
-            setLoadError("Could not load this analysis's tables. Try again.");
-            toast.error("Failed to load example data");
+        loadAnalysisTables(source.analysis, load.signal)
+          .then((tables) => {
+            if (!load.signal.aborted) {
+              setWorkspace({
+                kind: "session",
+                session: { ...session, tables },
+                example,
+              });
+            }
           })
-          .finally(() => setIsLoading(false));
+          .catch(() => {
+            if (!load.signal.aborted) {
+              dropTableLoad();
+              setLoadError("Could not load this analysis's tables. Try again.");
+              toast.error("Failed to load example data");
+            }
+          });
         return;
       }
       setWorkspace({ kind: "session", session, example });
     },
-    [setWorkspace]
+    [setWorkspace, dropTableLoad]
   );
 
   useEffect(() => {
+    dropTableLoad();
     if (isViewer) {
       setIsLoading(false);
       setLoadError(null);
@@ -411,6 +431,7 @@ export function LandingPage() {
     navigate,
     openSession,
     setWorkspace,
+    dropTableLoad,
   ]);
 
   const openImported = (
