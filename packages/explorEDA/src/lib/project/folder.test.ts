@@ -449,6 +449,17 @@ describe("project files", () => {
     expect(empty.problems).toEqual([]);
   });
 
+  it("keeps long whole-number IDs apart in a JSON file", async () => {
+    const ids = ["9007199254740992", "9007199254740993"];
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": "project @p\n\nsource @t key=id path=t.json\n",
+        "t.json": `[{"id":${ids[0]},"n":1},{"id":${ids[1]},"n":2}]`,
+      })
+    );
+    expect(folder.tables.t!.map((row) => row.id)).toEqual(ids);
+  });
+
   it("reads a quote inside an unquoted cell as text", async () => {
     const lines = ["item,price"];
     for (let i = 0; i < 1000; i++) {
