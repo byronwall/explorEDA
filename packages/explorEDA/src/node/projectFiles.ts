@@ -4,7 +4,7 @@
  * it, after symbolic links are resolved.
  */
 import { createHash } from "node:crypto";
-import { watch as watchFolder, promises as fs } from "node:fs";
+import fsSync, { watch as watchFolder, promises as fs } from "node:fs";
 import path from "node:path";
 import {
   isAbsolutePath,
@@ -53,13 +53,23 @@ const orMissing = (error: unknown) => {
  *
  * - A new file is made with a hard link, which fails if the name is taken.
  *   A file another program just made there is never replaced.
- * - An existing file gets a second name that keeps it as it was read. Just
- *   before the rename the file must still be that same file, unchanged.
- *   After the rename, a save that another program wrote into the old file
- *   meanwhile is found under the second name and put back.
+ * - An existing file gets a second name that keeps it as it was read. The
+ *   file is then moved aside, whichever file has the name by now, and the
+ *   new one is linked in, which fails if the name was taken meanwhile. A
+ *   file another program renamed into place, before or after the move, is
+ *   put back or left alone.
+ * - A save that another program wrote into the old file meanwhile is found
+ *   under the second name and put back.
  *
- * What is left: a save that another program renames into place between
- * that last look and the rename, two system calls apart, is replaced.
+ * The move and the link are synchronous, so this process never reads the
+ * folder between them. Another program can find the name missing for that
+ * moment, and a crash in it leaves the old text beside the name in a `.tmp`
+ * file.
+ *
+ * What is left: a program that keeps the file open and writes into it after
+ * this returns writes into the old file, as with any save by rename. Where
+ * hard links don't work, as on FAT, a save another program renames into
+ * place between the last look and the rename is replaced.
  */
 async function commitIfUnchanged(
   projectPath: string,
@@ -117,7 +127,11 @@ async function commitIfUnchanged(
       throw conflict();
     }
     onCommit();
-    await fs.rename(temporary, target);
+    if (pinned) {
+      if (!swapFile(temporary, target, before)) throw conflict();
+    } else {
+      await fs.rename(temporary, target);
+    }
     if (pinned && (await fs.readFile(kept, "utf8")) !== current) {
       // Another program wrote into the old file: its save goes back.
       await fs.rename(kept, target);
@@ -125,6 +139,48 @@ async function commitIfUnchanged(
     }
   } finally {
     await fs.rm(kept, { force: true });
+  }
+}
+
+/**
+ * Puts `temporary` at `target` in place of the file `expected` describes.
+ * Returns false, with the other file at `target`, when another program put
+ * one there or removed it.
+ */
+function swapFile(
+  temporary: string,
+  target: string,
+  expected: { ino: number; dev: number }
+) {
+  const aside = `${temporary.slice(0, -".tmp".length)}.aside.tmp`;
+  /** Links `from` in as the file, unless the name is taken. */
+  const claim = (from: string) => {
+    try {
+      fsSync.linkSync(from, target);
+      return true;
+    } catch (error) {
+      if (errorCode(error) === "EEXIST") return false;
+      throw error;
+    }
+  };
+  try {
+    fsSync.renameSync(target, aside);
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false;
+    throw error;
+  }
+  let claimed = false;
+  try {
+    const moved = fsSync.lstatSync(aside);
+    if (moved.ino === expected.ino && moved.dev === expected.dev) {
+      claimed = claim(temporary);
+      return claimed;
+    }
+    return false;
+  } finally {
+    // The file that was there goes back, unless a newer one took its name.
+    if (!claimed) claim(aside);
+    fsSync.rmSync(aside, { force: true });
   }
 }
 

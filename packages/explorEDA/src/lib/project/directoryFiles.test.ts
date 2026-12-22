@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { projectFilesContract } from "@/test/projectFilesContract";
+import { textVersion } from "./files";
 import {
   directoryProjectFiles,
   type DirectoryHandleLike,
@@ -114,6 +115,34 @@ describe("folder opened in the browser", () => {
     await expect(files.read("/etc/hosts")).rejects.toMatchObject({
       code: "missing",
     });
+  });
+
+  it("lets one of two tabs create a new file", async () => {
+    // The browser's lock, shared by every tab of the site.
+    const queues = new Map<string, Promise<unknown>>();
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (name: string, run: () => Promise<unknown>) => {
+          const next = (queues.get(name) ?? Promise.resolve()).then(run);
+          queues.set(
+            name,
+            next.catch(() => {})
+          );
+          return next;
+        },
+      },
+    });
+    const root = fakeDirectory();
+    const saves = ["one\n", "two\n"].map((text) =>
+      directoryProjectFiles(root).write("new.eda", text, textVersion(undefined))
+    );
+    const results = await Promise.allSettled(saves);
+    vi.unstubAllGlobals();
+    expect(results).toMatchObject([
+      { status: "fulfilled" },
+      { status: "rejected", reason: { code: "conflict" } },
+    ]);
+    expect(await directoryProjectFiles(root).read("new.eda")).toBe("one\n");
   });
 
   it("reports files another program changed, but not its own writes", async () => {

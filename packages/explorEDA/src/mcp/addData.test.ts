@@ -65,6 +65,120 @@ describe("add_data", () => {
     expect(after.next).toBeUndefined();
   });
 
+  it("keeps the first file when two calls add one path at once", async () => {
+    const files = memoryProjectFiles();
+    const add = (source: string, region: string) =>
+      addData(files, {
+        path: "report.csv",
+        rows: `id,region\n1,${region}\n`,
+        source,
+      });
+    const results = await Promise.allSettled([
+      add("north", "North"),
+      add("south", "South"),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(files.snapshot()["report.csv"]).toContain("North");
+    expect(files.snapshot()["exploreda.eda"]).toContain("source @north");
+  });
+
+  it("keeps the file when two calls send the same rows, and both of two files", async () => {
+    const files = memoryProjectFiles();
+    const results = await Promise.allSettled([
+      addData(files, { path: "same.csv", rows: CSV, source: "north" }),
+      addData(files, { path: "same.csv", rows: CSV, source: "south" }),
+      addData(files, { path: "other.csv", rows: CSV }),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "rejected",
+      "fulfilled",
+    ]);
+    const saved = files.snapshot();
+    expect(saved["same.csv"]).toBe(CSV);
+    expect(saved["exploreda.eda"]).toContain("source @north path=same.csv");
+    expect(saved["exploreda.eda"]).toContain("source @other path=other.csv");
+  });
+
+  it("starts no second project when the project file moves during the call", async () => {
+    const text = "project @shop\n\nsource @old path=old.csv\n";
+    // The file moves before the tool reads it, or between that and the save.
+    for (const movesOn of ["read", "write"] as const) {
+      const files = memoryProjectFiles({ "exploreda.eda": text });
+      const move = async (path: string) => {
+        if (path !== "exploreda.eda" || !files.snapshot()[path]) return;
+        await files.remove(path);
+        await files.write(".exploreda/project.eda", text);
+      };
+      const moving: typeof files = {
+        ...files,
+        read: async (path) => {
+          if (movesOn === "read") await move(path);
+          return files.read(path);
+        },
+        write: async (path, next, version) => {
+          if (movesOn === "write") await move(path);
+          return files.write(path, next, version);
+        },
+      };
+      await expect(
+        addData(moving, { path: "new.csv", rows: CSV })
+      ).rejects.toThrow(/moved or removed/);
+      expect(files.snapshot()).toEqual({ ".exploreda/project.eda": text });
+    }
+  });
+
+  it("keeps the file a moved project got from a call with the same rows", async () => {
+    const files = memoryProjectFiles({ "exploreda.eda": "project @shop\n" });
+    let raced = false;
+    const racing: typeof files = {
+      ...files,
+      write: async (path, next, version) => {
+        if (path === "exploreda.eda" && !raced) {
+          raced = true;
+          await files.write(
+            ".exploreda/project.eda",
+            "project @shop\n\nsource @first path=new.csv\n"
+          );
+          await files.remove("exploreda.eda");
+        }
+        return files.write(path, next, version);
+      },
+    };
+    await expect(
+      addData(racing, { path: "new.csv", rows: CSV, source: "second" })
+    ).rejects.toThrow(/moved or removed/);
+    expect(files.snapshot()["new.csv"]).toBe(CSV);
+  });
+
+  it("starts no second project when another program's new one moves", async () => {
+    const files = memoryProjectFiles();
+    let raced = false;
+    const racing: typeof files = {
+      ...files,
+      write: async (path, next, version) => {
+        if (path !== "exploreda.eda" || raced) {
+          return files.write(path, next, version);
+        }
+        raced = true;
+        await files.write(path, "project @shop\n");
+        await files.write(path, next, version).finally(async () => {
+          await files.remove(path);
+          await files.write(".exploreda/project.eda", "project @shop\n");
+        });
+      },
+    };
+    await expect(
+      addData(racing, { path: "new.csv", rows: CSV })
+    ).rejects.toThrow(/moved or removed/);
+    expect(files.snapshot()).toEqual({
+      ".exploreda/project.eda": "project @shop\n",
+    });
+  });
+
   it("starts an empty folder from rows, ready to chart", async () => {
     const files = memoryProjectFiles();
     const added = await addData(files, { path: "data/sales.csv", rows: CSV });

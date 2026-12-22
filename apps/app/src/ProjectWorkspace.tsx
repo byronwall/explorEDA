@@ -93,7 +93,7 @@ export interface ProjectActions {
     view: AnalysisView,
     name: string,
     project?: AnalysisProject,
-    /** The project to write the view against, without writing its text. */
+    /** The project as the page has it, before any new query. */
     context?: AnalysisProject
   ): Promise<void>;
   renameAnalysis(path: string, name: string): Promise<void>;
@@ -758,7 +758,7 @@ export function ProjectWorkspace({
               readOnly
                 ? undefined
                 : (next, name, nextProject) =>
-                    void actions.openView(next, name, nextProject)
+                    void actions.openView(next, name, nextProject, project)
             }
             onAddSource={
               canAddDatabase ? () => setAddingDatabase(true) : undefined

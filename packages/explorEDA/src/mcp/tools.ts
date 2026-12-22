@@ -22,6 +22,7 @@ import {
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
+  textVersion,
   type ProjectFiles,
 } from "@/lib/project/files";
 import {
@@ -216,7 +217,7 @@ export function versionOf(text: string) {
 }
 
 /** The file's text, or undefined when there is none. */
-async function readIfThere(files: ProjectFiles, path: string) {
+export async function readIfThere(files: ProjectFiles, path: string) {
   try {
     return await files.read(path);
   } catch (error) {
@@ -308,7 +309,7 @@ export async function writeEda(
     guard(path, current, input.version);
   }
   const result = await check(files, { path, text: input.text }, options);
-  await files.write(path, input.text);
+  await files.write(path, input.text, textVersion(current));
   return { saved: path, version: versionOf(input.text), ...result };
 }
 
@@ -342,7 +343,7 @@ export async function renameEda(
       "Pick a free path, or delete that file first."
     );
   }
-  await files.write(to, text);
+  await files.write(to, text, textVersion(undefined));
   await files.remove(from);
   return { renamed: from, to, version: versionOf(text) };
 }

@@ -13,6 +13,7 @@ import {
   newAnalysisText,
   PROJECT_FILE,
   projectFileText,
+  readProjectFolder,
   sourceIdForFile,
   textVersion,
   type AnalysisProject,
@@ -50,27 +51,62 @@ async function writeNew(
       await files.write(path, text(path), textVersion(undefined));
       return path;
     } catch (error) {
-      if ((error as Partial<ProjectFileError>).code !== "conflict") {
-        throw error;
-      }
+      if (!hasCode(error, "conflict")) throw error;
       tried.push(path);
     }
   }
 }
 
-/** The project text's path, and its text when it exists yet. */
-async function projectText(
+/**
+ * Changes the project text. `change` gets the text as it is now, undefined
+ * when there is none yet. When another tab or program saves in between,
+ * `change` runs again on that text, so neither change is lost.
+ */
+async function changeProjectText(
   files: ProjectFiles,
   folder: ProjectFolder,
-  layout: "visible" | "hidden"
+  layout: "visible" | "hidden",
+  change: (text: string | undefined) => string | Promise<string>
 ) {
   const path =
     folder.projectPath ??
     (layout === "hidden" ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
-  const text = folder.projectPath
-    ? await files.read(folder.projectPath)
-    : undefined;
-  return { path, text };
+  let exists = folder.projectPath !== undefined;
+  for (;;) {
+    const text = await files.read(path).catch((error: unknown) => {
+      // The first change makes the text. One that was here and is gone now
+      // was moved or removed, and isn't made again from nothing.
+      if (!exists && hasCode(error, "missing")) return undefined;
+      throw error;
+    });
+    try {
+      await files.write(path, await change(text), textVersion(text));
+      return;
+    } catch (error) {
+      if (!hasCode(error, "conflict")) throw error;
+      exists = true;
+    }
+  }
+}
+
+const hasCode = (error: unknown, code: ProjectFileError["code"]) =>
+  (error as Partial<ProjectFileError>).code === code;
+
+/** The IDs project text declares, as in `source @orders …`. */
+const declaredIds = (text: string | undefined, kind: "source" | "connection") =>
+  [...(text ?? "").matchAll(new RegExp(`^${kind} @(\\S+)`, "gm"))].map(
+    (match) => match[1]!
+  );
+
+/** Refuses an ID that another tab or program took since the page read it. */
+function mustBeFree(
+  text: string | undefined,
+  kind: "source" | "connection",
+  id: string
+) {
+  if (declaredIds(text, kind).includes(id)) {
+    throw new Error(`The project already has a ${kind} named ${id}.`);
+  }
 }
 
 /**
@@ -86,23 +122,18 @@ export async function chartDataFile(
     layout,
   }: { dataPath: string; projectName: string; layout: "visible" | "hidden" }
 ) {
-  const sourceId = sourceIdForFile(
-    dataPath,
-    folder.project.sources.map((source) => source.id)
-  );
-  const { path: projectPath, text: existing } = await projectText(
-    files,
-    folder,
-    layout
-  );
-  await files.write(
-    projectPath,
-    addSourceText(existing, {
+  let sourceId = "";
+  await changeProjectText(files, folder, layout, (text) => {
+    sourceId = sourceIdForFile(dataPath, [
+      ...folder.project.sources.map((source) => source.id),
+      ...declaredIds(text, "source"),
+    ]);
+    return addSourceText(text, {
       projectId: projectName,
       sourceId,
       path: dataPath,
-    })
-  );
+    });
+  });
   return writeNew(files, takenPaths(folder), sourceId, (path) =>
     newAnalysisText(sourceId, path, labelFromId(sourceId), { starter: true })
   );
@@ -122,11 +153,10 @@ export async function addConnection(
     layout: "visible" | "hidden";
   }
 ) {
-  const { path, text } = await projectText(files, folder, layout);
-  await files.write(
-    path,
-    addConnectionText(text, { projectId: projectName, connection })
-  );
+  await changeProjectText(files, folder, layout, (text) => {
+    mustBeFree(text, "connection", connection.id);
+    return addConnectionText(text, { projectId: projectName, connection });
+  });
 }
 
 /**
@@ -149,16 +179,25 @@ export async function addDatabaseSources(
     layout: "visible" | "hidden";
   }
 ) {
-  const { path, text } = await projectText(files, folder, layout);
-  let next = text;
-  for (const { sourceId, database } of sources) {
-    next = addDatabaseSourceText(next, {
-      projectId: projectName,
-      sourceId,
-      database,
-    });
+  await changeProjectText(files, folder, layout, (text) => {
+    let next = text;
+    for (const { sourceId, database } of sources) {
+      mustBeFree(next, "source", sourceId);
+      next = addDatabaseSourceText(next, {
+        projectId: projectName,
+        sourceId,
+        database,
+      });
+    }
+    return next!;
+  });
+  // After the IDs are this page's: a file named for a source another tab
+  // added isn't this one's to write.
+  for (const { database } of sources) {
+    if (database.sqlFile && database.sql) {
+      await files.write(database.sqlFile, `${database.sql}\n`);
+    }
   }
-  await files.write(path, next!);
   return writeNew(files, takenPaths(folder), main, (analysis) =>
     newAnalysisText(main, analysis, labelFromId(main), { starter: true })
   );
@@ -176,23 +215,30 @@ export async function removeSource(
   if (!folder.projectPath) {
     return;
   }
-  const lines = (await files.read(folder.projectPath)).split("\n");
-  const start = lines.findIndex((line) =>
-    new RegExp(`^source @${sourceId}(\\s|$)`).test(line)
-  );
-  if (start < 0) {
+  let found = false;
+  await changeProjectText(files, folder, "visible", (text) => {
+    const lines = text!.split("\n");
+    const start = lines.findIndex((line) =>
+      new RegExp(`^source @${sourceId}(\\s|$)`).test(line)
+    );
+    found = start >= 0;
+    if (!found) {
+      return text!;
+    }
+    let end = start;
+    if (lines[start]!.trimEnd().endsWith("{")) {
+      while (end < lines.length - 1 && lines[end]!.trim() !== "}") {
+        end += 1;
+      }
+    }
+    // The blank line that set it apart goes with it.
+    const first = start > 0 && !lines[start - 1]!.trim() ? start - 1 : start;
+    lines.splice(first, end - first + 1);
+    return lines.join("\n");
+  });
+  if (!found) {
     return;
   }
-  let end = start;
-  if (lines[start]!.trimEnd().endsWith("{")) {
-    while (end < lines.length - 1 && lines[end]!.trim() !== "}") {
-      end += 1;
-    }
-  }
-  // The blank line that set it apart goes with it.
-  const first = start > 0 && !lines[start - 1]!.trim() ? start - 1 : start;
-  lines.splice(first, end - first + 1);
-  await files.write(folder.projectPath, lines.join("\n"));
   for (const analysis of folder.analyses) {
     const starter = newAnalysisText(
       sourceId,
@@ -235,14 +281,49 @@ export async function openView(
     name: string;
     /** A new project to write first, such as one with the view's new query. */
     project?: AnalysisProject;
-    /** The project to write the view against, leaving the project text be. */
+    /** The project as the page has it, before any new query. */
     context?: AnalysisProject;
     layout: "visible" | "hidden";
   }
 ) {
   if (project) {
-    const { path } = await projectText(files, folder, layout);
-    await files.write(path, projectFileText(folder, project));
+    const held = context ?? folder.project;
+    await changeProjectText(files, folder, layout, async (text) => {
+      if (
+        text === folder.projectText ||
+        text === projectFileText(folder, held)
+      ) {
+        return projectFileText(folder, project);
+      }
+      // Another tab or program changed the text: only what the view brings
+      // goes into it.
+      const now = await readProjectFolder(files);
+      const added = project.queries.filter(
+        (query) => !held.queries.some((item) => item.id === query.id)
+      );
+      const clash = added.find((query) =>
+        now.project.queries.some((item) => item.id === query.id)
+      );
+      if (clash) {
+        throw new Error(`The project already has a query named ${clash.id}.`);
+      }
+      const gone = added
+        .flatMap((query) => query.steps)
+        .find(
+          (step) =>
+            "sourceId" in step &&
+            !now.project.sources.some((item) => item.id === step.sourceId)
+        );
+      if (gone && "sourceId" in gone) {
+        throw new Error(
+          `The project no longer has a source named ${gone.sourceId}.`
+        );
+      }
+      return projectFileText(now, {
+        ...now.project,
+        queries: [...now.project.queries, ...added],
+      });
+    });
   }
   return writeNew(files, takenPaths(folder), name, (path) =>
     view.settings
@@ -270,7 +351,7 @@ export async function renameAnalysis(
     : `dashboard ${JSON.stringify(name)}\n${text}`;
   // A name that keeps the file's path changes its text only.
   if (analysisPathFor(name, others) === path) {
-    await files.write(path, titled);
+    await files.write(path, titled, textVersion(text));
     return path;
   }
   // The file's own path stays taken, so a second try can't pick it and
