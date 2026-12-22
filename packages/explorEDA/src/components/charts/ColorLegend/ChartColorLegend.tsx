@@ -116,6 +116,7 @@ function ChartColorLegendBody({
   const scale = colorScales.find((item) => item.id === scaleId);
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const updateChart = useDataLayer((state) => state.updateChart);
+  const selections = useDataLayer((state) => state.selections);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const formatFieldValue = useDataLayer((state) => state.formatFieldValue);
@@ -286,18 +287,22 @@ function ChartColorLegendBody({
       countWidth={countWidth}
       selected={selected}
       formatValue={labelFor}
-      onToggle={(value) => {
-        if (trace?.selection?.kind === "legend") traceApi?.clear();
-        const nextValues = categoryIncludes(selected, value)
-          ? selected.filter((item) => !categoryEqual(item, value))
-          : [...selected, value];
-        const filters = settings.filters.filter(
-          (filter) => filter.field !== field
-        );
-        if (nextValues.length)
-          filters.push({ type: "value", field, values: nextValues });
-        updateChart(settings.id, { filters });
-      }}
+      onToggle={
+        selections
+          ? (value) => {
+              if (trace?.selection?.kind === "legend") traceApi?.clear();
+              const nextValues = categoryIncludes(selected, value)
+                ? selected.filter((item) => !categoryEqual(item, value))
+                : [...selected, value];
+              const filters = settings.filters.filter(
+                (filter) => filter.field !== field
+              );
+              if (nextValues.length)
+                filters.push({ type: "value", field, values: nextValues });
+              updateChart(settings.id, { filters });
+            }
+          : undefined
+      }
       onTrace={
         canTrace
           ? (value) =>

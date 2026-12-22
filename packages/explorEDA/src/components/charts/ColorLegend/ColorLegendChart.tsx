@@ -27,6 +27,7 @@ export function ColorLegendChart({
     useColorScales();
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const updateChart = useDataLayer((state) => state.updateChart);
+  const selections = useDataLayer((state) => state.selections);
   const fillDefaults = useDataLayer((state) => state.fillDefaults);
   const rowCount = useDataLayer((state) => state.data.length);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
@@ -150,17 +151,21 @@ export function ColorLegendChart({
                   ? formatFieldValue(field, value)
                   : categoryLabel(value)
               }
-              onToggle={(value) => {
-                const values = categoryIncludes(selected, value)
-                  ? selected.filter((item) => !categoryEqual(item, value))
-                  : [...selected, value];
-                const filters = settings.filters.filter(
-                  (filter) => filter.field !== field
-                );
-                if (values.length)
-                  filters.push({ type: "value", field, values });
-                updateChart(settings.id, { filters });
-              }}
+              onToggle={
+                selections
+                  ? (value) => {
+                      const values = categoryIncludes(selected, value)
+                        ? selected.filter((item) => !categoryEqual(item, value))
+                        : [...selected, value];
+                      const filters = settings.filters.filter(
+                        (filter) => filter.field !== field
+                      );
+                      if (values.length)
+                        filters.push({ type: "value", field, values });
+                      updateChart(settings.id, { filters });
+                    }
+                  : undefined
+              }
             />
           </section>
         );

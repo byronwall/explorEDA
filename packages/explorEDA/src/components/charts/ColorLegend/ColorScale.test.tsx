@@ -46,6 +46,10 @@ describe("ColorScale modifier interaction", () => {
     expect(onTrace).toHaveBeenCalledWith("Online");
     expect(onToggle).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Inspect")).toBeNull();
+
+    view.rerender(<ColorScale {...props} onToggle={undefined} />);
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
