@@ -83,7 +83,8 @@ it.each([600, 1200])(
         { ...settings, id: "one", title: "One" },
         {
           ...settings,
-          id: "two",
+          // Also a name every object inherits.
+          id: "constructor",
           title: "Two",
           layout: { x: 2, y: 3, w: 4, h: 2 },
         },

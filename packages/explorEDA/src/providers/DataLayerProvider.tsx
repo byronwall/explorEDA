@@ -1119,7 +1119,10 @@ const createDataLayerStore = <T extends DatumObject>(
         set((state) => ({
           charts: [
             ...state.charts.map((chart) =>
-              moved[chart.id] ? { ...chart, layout: moved[chart.id]! } : chart
+              // A chart can be named after a column such as "constructor".
+              Object.hasOwn(moved, chart.id)
+                ? { ...chart, layout: moved[chart.id]! }
+                : chart
             ),
             newChart,
           ],
