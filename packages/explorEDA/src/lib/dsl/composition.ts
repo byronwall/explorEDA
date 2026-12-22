@@ -28,12 +28,12 @@ import {
 } from "@/components/charts/Composition/compositionTypes";
 import { isCompositionDefinition } from "@/components/charts/Composition/validateComposition";
 import {
-  readQuoted,
   type DslDeclaration,
   type DslPair,
   type DslSpan,
   type DslValue,
 } from "./parse";
+import { quote, readQuoted } from "./quoting";
 import { diffPaths, encodeScalar, parsePath, setPath } from "./paths";
 import { block } from "./print";
 
@@ -1316,6 +1316,13 @@ function refText(scope: LiftScope, space: Space, id: unknown): string {
   return encodeValue(handleFor(items, String(id), space));
 }
 
+/** `unit[key]`, with a side that holds a bracket of its own quoted. */
+function keyedText(scope: LiftScope, unitId: unknown, key: unknown): string {
+  const side = (text: string) =>
+    /[[\]]/.test(text) ? quote(text) : encodeScalar(text);
+  return `${side(handleFor(scope.units, String(unitId), "unit"))}[${side(String(key))}]`;
+}
+
 /** One part's head tokens, without its children. */
 function liftTokens(
   spec: Spec,
@@ -1521,9 +1528,7 @@ function anchorWords(part: Record_, scope: LiftScope): string[] {
   const anchor = part.anchor as Record_;
   const words: string[] = [];
   if (anchor.kind !== "page") {
-    words.push(
-      `on=${refText(scope, "unit", anchor.unitId)}[${encodeValue(anchor.instanceKey)}]`
-    );
+    words.push(`on=${keyedText(scope, anchor.unitId, anchor.instanceKey)}`);
   }
   if (anchor.kind === "frame") {
     words.push(`point=${anchor.fx},${anchor.fy}`);
@@ -1601,7 +1606,7 @@ export function liftComposition(definition: CompositionDefinition): {
       .filter(([key]) => key !== "unitId" && key !== "instanceKey")
       .map(([key, value]) => `${key}=${encodeValue(value)}`);
     return [
-      `override ${refText(scope, "unit", override.unitId)}[${encodeValue(override.instanceKey)}]`,
+      `override ${keyedText(scope, override.unitId, override.instanceKey)}`,
       ...tokens,
     ].join(" ");
   });
@@ -1973,7 +1978,7 @@ export function lowerComposition(
     }
     if (child.keyword === "measure") {
       const call = child.positional.shift();
-      const match = call && /^(\w+)\((.*)\)$/.exec(call.value.raw);
+      const match = call && /^(\w+)\((.*)\)$/s.exec(call.value.raw);
       const inner = match?.[2] ?? "";
       const field = inner.startsWith('"') ? readQuoted(inner) : inner;
       if (!match || field === undefined) {

@@ -21,6 +21,7 @@ import type { DslDiagnostic } from "./compile";
 import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { parseDocument, type DslDeclaration, type DslSpan } from "./parse";
 import { encodeScalar } from "./paths";
+import { formulaLine, quote } from "./quoting";
 import { block } from "./print";
 
 /**
@@ -308,7 +309,7 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
             : [text(step.label)]),
           ...input,
           "=",
-          step.expression,
+          formulaLine(step.expression),
         ].join(" "),
       ];
     case "filter": {
@@ -328,7 +329,8 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
           "filter",
           ...id,
           ...input,
-          text(step.fieldId),
+          // The reader ends an unquoted field at an operator's first sign.
+          /[!<>]/.test(step.fieldId) ? quote(step.fieldId) : text(step.fieldId),
           operator,
           ...(value ? [value] : []),
         ].join(" "),
@@ -732,7 +734,7 @@ function filterParts(declaration: DslDeclaration) {
     return { field: nullMatch[1]!, operator: nullMatch[2]!, value: undefined };
   }
   const match =
-    /^("(?:[^"\\]|\\.)*"|[^\s"!<>=]+)\s*(!=|>=|<=|=|>|<)\s*(.+)$/.exec(joined);
+    /^("(?:[^"\\]|\\.)*"|[^\s"!<>=]+)\s*(!=|>=|<=|=|>|<)\s*(.+)$/s.exec(joined);
   return match
     ? { field: match[1]!, operator: match[2]!, value: match[3]!.trim() }
     : undefined;

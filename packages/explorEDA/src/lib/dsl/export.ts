@@ -13,6 +13,7 @@ import {
   parsePath,
 } from "./paths";
 import { splitPair } from "./parse";
+import { formulaLine } from "./quoting";
 import { wordForPath } from "./schema";
 import { layoutLines } from "./layout";
 import { block } from "./print";
@@ -462,7 +463,7 @@ export function exportParts(
   const linesOf = (parts: DslSharedPart[]) =>
     parts.flatMap((part) => part.lines);
   const calcLines = settings.calculations.flatMap((calc) => [
-    `calc ${IDENTIFIER.test(calc.resultColumnName) ? calc.resultColumnName : JSON.stringify(calc.resultColumnName)} = ${calc.expression.replace(/\s*\n\s*/g, " ")}`,
+    `calc ${IDENTIFIER.test(calc.resultColumnName) ? calc.resultColumnName : JSON.stringify(calc.resultColumnName)} = ${formulaLine(calc.expression)}`,
   ]);
 
   // Build a skeleton from each chart's short form, then add what differs.
