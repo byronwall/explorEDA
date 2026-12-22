@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -39,8 +40,13 @@ export function ChartTraceControl({
   ariaLabel = "Chart trace inspector",
 }: ChartTraceControlProps) {
   const [open, setOpen] = useState(false);
+  // The mark that opened the trace, which gets focus back when it closes.
+  const opener = useRef<Element | null>(null);
   useEffect(() => {
-    if (selection) setOpen(true);
+    if (!selection) return;
+    const from = document.activeElement;
+    opener.current = from === document.body ? null : from;
+    setOpen(true);
   }, [selection]);
 
   return (
@@ -72,6 +78,20 @@ export function ChartTraceControl({
         collisionPadding={12}
         className="eda-trace-popover w-[min(20rem,calc(100vw-1.5rem))] max-h-[min(70vh,var(--radix-popover-content-available-height))] overflow-y-auto"
         aria-label={ariaLabel}
+        onInteractOutside={() => {
+          opener.current = null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const from = opener.current;
+          opener.current = null;
+          if (
+            from?.isConnected &&
+            (from instanceof SVGElement || from instanceof HTMLElement)
+          ) {
+            event.preventDefault();
+            from.focus({ preventScroll: true });
+          }
+        }}
       >
         <div className="space-y-3 text-xs">
           <header className="eda-trace-header">

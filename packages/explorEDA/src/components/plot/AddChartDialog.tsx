@@ -139,6 +139,7 @@ function AddChartDialogContent({
   const preview = usePreviewChart(settings);
   const [previewRef, previewSize] = useElementSize();
   const [controlsTab, setControlsTab] = useState("types");
+  const [opener] = useState(() => document.activeElement);
   const contentRef = useRef<HTMLDivElement>(null);
   const fieldsStepRef = useRef<HTMLButtonElement>(null);
   const contentId = useId().replace(/:/g, "");
@@ -178,6 +179,15 @@ function AddChartDialogContent({
       <DialogContent
         ref={contentRef}
         className="eda-add-chart"
+        onCloseAutoFocus={() => {
+          // Placement takes focus for itself; Cancel and Escape go back.
+          if (
+            document.activeElement === document.body &&
+            opener instanceof HTMLElement
+          ) {
+            opener.focus({ preventScroll: true });
+          }
+        }}
         onEscapeKeyDown={(event) => {
           // Escape in a field picker closes the picker, not the draft.
           const content = contentRef.current;

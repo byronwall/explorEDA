@@ -1,4 +1,5 @@
 import { usePortalContainer } from "./portalContainer";
+import { wrapFromTabs } from "./focusScope";
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 
@@ -43,6 +44,7 @@ function PopoverContent({
           "bg-popover text-popover-foreground motion-safe:data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 w-72 max-w-[calc(100vw-1.5rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain rounded-md border border-border p-3 shadow-md outline-hidden",
           className
         )}
+        onKeyDown={wrapFromTabs}
         {...props}
       />
     </PopoverPrimitive.Portal>
