@@ -224,7 +224,10 @@ export function LandingPage() {
   const [replacement, setReplacement] = useState<{
     kind: "analysis" | "project";
     open: () => void;
+    cancel?: () => void;
   }>();
+  // The example the person agreed to open over their own analysis.
+  const agreedExample = useRef<string>(undefined);
   const openOver = (kind: "analysis" | "project", open: () => void) => {
     const saved = readSavedViewsSessionResult(
       kind === "project" ? PROJECT_STORAGE_KEY : STORAGE_KEY
@@ -374,16 +377,35 @@ export function LandingPage() {
       return;
     }
     // The example's URL reopens the session saved from it.
-    const saved = readSavedViewsSessionResult(
+    const isProject = Boolean(
       selectedExample.project || selectedExample.analysis
-        ? PROJECT_STORAGE_KEY
-        : STORAGE_KEY
+    );
+    const saved = readSavedViewsSessionResult(
+      isProject ? PROJECT_STORAGE_KEY : STORAGE_KEY
     ).session;
     if (saved?.exampleId === selectedExample.id) {
       setIsLoading(false);
       setLoadError(null);
       openSession(saved);
       return;
+    }
+    // An example saves over the last analysis as soon as it opens. Ask when
+    // that is the person's own file, not when they go from example to example.
+    const agreed = agreedExample.current === selectedExample.id;
+    agreedExample.current = undefined;
+    if (saved && !saved.exampleId && saved.history.length > 1 && !agreed) {
+      setIsLoading(false);
+      setLoadError(null);
+      setWorkspace(null);
+      setReplacement({
+        kind: isProject ? "project" : "analysis",
+        open: () => {
+          agreedExample.current = selectedExample.id;
+          setRetryCount((count) => count + 1);
+        },
+        cancel: () => navigate("/", { replace: true }),
+      });
+      return () => setReplacement(undefined);
     }
 
     const controller = new AbortController();
@@ -832,7 +854,10 @@ export function LandingPage() {
         {replacement && (
           <ReplaceDialog
             kind={replacement.kind}
-            onCancel={() => setReplacement(undefined)}
+            onCancel={() => {
+              setReplacement(undefined);
+              replacement.cancel?.();
+            }}
             onReplace={() => {
               setReplacement(undefined);
               replacement.open();
