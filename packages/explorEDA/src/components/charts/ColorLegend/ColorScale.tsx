@@ -13,7 +13,8 @@ interface ColorScaleProps {
   countWidth: number;
   categories: datum[];
   selected: datum[];
-  onToggle: (value: datum) => void;
+  /** Absent where a click selects nothing: the legend is then plain text. */
+  onToggle?: (value: datum) => void;
   onTrace?: (value?: datum) => void;
   traceId?: string;
   formatValue?: (value: datum) => string;
@@ -96,25 +97,13 @@ export function ColorScale({
         const active = categoryIncludes(selected, value);
         const count = counts.get(categoryKey(value)) ?? 0;
         const share = total > 0 ? count / total : 0;
-        return (
-          <button
-            key={categoryKey(value)}
-            type="button"
-            className="eda-legend-item"
-            aria-label={`Filter ${scale.name} by ${formatValue(value)}, ${count.toLocaleString()} rows${onTrace ? "; Alt-click to trace color" : ""}`}
-            aria-pressed={active}
-            data-trace-selected={Boolean(
-              onTrace && traceId === categoryKey(value)
-            )}
-            data-dimmed={(selected.length > 0 && !active) || count === 0}
-            onClick={(event) => {
-              if (event.altKey && onTrace) onTrace(value);
-              else onToggle(value);
-            }}
-          >
+        const dimmed = (selected.length > 0 && !active) || count === 0;
+        const color = getColorForValue(scale.id, value);
+        const content = (
+          <>
             <span
               className="eda-legend-swatch"
-              style={{ background: getColorForValue(scale.id, value) }}
+              style={{ background: color }}
               aria-hidden="true"
             />
             <span className="eda-legend-value">{formatValue(value)}</span>
@@ -124,7 +113,7 @@ export function ColorScale({
                   style={{
                     // The most common value fills the track; text gives the share.
                     width: `${most > 0 ? (count / most) * 100 : 0}%`,
-                    background: getColorForValue(scale.id, value),
+                    background: color,
                   }}
                 />
               </span>
@@ -142,6 +131,36 @@ export function ColorScale({
                   : `${Math.round(share * 100)}%`}
               </span>
             )}
+          </>
+        );
+        if (!onToggle) {
+          return (
+            <span
+              key={categoryKey(value)}
+              className="eda-legend-item"
+              data-dimmed={dimmed}
+            >
+              {content}
+            </span>
+          );
+        }
+        return (
+          <button
+            key={categoryKey(value)}
+            type="button"
+            className="eda-legend-item"
+            aria-label={`Filter ${scale.name} by ${formatValue(value)}, ${count.toLocaleString()} rows${onTrace ? "; Alt-click to trace color" : ""}`}
+            aria-pressed={active}
+            data-trace-selected={Boolean(
+              onTrace && traceId === categoryKey(value)
+            )}
+            data-dimmed={dimmed}
+            onClick={(event) => {
+              if (event.altKey && onTrace) onTrace(value);
+              else onToggle(value);
+            }}
+          >
+            {content}
           </button>
         );
       })}

@@ -4948,7 +4948,10 @@ html {
   cursor: pointer;
   font-size: 12px;
 }
-.eda-legend-item:hover {
+span.eda-legend-item {
+  cursor: default;
+}
+button.eda-legend-item:hover {
   background: var(--muted);
 }
 .eda-legend-trace-target[aria-pressed="true"] {

@@ -314,7 +314,7 @@ export function DataTableHeader({
                       <button
                         type="button"
                         className="eda-column-sort"
-                        aria-label={`Sort by ${column.field}`}
+                        aria-label={`Sort by ${label(column.field)}`}
                         onClick={() => handleSort(column.field)}
                         {...columnDrag.handleProps(column.id)}
                         onPointerEnter={nameHover.onPointerEnter}
@@ -341,7 +341,7 @@ export function DataTableHeader({
                             variant="ghost"
                             size="icon"
                             className="h-6 w-6"
-                            aria-label={`Inspect ${column.field}`}
+                            aria-label={`Inspect ${label(column.field)}`}
                           >
                             <Settings2 className="h-3.5 w-3.5" />
                           </Button>
@@ -353,7 +353,7 @@ export function DataTableHeader({
                             variant="ghost"
                             size="sm"
                             className={`eda-column-filter ${filter ? "is-active" : ""}`}
-                            aria-label={`Filter ${column.field}`}
+                            aria-label={`Filter ${label(column.field)}`}
                             aria-haspopup="dialog"
                             aria-expanded={activeFilter === column.id}
                             onClick={(event) => {
@@ -388,7 +388,7 @@ export function DataTableHeader({
                     <div
                       role="separator"
                       aria-orientation="vertical"
-                      aria-label={`Resize ${column.field} column`}
+                      aria-label={`Resize ${label(column.field)} column`}
                       className="eda-column-resize"
                       data-resizing={resizingColumn === column.id}
                       tabIndex={0}

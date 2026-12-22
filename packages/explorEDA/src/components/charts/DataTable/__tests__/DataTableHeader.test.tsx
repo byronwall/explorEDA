@@ -146,6 +146,22 @@ describe("DataTableHeader", () => {
     expect(screen.getByText("age")).toBeInTheDocument();
   });
 
+  it("names the column's buttons by its label", () => {
+    const mocked = mockUseDataLayer.getMockImplementation()!;
+    mockUseDataLayer.mockImplementation(
+      (selector: (state: unknown) => unknown) =>
+        selector.toString().includes("getFieldLabel")
+          ? (field: string) => (field === "name" ? "Full name" : field)
+          : mocked(selector)
+    );
+    renderHeader(mockSettings);
+    for (const name of ["Sort by", "Inspect", "Filter"]) {
+      expect(
+        screen.getByRole("button", { name: `${name} Full name` })
+      ).toBeInTheDocument();
+    }
+  });
+
   it("aligns number headers right, with the type icon before the name", () => {
     renderHeader(mockSettings);
 
