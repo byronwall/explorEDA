@@ -36,7 +36,7 @@ import {
   withoutNestedProjects,
   type ProjectFiles,
 } from "./files";
-import { headerFields, isDataFile, parseTable } from "./tables";
+import { isDataFile, readTable } from "./tables";
 import {
   isStaleSnapshot,
   parseSnapshot,
@@ -415,9 +415,18 @@ export async function readProjectFolder(
     let rows: AnalysisSourceRow[];
     let header: string[] = [];
     try {
-      const text = await files.read(path);
-      rows = parseTable(path, text);
-      if (!rows.length) header = headerFields(path, text);
+      const read = readTable(path, await files.read(path), source.fields);
+      rows = read.rows;
+      if (!rows.length) header = read.header;
+      for (const note of read.notes) {
+        problems.push(
+          problem(path, note, {
+            subject: source.id,
+            severity: "warning",
+            effect: "setting-ignored",
+          })
+        );
+      }
     } catch (error) {
       missingSources.push(source.id);
       tables[source.id] = [];

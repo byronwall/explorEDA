@@ -110,6 +110,13 @@ function unknownFields(
   }
 }
 
+/**
+ * A key as relationships match it: a number matches the same number as text.
+ * A file reads a column as text when one of its codes isn't a number, and the
+ * file it links to may hold numbers only.
+ */
+const matchKey = (key: AnalysisScalar) =>
+  typeof key === "number" ? String(key) : key;
 const stable = (value: AnalysisScalar) => `${typeof value}:${String(value)}`;
 const rowKey = (sourceId: string, key: AnalysisScalar, index: number) =>
   key == null ? `${sourceId}:row:${index}` : `${sourceId}:${stable(key)}`;
@@ -351,9 +358,9 @@ function lookupFrame(
       });
       continue;
     }
-    const matches = index.get(key);
+    const matches = index.get(matchKey(key));
     if (matches) matches.push(target);
-    else index.set(key, [target]);
+    else index.set(matchKey(key), [target]);
   }
   const ids = source.fields.map(
     (field) => [`${step.as}.${field.id}`, field.id] as const
@@ -361,7 +368,7 @@ function lookupFrame(
   const rows = input.rows.map((row) => {
     const key = row.values[side.inputId];
     const matches =
-      key == null || Number.isNaN(key) ? [] : (index.get(key) ?? []);
+      key == null || Number.isNaN(key) ? [] : (index.get(matchKey(key)) ?? []);
     const selected = matches.length === 1 ? matches[0] : undefined;
     if (matches.length > 1)
       diagnostics.push({
@@ -455,13 +462,15 @@ function expandedFrame(
       });
       return;
     }
-    const matches = index.get(key);
+    const matches = index.get(matchKey(key));
     if (matches) matches.push(target);
-    else index.set(key, [target]);
+    else index.set(matchKey(key), [target]);
   });
   const matchesOf = (row: AnalysisResultRow) => {
     const key = row.values[side.inputId];
-    return key == null || Number.isNaN(key) ? [] : (index.get(key) ?? []);
+    return key == null || Number.isNaN(key)
+      ? []
+      : (index.get(matchKey(key)) ?? []);
   };
   if (maxRows !== undefined) {
     let count = 0;

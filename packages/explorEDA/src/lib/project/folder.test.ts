@@ -7,6 +7,7 @@ import { exportAnalysisText, readAnalysisText } from "./analysisText";
 import { memoryProjectFiles, normalizeProjectPath } from "./files";
 import { readProjectFolder } from "./folder";
 import { parseCsv } from "./tables";
+import { readTableText } from "@/lib/readers/readTable";
 
 const exampleDir = path.resolve(__dirname, "../../../examples/shop");
 
@@ -421,11 +422,58 @@ describe("project files", () => {
     expect(folder.notebooks.map((item) => item.path)).toEqual(["notes.eda.md"]);
   });
 
-  it("parses CSV cells into values", () => {
-    expect(parseCsv('﻿a,b,c\n1,"x, y",\ntrue,2025-01-01,0\n')).toEqual([
-      { a: 1, b: "x, y", c: null },
-      { a: true, b: "2025-01-01", c: 0 },
+  it("types a CSV column by all its values, as file import does", () => {
+    const text = '﻿code,name,paid,on\n0012,"x, y",true,2025-01-01\n7,true,,\n';
+    expect(parseCsv(text)).toEqual([
+      { code: "0012", name: "x, y", paid: true, on: "2025-01-01" },
+      { code: "7", name: "true", paid: null, on: null },
     ]);
+    expect(parseCsv(text)).toEqual(readTableText(text).rows);
+  });
+
+  it("keeps repeated columns and declared types, and links codes to numbers", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @sales key=id path=sales.csv {
+  field id string
+  field store number
+  field Value number
+  field Value_2 number
+}
+source @stores key=code path=stores.csv {
+  field code string
+  field city string
+}
+relate @store sales.store -> stores.code
+
+query @all "All sales" glyph=◆ {
+  source sales
+  lookup s via=store
+}
+`,
+        "sales.csv": "id,store,Value,Value\n001,12,1,10\n002,A7,2,20\n",
+        "stores.csv": "code,city\n12,Oslo\nA7,Bergen\n",
+      })
+    );
+    expect(folder.tables.sales).toEqual([
+      { id: "001", store: 12, Value: 1, Value_2: 10 },
+      { id: "002", store: "A7", Value: 2, Value_2: 20 },
+    ]);
+    expect(folder.problems).toEqual([
+      expect.objectContaining({
+        path: "sales.csv",
+        severity: "warning",
+        message: 'Renamed header "Value" to "Value_2".',
+      }),
+    ]);
+    const { rows } = evaluateAnalysisQuery(
+      folder.project,
+      folder.tables,
+      "all"
+    );
+    expect(rows.map((row) => row.values["s.city"])).toEqual(["Oslo", "Bergen"]);
   });
 
   it("keeps every chart when a file is refreshed to only its header", async () => {
