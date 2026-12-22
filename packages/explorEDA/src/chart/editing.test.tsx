@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -478,6 +485,38 @@ describe("editing a standalone chart", () => {
       ]);
     }
   );
+
+  it("draws a stored summary once its rows load", async () => {
+    const config = {
+      type: "bar",
+      field: "Region",
+      aggregateId: "u",
+      aggregates: [
+        {
+          id: "u",
+          name: "u",
+          groupField: "Region",
+          measureField: "Units",
+          aggregation: "sum",
+        },
+      ],
+    } as ChartConfig;
+    const chart = (data: typeof SAMPLE_ROWS) => (
+      <Chart data={data} config={config} width={400} height={240} />
+    );
+    const { container, rerender } = render(chart([]));
+    await settle();
+    rerender(chart(SAMPLE_ROWS));
+    await settle();
+    const loaded = container.innerHTML;
+    cleanup();
+    const whole = render(chart(SAMPLE_ROWS));
+    await settle();
+    expect(loaded.match(/<rect/g)?.length).toBeGreaterThan(2);
+    expect(loaded.match(/<rect/g)?.length).toBe(
+      whole.container.innerHTML.match(/<rect/g)?.length
+    );
+  });
 
   it("draws a summed chart whose measure the host's fields leave out", () => {
     render(
