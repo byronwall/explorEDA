@@ -8,6 +8,12 @@ const Mark = ({ name }: { name: string }) => (
 const Drawn = ({ bars }: { bars: string[] }) => (
   <ChartKeys>
     <svg>
+      <line
+        className="chart-guide-hit"
+        role="button"
+        tabIndex={0}
+        aria-label="Grid line"
+      />
       <g className="chart-guide" role="button" tabIndex={0} aria-label="Tick" />
       {bars.map((name) => (
         <Mark key={name} name={name} />

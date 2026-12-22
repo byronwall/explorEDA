@@ -13,7 +13,8 @@ const InsideChart = createContext(false);
 const OFF = "data-chart-stop";
 /** Marks and axis parts that are tab stops, or were until this took them out. */
 const STOPS = `svg [role="button"][tabindex="0"], svg [role="button"][${OFF}]`;
-const GUIDES = ".chart-guide, .eda-axis-hidden";
+const AXES = ".chart-guide, .eda-axis-hidden";
+const GRID = ".chart-guide-hit";
 
 const STEPS: Record<string, number> = {
   ArrowRight: 1,
@@ -24,17 +25,26 @@ const STEPS: Record<string, number> = {
   End: Infinity,
 };
 
-/** The marks in drawing order, then the axis parts: each is one tab stop. */
+/**
+ * The marks in drawing order, then the axis parts and grid lines: each group
+ * is one tab stop.
+ */
 function stopGroups(root: Element) {
   const marks: Element[] = [];
-  const guides: Element[] = [];
+  const axes: Element[] = [];
+  const grid: Element[] = [];
   for (const element of root.querySelectorAll(STOPS)) {
     // Arrow keys move a callout, so each one stays its own stop.
     if (!element.closest(".eda-annotations")) {
-      (element.closest(GUIDES) ? guides : marks).push(element);
+      const group = element.closest(AXES)
+        ? axes
+        : element.matches(GRID)
+          ? grid
+          : marks;
+      group.push(element);
     }
   }
-  return [marks, guides];
+  return [marks, [...axes, ...grid]];
 }
 
 /** Leaves `current`, or else the first element, as the group's one tab stop. */
