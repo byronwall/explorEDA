@@ -53,6 +53,8 @@ type Loaded =
       /** Counts reloads, so the workspace starts over from the new files. */
       generation: number;
       notice?: string;
+      /** Keeps the notice up until the folder is read. */
+      unread?: boolean;
       /** A panel to show open after this reload. */
       panel?: OpenPanel;
     };
@@ -191,18 +193,37 @@ export function App({
       setRenders((count) => count + 1);
     });
 
+  /** The last reload asked for. Each waits for the one before it. */
+  const reloads = useRef<Promise<unknown>>(Promise.resolve());
   /**
    * Reads the folder with every edit the page has made in it, and starts
    * the workspace over from that. An edit made while the folder is read is
    * saved and the folder read again. The old workspace is gone as soon as
-   * the last read is in, so no edit can fall between the two.
+   * the last read is in, so no edit can fall between the two. Reloads run
+   * one at a time, so the last one asked for is the one that stays.
    */
-  const startOver = async (
+  const startOver = (
+    change: { notice?: string; panel?: OpenPanel },
+    path?: string,
+    before?: () => void
+  ) => {
+    const run = reloads.current.then(() => {
+      before?.();
+      return startOverNow(change, path);
+    });
+    reloads.current = run.catch(() => {});
+    return run;
+  };
+  const startOverNow = async (
     change: { notice?: string; panel?: OpenPanel },
     path?: string
   ) => {
     const { folder, fetched } = await saver.reading(async () => {
       const read = await readAll(files);
+      // Text still being typed, such as a chart's title, is an edit once
+      // its field is left. The new workspace would drop the field.
+      const field = document.activeElement;
+      if (field instanceof HTMLElement) field.blur();
       await rendered();
       return read;
     });
@@ -216,6 +237,7 @@ export function App({
               fetched,
               generation: previous.generation + 1,
               notice: change.notice,
+              unread: false,
               panel: change.panel,
             }
           : previous
@@ -271,25 +293,39 @@ export function App({
   // Outside edits win: drop unsaved changes to those files, save the rest,
   // and read the folder again.
   useEffect(() => {
-    let reloading = Promise.resolve();
     const outside = (changed: string[], by?: string) => {
-      // At once, so a write of these files that waits behind a slow save,
-      // or behind a reload still under way, never starts.
-      for (const path of changed) {
-        saver.cancel(path);
-      }
-      reloading = reloading.then(async () => {
-        // Again: a reload that just ended read these files before they
-        // changed, and its workspace took that text as what they hold.
+      const cancel = () => {
         for (const path of changed) {
           saver.cancel(path);
         }
-        // A change that didn't save stays on screen, with its failure.
-        await startOver({ notice: describeChange(changed, by) });
-      });
-      // A read that failed leaves the page as it was; the next change on
-      // disk reads the folder again.
-      reloading = reloading.catch(() => {});
+      };
+      // At once, so a write of these files that waits behind a slow save,
+      // or behind a reload still under way, never starts. Then again when
+      // the reload starts: one that just ended read these files before they
+      // changed, and its workspace took that text as what they hold.
+      cancel();
+      const read = () =>
+        startOver({ notice: describeChange(changed, by) }, undefined, cancel);
+      void read()
+        // A change that didn't save stays on screen, with its failure. A
+        // read that failed is tried once more.
+        .catch((error: unknown) => {
+          if (!(error instanceof SaveFailed)) return read();
+        })
+        .catch((error: unknown) => {
+          if (error instanceof SaveFailed) return;
+          // The page still shows these files as they were, and an edit to
+          // them can't save. The next one asks for the folder again.
+          setLoaded((previous) =>
+            previous.status === "ready"
+              ? {
+                  ...previous,
+                  notice: `${changed.join(", ")} changed on disk, but the folder couldn't be read again: ${error instanceof Error ? error.message : String(error)} Edits here to ${changed.length === 1 ? "that file" : "those files"} aren't saved.`,
+                  unread: true,
+                }
+              : previous
+          );
+        });
     };
     // A save the folder refused, because its file changed first, is an
     // outside edit the watcher hasn't reported yet.
@@ -314,7 +350,8 @@ export function App({
   }, [files, saver]);
 
   // A notice about a reload fades after a few seconds.
-  const notice = loaded.status === "ready" ? loaded.notice : undefined;
+  const notice =
+    loaded.status === "ready" && !loaded.unread ? loaded.notice : undefined;
   useEffect(() => {
     if (!notice) {
       return;
