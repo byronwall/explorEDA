@@ -35,6 +35,13 @@ export function typedCell(text: string): datum {
   return text.trim() !== "" && Number.isFinite(number) ? number : text;
 }
 
+/** The fields a data file's header row names; JSON has no header. */
+export function headerFields(path: string, text: string): string[] {
+  if (path.toLowerCase().endsWith(".json")) return [];
+  const header = splitDelimited(text, ",").find((item) => item.some(Boolean));
+  return (header ?? []).filter(Boolean);
+}
+
 /** Rows from CSV text, split the way the app's file import splits it. */
 export function parseCsv(text: string): AnalysisSourceRow[] {
   const records = splitDelimited(text, ",");

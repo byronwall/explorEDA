@@ -1,11 +1,31 @@
 import { memoryProjectFiles, readProjectFolder, sourceUsage } from "exploreda";
 import { describe, expect, it } from "vitest";
-import { exploreView, liveNotebook, notebookViews, savedName } from "./explore";
+import {
+  exploreView,
+  liveNotebook,
+  notebookViews,
+  ownQuery,
+  savedName,
+} from "./explore";
 import { openView } from "./projectActions";
 
 const SALES = "order_id,region,revenue\nA1,West,10\nA2,East,20\nA3,West,5\n";
 
 describe("exploring a source", () => {
+  it("starts a draft over when the source's undeclared key moves", async () => {
+    const query = async (header: string) => {
+      const folder = await readProjectFolder(
+        memoryProjectFiles({
+          "sales.csv": `${header},region\nA1,B1,West\nA2,B2,East\n`,
+          "exploreda.eda": "source @sales path=sales.csv\n",
+        })
+      );
+      return ownQuery(folder.project, "sales");
+    };
+    // Both columns can be the key, and the first one is.
+    expect(await query("id,code")).not.toBe(await query("code,id"));
+  });
+
   it("opens the field summary beside every row, and saves what was filtered", async () => {
     const files = memoryProjectFiles({
       "data/sales.csv": SALES,
