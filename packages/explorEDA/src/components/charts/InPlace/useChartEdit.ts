@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import isEqual from "react-fast-compare";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { ChartSettings } from "@/types/ChartTypes";
@@ -23,7 +23,7 @@ export function useChartEdit(chartId: string) {
   const session = useRef<{
     release: () => void;
     original: Partial<ChartSettings>;
-    /** What the edit set, last value of each. */
+    /** What the edit set, last value of each. The host's own values leave. */
     applied: Partial<ChartSettings>;
   } | null>(null);
 
@@ -61,14 +61,20 @@ export function useChartEdit(chartId: string) {
 
   // The host changed the chart under the edit, such as by adding rows, and
   // its settings brought back the values from before the edit. The edit
-  // goes on over them. A value the host itself changed stays.
-  useEffect(() => {
+  // goes on over them. A value the host itself changed stays, also when the
+  // edit is cancelled.
+  useLayoutEffect(() => {
     if (!chart || !session.current) return;
     const { original, applied } = session.current;
-    const undone = (Object.keys(applied) as (keyof ChartSettings)[]).filter(
-      (key) =>
-        !isEqual(chart[key], applied[key]) && isEqual(chart[key], original[key])
-    );
+    const undone: (keyof ChartSettings)[] = [];
+    for (const key of Object.keys(applied) as (keyof ChartSettings)[]) {
+      if (isEqual(chart[key], applied[key])) continue;
+      if (isEqual(chart[key], original[key])) undone.push(key);
+      else {
+        delete applied[key];
+        delete original[key];
+      }
+    }
     if (undone.length)
       updateChart(
         chartId,

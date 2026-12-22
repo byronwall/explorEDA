@@ -36,6 +36,7 @@ function NumberField({
   onFocus,
   onBlur,
   valid = (number) => Number.isFinite(number),
+  stored,
 }: {
   label: string;
   value: number;
@@ -43,9 +44,11 @@ function NumberField({
   onFocus?: () => void;
   onBlur?: () => void;
   valid?: (value: number) => boolean;
+  /** The edge a typed one moves to; see `useTypedValue`. */
+  stored?: (value: number) => number;
 }) {
   const typing = useHeldTyping();
-  const { type, end } = useTypedValue(value, onCommit);
+  const { type, end } = useTypedValue(value, onCommit, { stored, valid });
   const [text, setText] = useState(String(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {
@@ -110,12 +113,16 @@ export function HistogramSettingsSection({
     });
   // The range a width or origin edit keeps, read when the field takes focus,
   // so each keystroke rebins the same values instead of the last keystroke's.
-  const range = useRef<{ first: number; last: number } | undefined>(undefined);
+  const range = useRef<
+    { first: number; last: number; width: number; origin: number } | undefined
+  >(undefined);
   const keepRange = () => {
     if (width)
       range.current = {
         first: edgeAt(width.origin, width.width, width.firstIndex),
         last: edgeAt(width.origin, width.width, width.lastIndex),
+        width: width.width,
+        origin: width.origin,
       };
   };
   const dropRange = () => {
@@ -123,7 +130,11 @@ export function HistogramSettingsSection({
   };
   const regrid = (next: Pick<WidthBinning, "width" | "origin">) => {
     if (!width) return;
-    if (!range.current) keepRange();
+    // Back on the grid from before the typing, the host may have set another
+    // range on it.
+    const kept = range.current;
+    if (!kept || (kept.width === width.width && kept.origin === width.origin))
+      keepRange();
     const { first, last } = range.current!;
     setBinning({
       mode: "width",
@@ -215,6 +226,13 @@ export function HistogramSettingsSection({
               <NumberField
                 label="First edge"
                 value={edgeAt(width.origin, width.width, width.firstIndex)}
+                stored={(value) =>
+                  edgeAt(
+                    width.origin,
+                    width.width,
+                    indexAtOrBelow(value, width.origin, width.width)
+                  )
+                }
                 onCommit={(value) => {
                   const firstIndex = indexAtOrBelow(
                     value,
@@ -229,6 +247,13 @@ export function HistogramSettingsSection({
               <NumberField
                 label="Last edge"
                 value={edgeAt(width.origin, width.width, width.lastIndex)}
+                stored={(value) =>
+                  edgeAt(
+                    width.origin,
+                    width.width,
+                    indexAtOrAbove(value, width.origin, width.width)
+                  )
+                }
                 onCommit={(value) => {
                   const lastIndex = indexAtOrAbove(
                     value,
@@ -281,7 +306,7 @@ function LimitField({
   onCommit: (value: number | undefined) => void;
 }) {
   const typing = useHeldTyping();
-  const { type, end } = useTypedValue(value, onCommit);
+  const { type, end } = useTypedValue(value, onCommit, { valid });
   const [text, setText] = useState(value === undefined ? "" : String(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {

@@ -493,6 +493,84 @@ describe("editing a standalone chart", () => {
     expect(texts(onChange.mock.calls[0]![0])).toEqual(["Typed", "Second"]);
   });
 
+  /** Types in a held field, then the host sets `next` before it is left. */
+  async function typeThenHost(
+    start: ChartConfig,
+    label: string,
+    text: string,
+    next: ChartConfig | undefined
+  ) {
+    const onChange = vi.fn();
+    const props = { onConfigChange: onChange };
+    const { rerender } = render(
+      <ChartSettings data={SAMPLE_ROWS} config={start} {...props} />
+    );
+    const input = screen.getByRole("textbox", { name: label });
+    act(() => input.focus());
+    act(() => fireEvent.change(input, { target: { value: text } }));
+    rerender(
+      <ChartSettings
+        data={next ? SAMPLE_ROWS : [...SAMPLE_ROWS, { ...SAMPLE_ROWS[0]! }]}
+        config={next ?? start}
+        {...props}
+      />
+    );
+    await settle();
+    act(() => screen.getByRole("textbox", { name: label }).blur());
+    await settle();
+    return onChange.mock.calls.map(
+      ([config]) => (config as { histogram: unknown }).histogram
+    );
+  }
+  const bins = (width: number, lastIndex: number, spec?: object) =>
+    ({
+      type: "bar",
+      field: "Price",
+      histogram: {
+        binning: { mode: "width", width, origin: 0, firstIndex: 0, lastIndex },
+        ...(spec ? { spec } : {}),
+      },
+    }) as ChartConfig & { histogram: unknown };
+
+  it.each([
+    [
+      "an edge between two bins, over new rows",
+      bins(10, 10),
+      "Last edge",
+      "111",
+      undefined,
+      bins(10, 12),
+    ],
+    [
+      "a width, over the host's new range",
+      bins(10, 10),
+      "Bin width",
+      "5",
+      bins(10, 20),
+      bins(5, 40),
+    ],
+    [
+      "a limit, over the host's other limit",
+      bins(10, 4, { lower: 10, upper: 30 }),
+      "Lower specification limit",
+      "15",
+      bins(10, 4, { lower: 10, upper: 20 }),
+      bins(10, 4, { lower: 15, upper: 20 }),
+    ],
+    [
+      "no limit past the host's other one",
+      bins(10, 4, { lower: 10, upper: 30 }),
+      "Lower specification limit",
+      "25",
+      bins(10, 4, { lower: 10, upper: 20 }),
+      undefined,
+    ],
+  ] as const)("keeps %s", async (_, start, label, text, next, kept) => {
+    expect(await typeThenHost(start, label, text, next)).toEqual(
+      kept ? [kept.histogram] : []
+    );
+  });
+
   it("reports text being typed when the host removes the chart", async () => {
     const onChange = vi.fn();
     render(<LiveHost onChange={onChange} />);
