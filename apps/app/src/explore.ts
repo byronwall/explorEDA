@@ -109,44 +109,67 @@ export function exploreView(
     : undefined;
 }
 
+/** Each query's rows, for the project and tables they came from. */
+const queryRows = new WeakMap<
+  AnalysisProject,
+  WeakMap<object, Map<string, NotebookReadResult["rows"]>>
+>();
+
 /**
- * A notebook as its text reads now. A query keeps the rows it gave when the
- * folder was read, so text that keeps its queries keeps the notebook's data,
- * and a query the text now names brings its own rows. A block whose text has
- * a problem reads as its last valid text, as the page draws it.
+ * A notebook as its text and the project read now, by the same rules as a
+ * folder read. While the project stays the same, a query keeps the same rows
+ * array, so an edit to the text doesn't reload the page's data. A block whose
+ * text has a problem reads as its last valid text, as the page draws it.
  */
 export function liveNotebook(
   item: ProjectFolder["notebooks"][number],
   text: string,
-  context: {
+  {
+    folder,
+    project,
+    lastValid,
+  }: {
+    folder: Pick<ProjectFolder, "project" | "tables">;
+    /** The project as edited here; the folder's own until an edit. */
     project: AnalysisProject;
-    tables: Record<string, readonly AnalysisSourceRow[]>;
     /** Each block's last valid text, the page's memory of the notebook. */
     lastValid?: Record<number, string>;
   }
 ): NotebookReadResult {
+  const { tables } = folder;
+  const loaded = project === folder.project;
   if (
+    loaded &&
     text === item.text &&
     item.result.blocks.every((block) => block.status === "ok")
   )
     return item.result;
   const live = readNotebookText(text, {
-    ...context,
-    defaultQueryId: item.result.queryId,
+    project,
+    tables,
+    lastValid,
     name: item.result.settings.metadata.name,
   });
-  const loaded: Record<string, NotebookReadResult["rows"]> = {
-    ...item.result.queryRows,
-    [item.result.queryId]: item.result.rows,
+  const byTables = queryRows.get(project) ?? new WeakMap();
+  queryRows.set(project, byTables);
+  const kept: Map<string, NotebookReadResult["rows"]> =
+    byTables.get(tables) ?? new Map();
+  byTables.set(tables, kept);
+  if (loaded) {
+    // The page already draws these.
+    kept.set(item.result.queryId, item.result.rows);
+    for (const [id, rows] of Object.entries(item.result.queryRows))
+      kept.set(id, rows);
+  }
+  const keep = (id: string, rows: NotebookReadResult["rows"]) => {
+    if (!kept.has(id)) kept.set(id, rows);
+    return kept.get(id)!;
   };
   return {
     ...live,
-    rows: loaded[live.queryId] ?? live.rows,
+    rows: keep(live.queryId, live.rows),
     queryRows: Object.fromEntries(
-      Object.entries(live.queryRows).map(([id, rows]) => [
-        id,
-        loaded[id] ?? rows,
-      ])
+      Object.entries(live.queryRows).map(([id, rows]) => [id, keep(id, rows)])
     ),
   };
 }
@@ -157,11 +180,14 @@ export function liveNotebook(
  * query and the rest its other queries in order.
  */
 export function notebookViews(path: string, result: NotebookReadResult) {
+  const settingsOf = (group: string) =>
+    (group && result.querySettings[group]) || result.settings;
   const reads = (group: string) =>
+    // Compiled findings: a finding that was skipped reads nothing.
+    Boolean(settingsOf(group).findings?.length) ||
     result.blocks.some(
       (block, index) =>
-        (result.groups[index] ?? "") === group &&
-        (block.charts.length > 0 || block.findings.length > 0)
+        (result.groups[index] ?? "") === group && block.charts.length > 0
     );
   return [result.queryId, ...Object.keys(result.queryRows)].flatMap(
     (queryId, index) =>
@@ -172,9 +198,7 @@ export function notebookViews(path: string, result: NotebookReadResult) {
               name: result.settings.metadata.name || path,
               queryId,
               // Each query's blocks compile apart, to their own charts.
-              settings: index
-                ? (result.querySettings[queryId] ?? result.settings)
-                : result.settings,
+              settings: settingsOf(index ? queryId : ""),
             },
           ]
         : []

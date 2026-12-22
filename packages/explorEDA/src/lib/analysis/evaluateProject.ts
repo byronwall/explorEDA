@@ -226,7 +226,8 @@ function sourceReferences(
   });
 }
 
-function relationshipSide(
+/** The input field a lookup or expand matches on, and what it matches. */
+export function relationshipSide(
   relationship: RelationshipDefinition,
   fields: AnalysisField[],
   inputFieldId?: string

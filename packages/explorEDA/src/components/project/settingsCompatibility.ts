@@ -15,6 +15,7 @@ export type FieldUsePlace =
   | { kind: "rows"; role: "column" | "filter" }
   | { kind: "workspace"; role: "filter" }
   | { kind: "aggregate"; aggregateId: string; role: string }
+  | { kind: "finding"; name: string; role: "measure" | "filter" }
   | { kind: "calculation"; name: string };
 
 export interface FieldUse {
@@ -80,7 +81,7 @@ function chartUses(chart: ChartSettings): { field: string; role: string }[] {
 
 /**
  * Every place saved settings read a field: chart roles, filters, facets,
- * Rows, workspace filters, aggregates, and calculated fields.
+ * Rows, workspace filters, aggregates, findings, and calculated fields.
  */
 export function settingsFieldUsage(
   settings: SavedDataStructure | undefined
@@ -119,6 +120,15 @@ export function settingsFieldUsage(
     add(aggregate.measureField, place("measure"));
     add(aggregate.denominatorField, place("denominator"));
     add(aggregate.entityField, place("entity"));
+  }
+  for (const finding of settings.findings ?? []) {
+    // A comparison reads what the two findings it names read.
+    if (finding.kind) continue;
+    const { id: name } = finding;
+    add(finding.field, { kind: "finding", name, role: "measure" });
+    finding.filters?.forEach((filter) =>
+      add(filter.field, { kind: "finding", name, role: "filter" })
+    );
   }
   const calculations = settings.calculations.map((calculation) => {
     try {

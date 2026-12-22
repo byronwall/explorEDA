@@ -13,6 +13,7 @@ import { parseExpression } from "@/lib/calculations/parser/semantics";
 import {
   appendFieldMatch,
   evaluateAnalysisQuery,
+  relationshipSide,
 } from "@/lib/analysis/evaluateProject";
 import {
   fieldName as queryFieldName,
@@ -277,7 +278,10 @@ interface QueryLineage {
   edges: SchemaEdge[];
   /** Where each output field comes from, for the views that read it. */
   outputs: Map<string, SchemaEndpoint>;
-  /** Other fields that fill an output field, such as an appended table's. */
+  /**
+   * Other fields that decide an output field's values: an appended table's
+   * field that fills it, or the key a lookup finds it by.
+   */
   fills: Map<string, SchemaEndpoint[]>;
   labels: Map<string, string>;
 }
@@ -384,8 +388,31 @@ function queryLineage(
       )
     );
   }
-  /** Fills of a field as it stands after `stepId`. */
-  const fillsAt = (stepId: string, field: AnalysisField) => {
+  /** The input field a lookup or expand finds its rows by. */
+  const joinKey = (step: AnalysisStep) => {
+    if (step.kind !== "lookup" && step.kind !== "expand") return undefined;
+    const input = inputFields(step.id);
+    const relationship = project.relationships.find(
+      (item) => item.id === step.relationshipId
+    );
+    if (!relationship || !input.length) return undefined;
+    try {
+      const { inputId } = relationshipSide(
+        relationship,
+        input,
+        step.inputFieldId
+      );
+      return input.find((field) => field.id === inputId);
+    } catch {
+      return undefined; // The query can't run; its card says why.
+    }
+  };
+  /**
+   * Other fields that decide a field's values as it stands after `stepId`:
+   * its appends' fills, and the key of the lookup that added it with the
+   * fields that decide that key.
+   */
+  const fillsAt = (stepId: string, field: AnalysisField): SchemaEndpoint[] => {
     if (!("sourceId" in field.origin)) return [];
     const key = `${field.origin.sourceId}\u0000${field.origin.fieldId}`;
     const fills: SchemaEndpoint[] = [];
@@ -399,6 +426,16 @@ function queryLineage(
       seen.add(step.id);
       const fill = appendFills.get(step.id)?.get(key);
       if (fill) fills.unshift(fill);
+      if (
+        (step.kind === "lookup" || step.kind === "expand") &&
+        !inputFields(step.id).some((item) => item.id === field.id)
+      ) {
+        // This step added the field, so nothing before it holds the field.
+        const by = joinKey(step);
+        const from = by && originOf(by);
+        if (from) fills.unshift(from, ...fillsAt(step.inputStepId, by));
+        break;
+      }
     }
     return fills;
   };
@@ -563,6 +600,7 @@ const PLACE_HEADINGS: Record<
   rows: "Rows",
   workspace: "Workspace filters",
   aggregate: "Summaries",
+  finding: "Findings",
   calculation: "Calculations",
 };
 

@@ -139,10 +139,10 @@ source @catalog key=sku path=data/catalog.csv
       })
     );
     const item = folder.notebooks[0]!;
-    const read = (next: string) =>
+    const read = (next: string, project = folder.project) =>
       liveNotebook(item, next, {
-        project: folder.project,
-        tables: folder.tables,
+        folder,
+        project,
       });
     const usedBy = (next: string) =>
       sourceUsage(
@@ -150,7 +150,7 @@ source @catalog key=sku path=data/catalog.csv
         folder.tables,
         notebookViews(item.path, read(next))
       );
-    return { item, read, usedBy };
+    return { folder, item, read, usedBy };
   }
 
   it("leaves out a notebook once its only chart of a source is gone", async () => {
@@ -173,5 +173,74 @@ source @catalog key=sku path=data/catalog.csv
     // Text that keeps the query keeps the rows the notebook drew.
     const retitled = loaded.replace("# Notes", "# Order notes");
     expect(read(retitled).rows).toBe(item.result.rows);
+  });
+
+  it("reads edited text as a new folder read does", async () => {
+    const loaded = notebook("eda query=catalog", "metric count @rows");
+    const { read } = await open(loaded);
+    for (const text of [
+      notebook("metric count @rows"),
+      notebook("eda query=catalgo", "metric count @rows"),
+      notebook("eda query=orders", "metric count @rows"),
+    ]) {
+      const fresh = (await open(text)).item.result;
+      const { queryId, rows, queryProblems } = read(text);
+      expect({ queryId, rows, queryProblems }).toEqual({
+        queryId: fresh.queryId,
+        rows: fresh.rows,
+        queryProblems: fresh.queryProblems,
+      });
+    }
+    expect(
+      read(notebook("eda query=catalgo", "metric count @rows")).queryProblems
+    ).toEqual([
+      expect.objectContaining({
+        message: "No query is named catalgo.",
+        line: 4,
+      }),
+    ]);
+  });
+
+  it("draws a query as the project defines it now", async () => {
+    const text = notebook("eda query=catalog", "metric count @rows");
+    const { folder, read } = await open(text);
+    const project = {
+      ...folder.project,
+      queries: folder.project.queries.map((query) =>
+        query.id === "catalog"
+          ? {
+              ...query,
+              steps: [
+                ...query.steps,
+                {
+                  id: "dear",
+                  kind: "filter" as const,
+                  inputStepId: query.outputStepId,
+                  fieldId: "catalog.price",
+                  operator: "gt" as const,
+                  value: 3,
+                },
+              ],
+              outputStepId: "dear",
+            }
+          : query
+      ),
+    };
+    expect(read(text, project).rows).toHaveLength(1);
+    // The same project keeps the same rows while the text changes.
+    expect(read(text + "\nMore.\n", project).rows).toBe(
+      read(text, project).rows
+    );
+  });
+
+  it("counts a finding only when it compiles", async () => {
+    const works = notebook("eda query=orders", "finding @n count");
+    const { usedBy } = await open(works);
+    expect([...usedBy(works).keys()]).toEqual(["orders"]);
+    expect([
+      ...usedBy(
+        notebook("eda query=orders", "finding @n count chart=@gone")
+      ).keys(),
+    ]).toEqual([]);
   });
 });
