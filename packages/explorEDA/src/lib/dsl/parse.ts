@@ -80,8 +80,8 @@ interface RawToken {
 const ALIAS = /^([A-Za-z_][\w]*)(?::([A-Za-z]+))?=/;
 
 /**
- * Words that only start a top-level declaration. One at the start of a
- * line inside an open body means a `}` is missing above it.
+ * Words that only start a top-level declaration. In text that is missing a
+ * `}`, one at the start of a line inside an open body shows where it goes.
  */
 const TOP_LEVEL = new Set([
   "dashboard",
@@ -302,6 +302,17 @@ interface OpenBlock {
 }
 
 export function parseDocument(text: string): DslParseResult {
+  // Braces alone say what each line belongs to. Only when one is missing do
+  // lines that start flush left help to place it.
+  const result = readDocument(text, false);
+  return result.open ? readDocument(text, true) : result;
+}
+
+/** `open` says a body never closed. */
+function readDocument(
+  text: string,
+  repair: boolean
+): DslParseResult & { open: boolean } {
   const declarations: DslDeclaration[] = [];
   const problems: DslParseProblem[] = [];
   const lines = text.split(/\r?\n/);
@@ -356,8 +367,8 @@ export function parseDocument(text: string): DslParseResult {
     }
     const firstWord = trimmed.slice(0, trimmed.search(/[\s{}]|$/));
 
-    // A top-level word flush left inside a body: the body is missing its }.
-    if (stack.length && indent === 0 && TOP_LEVEL.has(firstWord)) {
+    // The body is missing its }, and this line can't be part of it.
+    if (repair && stack.length && indent === 0 && TOP_LEVEL.has(firstWord)) {
       closeAll(firstWord);
     }
 
@@ -477,11 +488,11 @@ export function parseDocument(text: string): DslParseResult {
     lastContentLine = line;
   });
 
-  if (stack.length) {
-    const open = stack.at(-1)!;
+  const last = stack.at(-1);
+  if (last) {
     problems.push({
-      message: `${open.declaration.keyword} on line ${open.line} has no closing }.`,
-      span: open.declaration.span,
+      message: `${last.declaration.keyword} on line ${last.line} has no closing }.`,
+      span: last.declaration.span,
       suggestion: `Add } after line ${lastContentLine}.`,
     });
     for (const block of stack) {
@@ -489,5 +500,5 @@ export function parseDocument(text: string): DslParseResult {
     }
   }
 
-  return { declarations, problems };
+  return { declarations, problems, open: !!last };
 }

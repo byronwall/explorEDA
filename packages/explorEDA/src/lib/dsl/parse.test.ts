@@ -46,6 +46,25 @@ describe("bodies", () => {
     expect(shape(pasted)).toEqual(shape(tidy));
   });
 
+  it("reads words that also start top-level lines when they are flush left", () => {
+    const tidy = `source @orders key=id {
+  field id
+  field amount number
+}
+view "A" {
+  filter Region=West
+  bar Region
+}
+row Channel`;
+    // Spans say where a line was, so only they may differ.
+    const shape = (text: string) =>
+      JSON.stringify(parseDocument(text), (key, value: unknown) =>
+        key === "span" ? undefined : value
+      );
+    expect(parseDocument(tidy).problems).toEqual([]);
+    expect(shape(tidy.replace(/^ +/gm, ""))).toBe(shape(tidy));
+  });
+
   it("opens and closes a body on one line", () => {
     const { declarations, problems } = parseDocument(
       "layout { 5: a b }\nrow Region"
