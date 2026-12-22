@@ -34,7 +34,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Docs pages" className="space-y-6">
         {groups.map(({ group, pages }) => (
           <div key={group}>
-            <p className="px-2 text-xs font-semibold uppercase tracking-wide text-foreground/70">
+            <p className="px-2 text-xs font-semibold text-foreground/70">
               {GROUP_LABELS[group]}
             </p>
             <ul className="mt-2 space-y-0.5">

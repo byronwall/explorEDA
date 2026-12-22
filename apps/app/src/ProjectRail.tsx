@@ -196,11 +196,7 @@ export function ProjectRail({
 
         <div className="app-rail-body">
           <nav aria-labelledby="analyses-heading">
-            <SectionHead
-              id="analyses-heading"
-              title="Analyses"
-              count={folder.analyses.length}
-            >
+            <SectionHead id="analyses-heading" title="Analyses">
               {!readOnly && project.queries.length > 0 && (
                 <FormPopover
                   title="New analysis"
@@ -255,11 +251,7 @@ export function ProjectRail({
 
           {folder.notebooks.length > 0 && (
             <nav aria-labelledby="notebooks-heading">
-              <SectionHead
-                id="notebooks-heading"
-                title="Notebooks"
-                count={folder.notebooks.length}
-              />
+              <SectionHead id="notebooks-heading" title="Notebooks" />
               <ul className="app-list">
                 {folder.notebooks.map((item) => (
                   <li key={item.path}>
@@ -277,11 +269,7 @@ export function ProjectRail({
           )}
 
           <section aria-labelledby="data-heading">
-            <SectionHead
-              id="data-heading"
-              title="Data"
-              count={project.sources.length + looseFiles.length}
-            >
+            <SectionHead id="data-heading" title="Data">
               {databaseIds.length > 1 &&
                 !readOnly &&
                 actions.refreshSources && (
@@ -531,22 +519,15 @@ export function ProjectRail({
 function SectionHead({
   id,
   title,
-  count,
   children,
 }: {
   id: string;
   title: string;
-  count: number;
   children?: ReactNode;
 }) {
   return (
     <div className="app-section-head">
       <h2 id={id}>{title}</h2>
-      {count > 1 && (
-        <span className="app-section-count" aria-hidden="true">
-          {count}
-        </span>
-      )}
       <div className="app-section-actions">{children}</div>
     </div>
   );

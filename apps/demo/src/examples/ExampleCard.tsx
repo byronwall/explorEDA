@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { ExampleData } from "../demos/examples";
 import { examplePath } from "../routes";
 
-/** A compact link to one example: its title, summary, data, and highlights. */
+/** A compact link to one example: its title, summary, and data. */
 export function ExampleCard({ example }: { example: ExampleData }) {
   const Icon = example.icon;
   const { rows, source } = example.dataset;
@@ -27,20 +27,10 @@ export function ExampleCard({ example }: { example: ExampleData }) {
       <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
         {example.description}
       </p>
-      <p className="mt-auto pt-3 text-xs text-muted-foreground">
-        <span className="tabular-nums">{rows}</span> ·{" "}
-        {source === "Real" ? "real data" : "synthetic"}
+      <p className="mt-auto pt-3 text-xs tabular-nums text-muted-foreground">
+        {rows}
+        {source !== "Real" && ", synthetic"}
       </p>
-      <ul
-        aria-label="Shows"
-        className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium"
-      >
-        {example.shows.map((item) => (
-          <li key={item} className="rounded-md bg-muted px-2 py-0.5">
-            {item}
-          </li>
-        ))}
-      </ul>
     </li>
   );
 }

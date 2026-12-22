@@ -485,7 +485,6 @@ export const ExplorEdaProject = forwardRef<
         glyph={query?.glyph}
         name={query?.name ?? "Missing query"}
         frame={query?.frameLabel}
-        count={evaluation.counts.output}
         status={status}
         error={error}
         appliedBindings={appliedBindings}
@@ -550,14 +549,13 @@ export const ExplorEdaProject = forwardRef<
 const EMPTY_BINDINGS: Record<string, never> = {};
 
 /**
- * One line for the whole view: which query feeds every chart, what a row
- * means, and how many there are. Charts share it, so it is not repeated.
+ * One line for the whole view: which query feeds every chart and what a row
+ * means. The status bar counts the rows.
  */
 function ProjectScope({
   glyph,
   name,
   frame,
-  count,
   status,
   error,
   appliedBindings,
@@ -566,7 +564,6 @@ function ProjectScope({
   glyph?: string;
   name: string;
   frame?: string;
-  count: number;
   status: "pending" | "ready" | "error";
   error?: string;
   appliedBindings?: Record<string, unknown>;
@@ -579,15 +576,17 @@ function ProjectScope({
         `${parameter.name} ${String(appliedBindings![parameter.id])}`
     );
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1 pb-1.5 text-xs text-muted-foreground">
-      <span className="min-w-0 truncate">
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5 px-1 pb-1.5 text-xs text-muted-foreground">
+      <span className="truncate">
         <span aria-hidden="true" className="mr-1">
           {glyph}
         </span>
         <span className="font-medium text-foreground">{name}</span>
-        {frame && <> · rows are {frame}</>} · {count.toLocaleString()}
-        {inputs.length > 0 && <> · {inputs.join(", ")}</>}
       </span>
+      {frame && <span className="truncate">Rows are {frame}</span>}
+      {inputs.length > 0 && (
+        <span className="truncate">{inputs.join(", ")}</span>
+      )}
       {status === "pending" && (
         <span role="status" aria-live="polite">
           Updating…

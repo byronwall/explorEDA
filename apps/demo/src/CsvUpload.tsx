@@ -101,7 +101,6 @@ export function CsvUpload({
           role: "button",
           tabIndex: 0,
           "aria-label": `Import ${tableFormatList()} data`,
-          "aria-describedby": "file-upload-help",
         })}
         data-file-dropzone=""
         className="cursor-pointer rounded-lg border-2 border-dashed border-input p-5 text-center outline-none transition-colors hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -111,19 +110,12 @@ export function CsvUpload({
             "aria-label": `Choose a ${tableFormatList()} file`,
           })}
         />
-        <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+        <Upload className="h-5 w-5 mx-auto mb-2 text-muted-foreground" />
         {isDragActive ? (
           <p>Drop the file here…</p>
         ) : (
-          <p>
-            Drag and drop a {tableFormatList()} file here, or click to select
-            one
-          </p>
+          <p>Drop a {tableFormatList()} file here, or click to choose one</p>
         )}
-        <p id="file-upload-help" className="mt-2 text-sm text-muted-foreground">
-          Use a header row for delimited text and Excel sheets, and objects for
-          JSON. Values keep the form the file gives them.
-        </p>
         {error && (
           <div role="alert" className="mt-3 text-sm text-destructive">
             <p>{error}</p>

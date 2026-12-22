@@ -16,9 +16,8 @@ export function ReportGraphics() {
     <section aria-labelledby="report-graphics-heading">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <SectionHeading id="report-graphics-heading" heading="Report graphics">
-          Compose a finished graphic from your rows: titles, repeated chart
-          units, shared scales, and callouts on one artboard. Filters still
-          reach every mark.
+          Finished graphics composed from rows of data. Filters still reach
+          every mark.
         </SectionHeading>
         <Link
           to={`${EXAMPLES_PATH}#report-graphics`}

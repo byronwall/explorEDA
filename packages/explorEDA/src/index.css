@@ -2966,8 +2966,6 @@ html {
   cursor: default;
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .eda-schema-row[data-kind="heading"] + .eda-schema-row,
 .eda-schema-row + .eda-schema-row[data-kind="heading"] {
@@ -7338,8 +7336,6 @@ button.eda-legend-item:hover {
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .eda-trace-readout {
   display: grid;
@@ -7528,8 +7524,6 @@ button.eda-legend-item:hover {
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 /* Chart types line up in even columns, so a group reads as one block. */
 .eda-add-chart-type-options {
@@ -7581,8 +7575,6 @@ button.eda-legend-item:hover {
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .eda-add-chart-preview {
   display: flex;
@@ -8743,8 +8735,6 @@ td[data-null] {
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .eda-quick-menu-separator {
   height: 1px;

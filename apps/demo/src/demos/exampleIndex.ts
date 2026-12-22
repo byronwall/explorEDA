@@ -25,13 +25,13 @@ export const exampleGroups: ExampleGroup[] = [
   {
     id: "analyses",
     heading: "Complete analyses",
-    body: "Finished analyses with several tabs, ready to filter, inspect, and change.",
+    body: "Several tabs each, following one question through a dataset.",
     examples: catalogue,
   },
   {
     id: "report-graphics",
     heading: "Report graphics",
-    body: "Compositions: titles, repeated chart units, scales, and callouts laid out on one artboard, still linked to the data.",
+    body: "Finished graphics composed from rows of data. Filters still reach every mark.",
     examples: compositionExamples,
   },
   {

@@ -271,8 +271,6 @@
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .coverage-family {
   display: flex;
@@ -385,8 +383,6 @@ details[open] .coverage-feature-description {
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .coverage-gap-list {
   padding-left: 18px;
@@ -495,9 +491,7 @@ details[open] .coverage-feature-description {
   color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
   text-align: left;
-  text-transform: uppercase;
 }
 .coverage-matrix-example {
   width: 52px;
@@ -574,8 +568,6 @@ details[open] .coverage-feature-description {
   padding: 6px 12px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .coverage-matrix-cell {
   height: 30px;
@@ -614,8 +606,6 @@ details[open] .coverage-feature-description {
 thead .coverage-matrix-total {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .coverage-matrix-total[data-empty] {
   color: var(--danger);

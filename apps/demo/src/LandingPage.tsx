@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { ExampleData, examples, FEATURED_EXAMPLE_ID } from "@/demos/examples";
 import {
   parseSavedAnalysis,
@@ -21,7 +22,7 @@ import {
   resolveAnalysisExample,
 } from "./demos/analyses/loadAnalysis";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Info } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -44,7 +45,6 @@ import { ExampleSelector } from "./ExampleSelector";
 import { IntegrationGuide } from "./landing/IntegrationGuide";
 import { ChartGallery } from "./landing/ChartGallery";
 import { DailyArchiveLink, DailyLatest } from "./daily/DailyLatest";
-import { ClosingBand } from "./landing/ClosingBand";
 import { StartSection } from "./landing/StartSection";
 import { WhyWorkspace } from "./landing/WhyWorkspace";
 import { Hero } from "./landing/Hero";
@@ -632,7 +632,7 @@ export function LandingPage() {
                       canResume={canResume}
                     />
                   )}
-                  <div className="mx-auto mt-14 max-w-6xl space-y-24 px-4 pb-10 sm:px-6">
+                  <div className="mx-auto mt-14 max-w-6xl space-y-20 px-4 pb-10 sm:px-6">
                     <StartSection
                       upload={
                         <CsvUpload
@@ -696,11 +696,10 @@ export function LandingPage() {
                         id="daily-heading"
                         heading="A new data viz every day"
                       >
-                        Notebooks, composed graphics, and dashboards over real
-                        datasets, from flight delays to measles. Each one opens
-                        live, with its data and calculations.
+                        Notebooks, graphics, and dashboards built from public
+                        datasets.
                       </SectionHeading>
-                      <div className="mt-8 max-w-3xl">
+                      <div className="mt-8">
                         <DailyLatest />
                         <DailyArchiveLink>Browse the archive</DailyArchiveLink>
                       </div>
@@ -726,12 +725,7 @@ export function LandingPage() {
                         <SectionHeading
                           id="examples-heading"
                           heading="Example analyses"
-                        >
-                          Flights, air quality, earthquakes, wine, and more.
-                          Each opens as a live workspace you can filter,
-                          inspect, and change. Pick a capability to find the tab
-                          that shows it.
-                        </SectionHeading>
+                        />
                       </div>
                       <ExampleSelector onSelect={handleExampleSelect} />
                       <Link
@@ -744,7 +738,6 @@ export function LandingPage() {
                     </section>
                     <ReportGraphics />
                     <IntegrationGuide />
-                    <ClosingBand />
                   </div>
                   <div className="mx-auto max-w-6xl px-4 sm:px-6">
                     <LandingFooter />
@@ -773,12 +766,22 @@ export function LandingPage() {
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div className="min-w-0 flex-1">
-                  <h1 className="truncate text-lg font-semibold">
-                    {example?.title ?? "Explore your data"}
+                  <h1 className="flex items-center gap-1.5 text-lg font-semibold">
+                    <span className="truncate">
+                      {example?.title ?? "Explore your data"}
+                    </span>
+                    {example && (
+                      <ActionTooltip content={example.description}>
+                        <button
+                          type="button"
+                          aria-label="About this example"
+                          className="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Info className="size-4" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
+                    )}
                   </h1>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {example?.description}
-                  </p>
                 </div>
                 {counterpart && (
                   <Link
@@ -796,10 +799,7 @@ export function LandingPage() {
                   className="inline-flex shrink-0 items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   to="/#integration"
                 >
-                  <span className="sm:hidden">Embed in React</span>
-                  <span className="hidden sm:inline">
-                    Embed this workspace in your React app
-                  </span>
+                  Embed in React
                   <ArrowRight className="size-3" aria-hidden="true" />
                 </Link>
                 <SiteThemeToggle />

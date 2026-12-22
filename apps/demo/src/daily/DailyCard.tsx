@@ -68,6 +68,27 @@ export function DailyThumb({
   );
 }
 
+/** A piece's day, format, and industry, spaced apart on one line. */
+function EntryFacts({
+  entry,
+  query,
+  className,
+}: {
+  entry: DailyEntry;
+  query: string;
+  className: string;
+}) {
+  return (
+    <p
+      className={`flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground ${className}`}
+    >
+      <time dateTime={entry.published}>{formatDay(entry.published)}</time>
+      <span>{kindLabel(entry)}</span>
+      <span>{highlight(entry.industry, query)}</span>
+    </p>
+  );
+}
+
 /** One piece as a card: picture, day and format, title, and its question. */
 export function DailyCard({
   entry,
@@ -84,10 +105,7 @@ export function DailyCard({
         entry={entry}
         className="transition-colors duration-150 group-hover:border-site-accent/60"
       />
-      <p className="mt-2 text-xs tabular-nums text-muted-foreground">
-        <time dateTime={entry.published}>{formatDay(entry.published)}</time> ·{" "}
-        {kindLabel(entry)} · {highlight(entry.industry, query)}
-      </p>
+      <EntryFacts entry={entry} query={query} className="mt-2" />
       <h3 className="mt-0.5 text-[15px] font-semibold leading-snug text-site-ink">
         <Link
           to={dailyPath(entry)}
@@ -132,17 +150,13 @@ export function DailyRow({
         <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
           {highlight(entry.question, query)}
         </p>
-        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground sm:hidden">
-          {formatDay(entry.published)} · {kindLabel(entry)} ·{" "}
-          {highlight(entry.industry, query)}
-        </p>
+        <EntryFacts entry={entry} query={query} className="mt-0.5 sm:hidden" />
       </div>
-      <p className="hidden text-xs leading-relaxed tabular-nums text-muted-foreground sm:block">
-        <time dateTime={entry.published}>{formatDay(entry.published)}</time> ·{" "}
-        {kindLabel(entry)}
-        <br />
-        {highlight(entry.industry, query)}
-      </p>
+      <EntryFacts
+        entry={entry}
+        query={query}
+        className="hidden leading-relaxed sm:flex"
+      />
     </li>
   );
 }

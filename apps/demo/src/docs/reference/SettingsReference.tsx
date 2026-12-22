@@ -109,7 +109,7 @@ function Group({
   }
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-card">
-      <p className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-foreground/70">
+      <p className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2 text-xs font-semibold text-foreground/70">
         {label}
         <span className="font-normal normal-case tracking-normal text-muted-foreground">
           {rows.length} {rows.length === 1 ? "setting" : "settings"}

@@ -256,8 +256,6 @@ export default function DailyIndex() {
     const month = monthOf(entry.published);
     months.set(month, [...(months.get(month) ?? []), entry]);
   }
-  const families = new Set(all.map((entry) => entry.family)).size;
-  const industries = new Set(all.map((entry) => entry.industry)).size;
   const today = all[0];
 
   return (
@@ -273,16 +271,9 @@ export default function DailyIndex() {
             Daily data viz
           </h1>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            One notebook, composed graphic, or dashboard a day over real data.
-            Each opens live, with its data and every calculation behind its
-            numbers.
+            One notebook, graphic, or dashboard a day, built from public
+            datasets.
           </p>
-          {data && (
-            <p className="mt-2 text-sm tabular-nums text-muted-foreground">
-              {families} datasets · {industries} industries since{" "}
-              {formatDay(all.at(-1)!.published, true)}
-            </p>
-          )}
         </header>
         {!data && (
           <p className="min-h-96 py-10" role={error ? "alert" : "status"}>
