@@ -45,6 +45,17 @@ const isMissing = (error: unknown) =>
   error instanceof Error &&
   (error.name === "NotFoundError" || error.name === "TypeMismatchError");
 
+/**
+ * Runs one write at a time over every tab of this site, so a write's
+ * version check and the write are one step between tabs. The lock covers
+ * all folders: tabs can't tell whether they have the same one open. The
+ * browser has no such step for another program.
+ */
+const inTurn = <T>(run: () => Promise<T>): Promise<T> =>
+  typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("exploreda:write", run)
+    : run();
+
 export function directoryProjectFiles(
   root: DirectoryHandleLike,
   { pollMs = 2000 }: { pollMs?: number } = {}
@@ -122,26 +133,31 @@ export function directoryProjectFiles(
     },
     async write(path, text, ifVersion) {
       const names = parts(path, true);
-      if (ifVersion !== undefined) {
-        const current = await fileHandle(path)
-          .then(async (handle) => (await handle.getFile()).text())
-          .catch((error: unknown) => {
-            if (error instanceof ProjectFileError && error.code === "missing") {
-              return undefined;
-            }
-            throw error;
-          });
-        checkVersion(path, current, text, ifVersion);
-      }
-      const folder = await folderOf(names.slice(0, -1), true);
-      const handle = await folder.getFileHandle(names.at(-1)!, {
-        create: true,
+      await inTurn(async () => {
+        if (ifVersion !== undefined) {
+          const current = await fileHandle(path)
+            .then(async (handle) => (await handle.getFile()).text())
+            .catch((error: unknown) => {
+              if (
+                error instanceof ProjectFileError &&
+                error.code === "missing"
+              ) {
+                return undefined;
+              }
+              throw error;
+            });
+          checkVersion(path, current, text, ifVersion);
+        }
+        const folder = await folderOf(names.slice(0, -1), true);
+        const handle = await folder.getFileHandle(names.at(-1)!, {
+          create: true,
+        });
+        // The browser writes to a copy and swaps it in on close.
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        seen.set(names.join("/"), (await handle.getFile()).lastModified);
       });
-      // The browser writes to a copy and swaps it in on close.
-      const writable = await handle.createWritable();
-      await writable.write(text);
-      await writable.close();
-      seen.set(names.join("/"), (await handle.getFile()).lastModified);
     },
     async remove(path) {
       const names = parts(path, true);

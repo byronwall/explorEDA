@@ -56,6 +56,73 @@ describe("project actions", () => {
     ).toEqual(["summary"]);
   });
 
+  // Two tabs read the folder, then both act on it at the same moment.
+  const twoTabs = async (seed: Record<string, string>) => {
+    const files = memoryProjectFiles(seed);
+    const folder = await readProjectFolder(files);
+    return { files, folder };
+  };
+  const chart = (dataPath: string) => ({
+    dataPath,
+    projectName: "shop",
+    layout: "visible" as const,
+  });
+
+  it("keeps both sources when two tabs chart data files at once", async () => {
+    for (const project of [
+      {},
+      { "exploreda.eda": "project @shop\n" },
+    ] as Record<string, string>[]) {
+      const { files, folder } = await twoTabs({
+        ...project,
+        "east/sales.csv": SALES,
+        "west/sales.csv": SALES,
+        "stock.csv": SALES,
+      });
+      const paths = await Promise.all([
+        chartDataFile(files, folder, chart("east/sales.csv")),
+        chartDataFile(files, folder, chart("west/sales.csv")),
+        chartDataFile(files, folder, chart("stock.csv")),
+      ]);
+      expect(new Set(paths).size).toBe(3);
+      const next = await readProjectFolder(files);
+      expect(next.problems).toEqual([]);
+      expect(Object.values(next.paths).sort()).toEqual([
+        "east/sales.csv",
+        "stock.csv",
+        "west/sales.csv",
+      ]);
+    }
+  });
+
+  it("keeps a source another tab added when a view brings a new query", async () => {
+    const { files, folder } = await twoTabs({
+      "exploreda.eda": "project @shop\n\nsource @sales path=sales.csv\n",
+      "sales.csv": SALES,
+      "stock.csv": SALES,
+    });
+    await chartDataFile(files, folder, chart("stock.csv"));
+    const sales = folder.project.queries.find((item) => item.id === "sales")!;
+    const project = {
+      ...folder.project,
+      queries: [
+        ...folder.project.queries,
+        { ...sales, id: "west", name: "West" },
+      ],
+    };
+    await openView(files, folder, {
+      view: { id: "v", name: "West", queryId: "west" },
+      name: "West",
+      project,
+      context: folder.project,
+      layout: "visible",
+    });
+    const next = await readProjectFolder(files);
+    expect(next.problems).toEqual([]);
+    expect(Object.keys(next.paths).sort()).toEqual(["sales", "stock"]);
+    expect(next.project.queries.map((item) => item.id)).toContain("west");
+  });
+
   it("keeps a hidden project's text in .exploreda", async () => {
     const files = memoryProjectFiles({ "sales.csv": SALES });
     await chartDataFile(files, await readProjectFolder(files), {

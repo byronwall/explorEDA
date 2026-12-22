@@ -8,6 +8,7 @@ import { addSourceText, sourceIdForFile } from "@/lib/project/createFolder";
 import {
   isAbsolutePath,
   normalizeProjectPath,
+  textVersion,
   type ProjectFiles,
 } from "@/lib/project/files";
 import {
@@ -306,7 +307,7 @@ export async function addData(
 
   try {
     if (!adopt) await files.write(path, text);
-    await files.write(projectPath, projectText);
+    await files.write(projectPath, projectText, textVersion(current));
   } catch (error) {
     // Leave no data file without its source.
     if (!adopt && (error as { path?: string }).path === projectPath) {

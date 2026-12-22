@@ -1,4 +1,4 @@
-import {
+import fsSync, {
   mkdtempSync,
   mkdirSync,
   promises as fs,
@@ -46,7 +46,51 @@ describe("node project files", () => {
         return real(from, to);
       });
     }
+    const move = fsSync.renameSync;
+    vi.spyOn(fsSync, "renameSync").mockImplementation((from, to) => {
+      if (!done) {
+        done = true;
+        outside();
+      }
+      move(from, to);
+    });
   }
+
+  /** As `sed -i`, git and agents save: a new file renamed over the old. */
+  function renameOverNow(root: string) {
+    writeFileSync(path.join(root, "swap"), "outside\n");
+    renameSync(path.join(root, "swap"), path.join(root, "a.eda"));
+  }
+
+  it("keeps another program's rename-over save that lands just before the file is replaced", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    beforeCommit(() => renameOverNow(root));
+    await expect(
+      files.write("a.eda", "mine\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["a.eda"]);
+  });
+
+  it("keeps a save that takes the name while the old file is aside", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    const link = fsSync.linkSync;
+    let done = false;
+    vi.spyOn(fsSync, "linkSync").mockImplementation((from, to) => {
+      if (!done) {
+        done = true;
+        renameOverNow(root);
+      }
+      link(from, to);
+    });
+    await expect(
+      files.write("a.eda", "mine\n", textVersion("one\n"))
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["a.eda"]);
+  });
 
   it("lets one of two saves made at once from the same text win", async () => {
     const root = seedFolder({ "a.eda": "one\n" });
