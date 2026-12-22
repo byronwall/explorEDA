@@ -6,6 +6,9 @@ import {
 import { defaultMissingnessFields } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { missingRowCount } from "@/lib/fieldProfiles";
 import { rankGroupFields, rankMeasureFields } from "@/lib/fieldRanking";
+import { DEFAULT_TIME_SERIES } from "@/components/charts/LineChart/definition";
+import { DAY_MS, type TimeInterval } from "@/lib/dailyRollup";
+import { timestampOf } from "@/lib/valueParsing";
 import { nextFreeSpot } from "@/components/plot/chartPlacement";
 import type { FieldProfile } from "@/lib/fieldProfiles";
 import { ChartLayout, ChartSettings, ChartType } from "@/types/ChartTypes";
@@ -99,8 +102,19 @@ export function buildChartSettings(
       settings.zField = numeric[2] || numeric[0] || "__ID";
   }
   if (settings.type === "line") {
-    settings.xField = "__ID";
+    const date = profiles.find((profile) => profile.dataType === "datetime");
+    settings.xField = date?.name ?? "__ID";
     settings.seriesField = selectedField ? [selectedField] : [];
+    // Rows that share a date would draw as spikes, so summarize them by period.
+    if (date && date.uniqueCount < date.totalCount - missingRowCount(date)) {
+      const measured = numeric.includes(field);
+      settings.time = {
+        ...DEFAULT_TIME_SERIES,
+        interval: startInterval(date),
+        aggregation: measured ? "average" : "count",
+        measureField: measured ? field : undefined,
+      };
+    }
     settings.xAxisLabel = "";
     settings.yAxisLabel = "";
   }
@@ -252,6 +266,23 @@ export function buildChartSettings(
   return settings;
 }
 
+/** The calendar period that draws a date field's range as a readable line. */
+function startInterval(date: FieldProfile): TimeInterval {
+  let first = Infinity;
+  let last = -Infinity;
+  for (const { value } of date.categories?.distribution ?? []) {
+    const time = timestampOf(value);
+    if (time === undefined) continue;
+    first = Math.min(first, time);
+    last = Math.max(last, time);
+  }
+  const days = (last - first) / DAY_MS;
+  if (days > 3650) return "year";
+  if (days > 180) return "month";
+  if (days > 60) return "week";
+  return "day";
+}
+
 /**
  * The chart the type picker makes when it turns `chart` into `type`: a new
  * chart of that type from the same field, with the chart's ID, place, and title.
@@ -278,6 +309,7 @@ function mainField(settings: ChartSettings): string {
     field?: string;
     columns?: Array<{ field?: string }>;
     yField?: string;
+    time?: { measureField?: string };
     seriesField?: string[];
     xField?: string;
   };
@@ -287,6 +319,7 @@ function mainField(settings: ChartSettings): string {
       record.field,
       record.columns?.[0]?.field,
       record.yField,
+      record.time?.measureField,
       record.seriesField?.[0],
       record.xField,
     ].find((name) => name && name !== "__ID") ?? ""

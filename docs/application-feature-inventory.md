@@ -540,7 +540,7 @@ Source: [matrix renderer](../packages/explorEDA/src/components/charts/ScatterMat
 
 ### Line chart
 
-The line chart expects a numerical X field and a list of numerical Y fields. Each Y column becomes a separate series. The default X choice can use positional `__ID`. Calendar mode supports a categorical split field over UTC day, week, or month summaries.
+The line chart expects a numerical X field and a list of numerical Y fields. Each Y column becomes a separate series. A new line chart starts on the first date field: raw values when each date has one row, or a calendar summary when rows share dates. Without a date field, X is positional `__ID`. Calendar mode supports a categorical split field over UTC day, week, or month summaries.
 
 Per-series settings include line color, width, opacity, solid/dashed/dotted style, point visibility, point size, point opacity, and left/right axis assignment. Curve choices include linear, monotone, and step. Users can show a static legend at any of four positions.
 
