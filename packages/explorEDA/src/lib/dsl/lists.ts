@@ -77,11 +77,6 @@ export function listChildWords(type: string): string[] {
   return (LIST_CHILDREN[type] ?? []).map((child) => child.word);
 }
 
-/** The saved settings a chart type writes as child lines. */
-export function listChildKeys(type: string): string[] {
-  return (LIST_CHILDREN[type] ?? []).map((child) => child.key);
-}
-
 function same(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
 }

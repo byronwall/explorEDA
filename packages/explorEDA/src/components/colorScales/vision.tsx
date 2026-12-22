@@ -21,7 +21,3 @@ export function useSimulate() {
     [mode]
   );
 }
-
-export function useVisionMode() {
-  return useContext(VisionContext);
-}

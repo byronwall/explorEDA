@@ -223,46 +223,6 @@ export interface ExampleData {
   counterpart?: { id: string; label: string };
 }
 
-const viewNames: Record<string, string> = {
-  "3d-scatter": "3D scatter",
-  bar: "histogram",
-  calendar: "calendar",
-  boxplot: "box plot",
-  "color-legend": "legend",
-  composition: "composition",
-  waterfall: "waterfall",
-  funnel: "funnel",
-  retention: "retention",
-  timeline: "timeline",
-  "joint-missingness": "missingness chart",
-  "data-table": "table",
-  heatmap: "heatmap",
-  ecdf: "ECDF",
-  line: "line",
-  markdown: "notes",
-  "metric-card": "metric card",
-  map: "map",
-  "parallel-coordinates": "parallel coordinates",
-  "scatter-matrix": "scatter matrix",
-  pivot: "pivot",
-  row: "row",
-  sankey: "sankey",
-  hierarchy: "hierarchy",
-  scatter: "scatter",
-  summary: "summary",
-};
-
-/** Counts saved views and names each chart type once, in layout order. */
-export function describeViews(example: ExampleData) {
-  const charts = example.savedData?.charts ?? [];
-  const types = [...new Set(charts.map(({ type }) => viewNames[type] ?? type))];
-  return {
-    count: charts.length,
-    types,
-    tabs: 1 + (example.views?.length ?? 0),
-  };
-}
-
 export const FEATURED_EXAMPLE_ID = "shop-operations";
 
 /** Every example. Listed ones, first, make up the catalogue. */

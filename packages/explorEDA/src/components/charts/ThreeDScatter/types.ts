@@ -2,14 +2,6 @@ import { IdType } from "@/providers/DataLayerProvider";
 import { BaseChartSettings, AxisSettings } from "@/types/ChartTypes";
 import * as THREE from "three";
 
-export interface Point3D {
-  x: number;
-  y: number;
-  z: number;
-  color?: number | string;
-  size?: number;
-}
-
 export interface ThreeDScatterSettings extends BaseChartSettings {
   type: "3d-scatter";
   xField: string;
@@ -39,13 +31,4 @@ export interface ThreeDScatterChartProps {
   width: number;
   height: number;
   facetIds?: IdType[];
-}
-
-export interface ThreeDScatterControlsProps {
-  camera: THREE.Camera;
-  scene: THREE.Scene;
-  onCameraChange: (position: THREE.Vector3, target: THREE.Vector3) => void;
-  enableRotate?: boolean;
-  enableZoom?: boolean;
-  enablePan?: boolean;
 }

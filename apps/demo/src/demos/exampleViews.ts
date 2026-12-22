@@ -1,9 +1,5 @@
 import type { AnalysisView, SavedDataStructure } from "exploreda";
-import {
-  penguinDashboard,
-  shopDashboard,
-  timeSeriesDashboard,
-} from "./dashboardSettings";
+import { penguinDashboard, timeSeriesDashboard } from "./dashboardSettings";
 
 type Chart = SavedDataStructure["charts"][number];
 type Filter = Chart["filters"][number];
@@ -64,25 +60,6 @@ function view(
     },
   };
 }
-
-export const shopViews: ExampleView[] = [
-  view(shopDashboard, "Web orders", [
-    ["shop-count", at(0, 0, 4, 2)],
-    ["shop-revenue", at(4, 0, 4, 2)],
-    ["shop-average", at(8, 0, 4, 2)],
-    ["shop-channel", at(0, 2, 4, 5), [values("Channel", "Web")]],
-    ["shop-category", at(4, 2, 4, 5)],
-    ["shop-region", at(8, 2, 4, 5)],
-    ["shop-orders", at(0, 7, 12, 5)],
-  ]),
-  view(shopDashboard, "Delivery and returns", [
-    ["shop-delivery", at(0, 0, 6, 5)],
-    ["shop-flow", at(6, 0, 6, 5)],
-    ["shop-order", at(0, 5, 6, 5)],
-    ["shop-count", at(6, 5, 6, 2)],
-    ["shop-orders", at(0, 10, 12, 5)],
-  ]),
-];
 
 export const penguinViews: ExampleView[] = [
   view(penguinDashboard, "Gentoo on Biscoe", [

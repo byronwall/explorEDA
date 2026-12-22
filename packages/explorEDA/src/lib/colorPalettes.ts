@@ -463,7 +463,6 @@ export const CATEGORICAL_PALETTES: readonly CategoricalPalette[] = [
 ];
 
 export const DEFAULT_SEQUENTIAL_PALETTE = "Viridis";
-export const DEFAULT_DIVERGING_PALETTE = "RdBu";
 export const DEFAULT_CATEGORICAL_PALETTE = "explorEDA";
 
 export function getRampPalette(id: string | undefined) {
@@ -476,21 +475,6 @@ export function getCategoricalPalette(id: string | undefined) {
 
 export function getPalette(id: string | undefined): Palette | undefined {
   return getRampPalette(id) ?? getCategoricalPalette(id);
-}
-
-/** Even samples across a ramp, ends included. */
-export function sampleRamp(
-  interpolate: (t: number) => string,
-  count: number,
-  reverse = false
-) {
-  if (count <= 1) {
-    return [toHex(interpolate(0.5))];
-  }
-  return Array.from({ length: count }, (_, index) => {
-    const t = index / (count - 1);
-    return toHex(interpolate(reverse ? 1 - t : t));
-  });
 }
 
 /**
