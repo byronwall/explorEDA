@@ -221,6 +221,26 @@ describe("closing gaps", () => {
     });
   });
 
+  it("ends a drag when its chart is removed, and shows the next chart", () => {
+    renderGrid({
+      top: { x: 0, y: 0, w: 4, h: 2 },
+      held: { x: 0, y: 2, w: 4, h: 2 },
+    });
+    fireEvent.mouseDown(screen.getByText("held"), {
+      clientX: 100,
+      clientY: 300,
+      button: 0,
+    });
+    fireEvent.mouseMove(document, { clientX: 250, clientY: 350 });
+    expect(document.querySelector(".react-grid-placeholder")).not.toBeNull();
+
+    act(() => removeChartNamed("held"));
+    fireEvent.mouseUp(document, { clientX: 250, clientY: 350 });
+    expect(document.querySelector(".react-grid-placeholder")).toBeNull();
+    act(() => addChartAt({ x: 4, y: 0, w: 4, h: 2 }));
+    expect(screen.getByTestId("Blocker")).toBeTruthy();
+  });
+
   it("moves a chart up into empty rows above it", () => {
     renderGrid({
       Top: { x: 0, y: 0, w: 6, h: 2 },
