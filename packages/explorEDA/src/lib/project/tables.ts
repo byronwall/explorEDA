@@ -1,11 +1,13 @@
 /**
- * Reads a data file's text into rows. CSV cells become numbers, booleans,
- * or null where they read as one; everything else, dates included, stays
- * text. JSON is an array of records, or a saved analysis with `data`.
+ * Reads a data file's text into rows. CSV reads as the app's file import
+ * reads it: each column's type comes from all its values. JSON is an array
+ * of records, or a saved analysis with `data`.
  */
-import type { datum } from "@/types/ChartTypes";
-import type { AnalysisSourceRow } from "@/types/AnalysisProject";
-import { splitDelimited } from "@/lib/readers/delimited";
+import type {
+  AnalysisSourceRow,
+  FieldDefinition,
+} from "@/types/AnalysisProject";
+import { readDelimited } from "@/lib/readers/delimited";
 import { quoteUnsafeIntegers } from "@/lib/readers/json";
 
 /** File extensions a project reads as data. */
@@ -24,34 +26,9 @@ export function isDatabaseFile(path: string) {
   return DATABASE_EXTENSIONS.some((extension) => lower.endsWith(extension));
 }
 
-/** Reads a CSV cell the way the app's file import does. */
-export function typedCell(text: string): datum {
-  if (text === "") {
-    return null;
-  }
-  if (text === "true" || text === "false") {
-    return text === "true";
-  }
-  const number = Number(text);
-  return text.trim() !== "" && Number.isFinite(number) ? number : text;
-}
-
-/** The fields a data file's header row names; JSON has no header. */
-export function headerFields(path: string, text: string): string[] {
-  if (path.toLowerCase().endsWith(".json")) return [];
-  const header = splitDelimited(text, ",").find((item) => item.some(Boolean));
-  return (header ?? []).filter(Boolean);
-}
-
-/** Rows from CSV text, split the way the app's file import splits it. */
+/** Rows from CSV text, typed by column as the app's file import types them. */
 export function parseCsv(text: string): AnalysisSourceRow[] {
-  const records = splitDelimited(text, ",");
-  const [header = [], ...rest] = records.filter((item) => item.some(Boolean));
-  return rest.map((values) =>
-    Object.fromEntries(
-      header.map((name, index) => [name, typedCell(values[index] ?? "")])
-    )
-  );
+  return readTable("data.csv", text).rows;
 }
 
 /**
@@ -72,7 +49,33 @@ export function parseJsonRows(text: string): AnalysisSourceRow[] {
 
 /** Rows from a data file, chosen by its extension. */
 export function parseTable(path: string, text: string): AnalysisSourceRow[] {
-  return path.toLowerCase().endsWith(".json")
-    ? parseJsonRows(text)
-    : parseCsv(text);
+  return readTable(path, text).rows;
+}
+
+/**
+ * Rows from a data file, with the fields a CSV header names and a note for
+ * each header or row the reader changed. A type that `fields` declares holds
+ * over what the values look like.
+ */
+export function readTable(
+  path: string,
+  text: string,
+  fields: readonly FieldDefinition[] = []
+): { rows: AnalysisSourceRow[]; header: string[]; notes: string[] } {
+  if (path.toLowerCase().endsWith(".json")) {
+    return { rows: parseJsonRows(text), header: [], notes: [] };
+  }
+  // An empty file has no rows, and no header to complain about.
+  if (!text.replace(/^\uFEFF/, "").trim()) {
+    return { rows: [], header: [], notes: [] };
+  }
+  const read = readDelimited(text, "auto", {
+    declared: new Map(fields.map((field) => [field.id, field.type])),
+    extraCells: "note",
+  });
+  return {
+    rows: read.rows,
+    header: read.fields.map((field) => field.id),
+    notes: read.notes,
+  };
 }

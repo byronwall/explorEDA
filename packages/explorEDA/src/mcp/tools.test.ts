@@ -323,6 +323,41 @@ describe("MCP tools", () => {
       where: "orders.channel = 'Web'",
     });
     expect(web.rows).toBeGreaterThan(0);
+    // One text cell makes the column text; its numbers still compare.
+    const mixed = await summarize(
+      memoryProjectFiles({
+        "exploreda.eda": "source @d path=d.csv\n",
+        "d.csv": "Hours\n29.0\nn/a?\n30.5\n",
+      }),
+      { query: "d", where: "d.Hours = 29" }
+    );
+    expect(mixed.rows).toBe(1);
+    // Quotes ask for the text as the file spells it.
+    const codes = memoryProjectFiles({
+      "exploreda.eda": "source @d path=d.csv\n",
+      "d.csv": "code\n12\n12.0\nunknown\n",
+    });
+    for (const [where, count] of [
+      ['d.code = "12.0"', 1],
+      ['d.code != "12.0"', 2],
+      ["d.code = 12", 2],
+    ] as const) {
+      expect((await summarize(codes, { query: "d", where })).rows).toBe(count);
+    }
+    // A boolean column has no spelling to ask for, and a code reads as 7.
+    const flags = memoryProjectFiles({
+      "exploreda.eda": "source @d path=d.csv\n",
+      "d.csv": "paid,code\nTRUE,007\nFALSE,008\nTRUE,009\n",
+    });
+    for (const [where, count] of [
+      ["d.paid = TRUE", 2],
+      ['d.paid = "TRUE"', 2],
+      ["d.paid != true", 1],
+      ["d.code = 7", 1],
+      ['d.code = "7"', 0],
+    ] as const) {
+      expect((await summarize(flags, { query: "d", where })).rows).toBe(count);
+    }
     await expect(
       summarize(shop(), { query: "order-lines", measure: "orders.channel" })
     ).rejects.toThrow(/has no numbers/);

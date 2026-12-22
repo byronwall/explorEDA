@@ -1,6 +1,6 @@
 import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import { DECLARED_DATA_TYPES } from "@/lib/declaredFieldTypes";
-import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
+import { isMissingValue, parseBoolean, parseNumber } from "@/lib/valueParsing";
 import type {
   AnalysisSourceRow,
   FieldDefinition,
@@ -19,19 +19,23 @@ const RESERVED = new Set(["__ID"]);
 
 /**
  * Unique, non-empty field names for a header row. A blank header becomes
- * "Column 3", and a repeat becomes "name_2". Each change is noted.
+ * "Column 3", and a repeat becomes "name_2", or the next number that no other
+ * header has. Each change is noted.
  */
 export function fieldNamesFromHeader(
   header: readonly string[],
   notes: string[]
 ): string[] {
   const taken = new Set<string>();
+  const written = new Set(header.map((raw) => raw.trim()));
   return header.map((raw, index) => {
     const trimmed = raw.trim();
     let base = trimmed || `Column ${index + 1}`;
     if (RESERVED.has(base)) base = `${base}_source`;
     let name = base;
-    for (let n = 2; taken.has(name); n += 1) name = `${base}_${n}`;
+    const isTaken = () =>
+      taken.has(name) || (name !== trimmed && written.has(name));
+    for (let n = 2; isTaken(); n += 1) name = `${base}_${n}`;
     if (!trimmed) {
       notes.push(
         `Column ${index + 1} has no header, so it is named "${name}".`
@@ -52,12 +56,19 @@ export type Cell = string | number | boolean | null;
  * in it, by the same rule the workspace uses, so a reload reads the same
  * types. Number and boolean columns convert; text and date columns keep text,
  * so a number in a text column becomes its digits. Blank cells are missing.
+ *
+ * A type in `declared` holds over the values: declared text keeps "0012", and
+ * a cell that doesn't read as its declared type stays text.
  */
 export function typeTextColumns(
   names: readonly string[],
-  cells: ReadonlyArray<ReadonlyArray<Cell>>
+  cells: ReadonlyArray<ReadonlyArray<Cell>>,
+  declared: ReadonlyMap<string, FieldDefinition["type"]> = new Map()
 ): { rows: AnalysisSourceRow[]; fields: FieldDefinition[] } {
-  const types = names.map((_, column) => {
+  const types = names.map((name, column) => {
+    const type = declared.get(name);
+    // A date may be written as a number, such as a year.
+    if (type && type !== "unknown" && type !== "date") return type;
     const values: datum[] = cells.map((row) => row[column] ?? null);
     return FIELD_TYPE_OF[detectColumnType(values)];
   });
@@ -68,10 +79,10 @@ export function typeTextColumns(
       if (value === null || isMissingValue(value)) {
         out[name] = null;
       } else if (types[column] === "number") {
-        out[name] =
-          typeof value === "number" ? value : Number(String(value).trim());
+        const number = parseNumber(value);
+        out[name] = Number.isFinite(number) ? number : value;
       } else if (types[column] === "boolean") {
-        out[name] = parseBoolean(value) ?? null;
+        out[name] = parseBoolean(value) ?? value;
       } else {
         out[name] = typeof value === "string" ? value : String(value);
       }

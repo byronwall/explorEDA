@@ -16,6 +16,8 @@ import {
   type DslDiagnostic,
 } from "@/lib/dsl";
 import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
+import { equalsWritten } from "@/lib/valueParsing";
+import type { datum } from "@/types/ChartTypes";
 import { COMMON_WORDS } from "@/lib/dsl/schema";
 import { AGGREGATIONS, isAggregation, reduceNumbers } from "@/lib/aggregates";
 import {
@@ -685,8 +687,8 @@ export async function fields(
 }
 
 const COMPARE = {
-  "=": (a: unknown, b: unknown) => String(a) === String(b),
-  "!=": (a: unknown, b: unknown) => String(a) !== String(b),
+  "=": equalsWritten,
+  "!=": (a: datum, b: string, quoted: boolean) => !equalsWritten(a, b, quoted),
   ">": (a: unknown, b: unknown) => Number(a) > Number(b),
   ">=": (a: unknown, b: unknown) => Number(a) >= Number(b),
   "<": (a: unknown, b: unknown) => Number(a) < Number(b),
@@ -760,8 +762,9 @@ export async function summarize(files: ProjectFiles, input: SummarizeInput) {
     const [, field, op, raw] = match;
     // Agents quote text values either way.
     const value = raw!.replace(/^(["'])(.*)\1$/, "$2");
+    const quoted = value !== raw;
     rows = rows.filter((row) =>
-      COMPARE[op as keyof typeof COMPARE](row[field!], value)
+      COMPARE[op as keyof typeof COMPARE](row[field!], value, quoted)
     );
   }
   if (

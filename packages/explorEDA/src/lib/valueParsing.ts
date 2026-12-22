@@ -123,6 +123,42 @@ export function parseBoolean(value: datum): boolean | undefined {
   return text === "true" ? true : text === "false" ? false : undefined;
 }
 
+/**
+ * A cell as a filter compares it with `value`. A CSV column has one type, so
+ * numbers and codes such as 007 can be text, and TRUE can be a boolean. Each
+ * still compares with a value of the other kind that reads the same. A value
+ * that a JavaScript number may have rounded finds only exact numbers.
+ */
+export function comparable(cell: datum, value: datum): datum {
+  if (typeof cell === "boolean") {
+    return typeof value === "string" && parseBoolean(value) === cell
+      ? value
+      : cell;
+  }
+  if (typeof cell !== "string") return cell;
+  if (typeof value === "number") {
+    const number = parseNumber(cell);
+    const reads =
+      isNumericValue(cell) ||
+      (Number.isFinite(number) && Math.abs(value) <= Number.MAX_SAFE_INTEGER);
+    return reads ? number : cell;
+  }
+  if (typeof value === "boolean") return parseBoolean(cell) ?? cell;
+  return cell;
+}
+
+/**
+ * Whether a cell is the value that `text` writes. Quotes ask for the text as
+ * the file spells it, so "12.0" is not the label 12.
+ */
+export function equalsWritten(cell: datum, text: string, quoted: boolean) {
+  if (String(cell) === text) return true;
+  if (typeof cell === "boolean") return parseBoolean(text) === cell;
+  if (quoted || text === "") return false;
+  const value = parseBoolean(text) ?? parseNumber(text);
+  return comparable(cell, value) === value;
+}
+
 // Dates ---------------------------------------------------------------------
 
 /**

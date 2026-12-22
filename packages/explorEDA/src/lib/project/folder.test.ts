@@ -7,6 +7,7 @@ import { exportAnalysisText, readAnalysisText } from "./analysisText";
 import { memoryProjectFiles, normalizeProjectPath } from "./files";
 import { readProjectFolder } from "./folder";
 import { parseCsv } from "./tables";
+import { readTableText } from "@/lib/readers/readTable";
 
 const exampleDir = path.resolve(__dirname, "../../../examples/shop");
 
@@ -421,11 +422,120 @@ describe("project files", () => {
     expect(folder.notebooks.map((item) => item.path)).toEqual(["notes.eda.md"]);
   });
 
-  it("parses CSV cells into values", () => {
-    expect(parseCsv('﻿a,b,c\n1,"x, y",\ntrue,2025-01-01,0\n')).toEqual([
-      { a: 1, b: "x, y", c: null },
-      { a: true, b: "2025-01-01", c: 0 },
+  it("types a CSV column by all its values, as file import does", () => {
+    const text = '﻿code,name,paid,on\n0012,"x, y",true,2025-01-01\n7,true,,\n';
+    expect(parseCsv(text)).toEqual([
+      { code: "0012", name: "x, y", paid: true, on: "2025-01-01" },
+      { code: "7", name: "true", paid: null, on: null },
     ]);
+    expect(parseCsv(text)).toEqual(readTableText(text).rows);
+  });
+
+  it("finds TRUE and the number 7 in saved filters and selections", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @d path=d.csv
+
+query @paid "Paid" glyph=◆ {
+  source d
+  filter @f d.paid = TRUE
+}
+
+query @seven "Seven" glyph=◆ {
+  source d
+  filter @f d.code = 7
+}
+`,
+        "d.csv": "id,paid,code\n1,TRUE,007\n2,FALSE,008\n3,TRUE,009\n",
+        "v.eda":
+          "eda query=d\nrow d.id select.d.paid=TRUE\nrow d.paid select.d.code=7\n",
+      })
+    );
+    expect(folder.problems).toEqual([]);
+    const count = (id: string) =>
+      evaluateAnalysisQuery(folder.project, folder.tables, id).rows.length;
+    expect([count("paid"), count("seven")]).toEqual([2, 1]);
+    expect(
+      folder.analyses[0]!.result.views[0]!.settings!.charts.map(
+        (chart) => chart.filters
+      )
+    ).toMatchObject([[{ values: [true] }], [{ values: ["007"] }]]);
+  });
+
+  it.each([
+    ["= 9007199254740993", ["9007199254740993"]],
+    ["!= 9007199254740993", ["9007199254740992", "5"]],
+    ["> 5", ["9007199254740993", "9007199254740992"]],
+  ])("filters long whole-number IDs: %s", async (test, expected) => {
+    const { project, tables } = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @d path=d.csv
+
+query @q "Q" glyph=◆ {
+  source d
+  filter @f d.v ${test}
+}
+`,
+        "d.csv": "v\n9007199254740993\n9007199254740992\n5\n",
+      })
+    );
+    const { rows } = evaluateAnalysisQuery(project, tables, "q");
+    expect(rows.map((row) => row.values["d.v"])).toEqual(expected);
+  });
+
+  it("leaves a column its own name when a repeated header needs one", () => {
+    expect(parseCsv("Value,Value,Value_2\n2,20,200\n")).toEqual([
+      { Value: 2, Value_3: 20, Value_2: 200 },
+    ]);
+  });
+
+  it("keeps repeated columns and declared types, and links codes to numbers", async () => {
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": `project @p
+
+source @sales key=id path=sales.csv {
+  field id string
+  field store number
+  field Value number
+  field Value_2 number
+}
+source @stores key=code path=stores.csv {
+  field code string
+  field city string
+}
+relate @store sales.store -> stores.code
+
+query @all "All sales" glyph=◆ {
+  source sales
+  lookup s via=store
+}
+`,
+        "sales.csv": "id,store,Value,Value\n001,12,1,10\n002,A7,2,20\n",
+        "stores.csv": "code,city\n12,Oslo\nA7,Bergen\n",
+      })
+    );
+    expect(folder.tables.sales).toEqual([
+      { id: "001", store: 12, Value: 1, Value_2: 10 },
+      { id: "002", store: "A7", Value: 2, Value_2: 20 },
+    ]);
+    expect(folder.problems).toEqual([
+      expect.objectContaining({
+        path: "sales.csv",
+        severity: "warning",
+        message: 'Renamed header "Value" to "Value_2".',
+      }),
+    ]);
+    const { rows } = evaluateAnalysisQuery(
+      folder.project,
+      folder.tables,
+      "all"
+    );
+    expect(rows.map((row) => row.values["s.city"])).toEqual(["Oslo", "Bergen"]);
   });
 
   it("keeps every chart when a file is refreshed to only its header", async () => {
@@ -459,6 +569,54 @@ describe("project files", () => {
     );
     expect(folder.tables.t!.map((row) => row.id)).toEqual(ids);
   });
+
+  it.each([
+    ["gt 40", 1],
+    ["neq 29", 3],
+    ["eq 29", 1],
+  ])(
+    "filters numbers in a column with a text cell: %s",
+    async (test, count) => {
+      const [operator, value] = test.split(" ");
+      const { project, tables } = await readProjectFolder(
+        memoryProjectFiles({
+          "exploreda.eda": "project @p\nsource @trips path=trips.csv\n",
+          "trips.csv": "Hours\n29.0\n41\nunknown\n7\n",
+        })
+      );
+      const query = project.queries[0]!;
+      const filtered = {
+        ...query,
+        steps: [
+          ...query.steps,
+          {
+            id: "f",
+            kind: "filter" as const,
+            inputStepId: query.outputStepId,
+            fieldId: "trips.Hours",
+            operator: operator as "gt",
+            value: Number(value),
+          },
+          {
+            id: "c",
+            kind: "calculate" as const,
+            inputStepId: "f",
+            fieldId: "twice",
+            label: "Twice",
+            expression: '["trips.Hours"] * 2',
+          },
+        ],
+        outputStepId: "c",
+      };
+      const { rows } = evaluateAnalysisQuery(
+        { ...project, queries: [filtered] },
+        tables,
+        query.id
+      );
+      expect(rows).toHaveLength(count);
+      if (operator === "gt") expect(rows[0]!.values.twice).toBe(82);
+    }
+  );
 
   it("reads a quote inside an unquoted cell as text", async () => {
     const lines = ["item,price"];
