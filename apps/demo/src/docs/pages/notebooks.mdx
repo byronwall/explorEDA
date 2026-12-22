@@ -69,6 +69,9 @@ A notebook with two or more `#` headings is a book of sheets. Each heading start
 
 ```eda
 eda query=demand
+time:date=demand.time
+actual:num=demand.actual
+forecast:num=demand.forecast
 calc delta = actual - forecast
 ```
 

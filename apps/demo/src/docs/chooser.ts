@@ -176,7 +176,7 @@ export const CHART_CHOICES: Readonly<Record<string, ChartChoice>> = {
     ],
   },
   hierarchy: {
-    when: "a total divides through one to three nested category fields.",
+    when: "a total divides through one to six nested category fields.",
     instead: [
       [
         "sankey",
