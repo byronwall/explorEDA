@@ -161,6 +161,15 @@ source @catalog key=sku path=data/catalog.csv
     expect([...usedBy(commented).keys()]).toEqual([]);
   });
 
+  it("reads an untouched notebook once per project", async () => {
+    const text = notebook("eda query=orders", "metric count @orders");
+    const { folder, item } = await open(text);
+    // An edit to the project: the folder's own read no longer holds.
+    const project = { ...folder.project };
+    const read = () => liveNotebook(item, text, { folder, project });
+    expect(read()).toBe(read());
+  });
+
   it("draws and counts the query its text names now", async () => {
     const loaded = notebook("eda query=orders", "metric count @rows");
     const { item, read, usedBy } = await open(loaded);

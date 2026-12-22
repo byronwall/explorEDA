@@ -388,7 +388,7 @@ function queryLineage(
       )
     );
   }
-  /** The input field a lookup or expand finds its rows by. */
+  /** The input field a lookup or expand finds its rows by, and its match. */
   const joinKey = (step: AnalysisStep) => {
     if (step.kind !== "lookup" && step.kind !== "expand") return undefined;
     const input = inputFields(step.id);
@@ -397,20 +397,22 @@ function queryLineage(
     );
     if (!relationship || !input.length) return undefined;
     try {
-      const { inputId } = relationshipSide(
-        relationship,
-        input,
-        step.inputFieldId
-      );
-      return input.find((field) => field.id === inputId);
+      const side = relationshipSide(relationship, input, step.inputFieldId);
+      return {
+        field: input.find((field) => field.id === side.inputId),
+        match: {
+          nodeId: tableNodeId(side.targetSourceId),
+          rowId: fieldRowId(side.targetFieldId),
+        },
+      };
     } catch {
       return undefined; // The query can't run; its card says why.
     }
   };
   /**
    * Other fields that decide a field's values as it stands after `stepId`:
-   * its appends' fills, and the key of the lookup that added it with the
-   * fields that decide that key.
+   * its appends' fills, and both keys of the lookup that added it with the
+   * fields that decide the input's key.
    */
   const fillsAt = (stepId: string, field: AnalysisField): SchemaEndpoint[] => {
     if (!("sourceId" in field.origin)) return [];
@@ -432,8 +434,9 @@ function queryLineage(
       ) {
         // This step added the field, so nothing before it holds the field.
         const by = joinKey(step);
-        const from = by && originOf(by);
-        if (from) fills.unshift(from, ...fillsAt(step.inputStepId, by));
+        if (by) fills.unshift(by.match);
+        const from = by?.field && originOf(by.field);
+        if (from) fills.unshift(from, ...fillsAt(step.inputStepId, by.field!));
         break;
       }
     }

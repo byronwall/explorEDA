@@ -126,7 +126,7 @@ it("marks the key a looked-up field is found by, and what fills it", async () =>
       ...STORE,
       "names.eda": 'eda query=all\ndashboard "Names"\nrow client.name\n',
     })
-  ).toEqual(["store.buyer", "web.customer", "clients.name"]);
+  ).toEqual(["store.buyer", "web.customer", "clients.code", "clients.name"]);
 });
 
 it("marks the fields a notebook finding measures and filters", async () => {

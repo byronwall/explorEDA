@@ -109,16 +109,20 @@ export function exploreView(
     : undefined;
 }
 
-/** Each query's rows, for the project and tables they came from. */
-const queryRows = new WeakMap<
-  AnalysisProject,
-  WeakMap<object, Map<string, NotebookReadResult["rows"]>>
->();
+interface Reads {
+  /** Each query's rows. */
+  rows: Map<string, NotebookReadResult["rows"]>;
+  /** Each notebook's last read without a problem, by its path. */
+  notebooks: Map<string, { text: string; result: NotebookReadResult }>;
+}
+/** What notebooks read, for the project and tables it came from. */
+const reads = new WeakMap<AnalysisProject, WeakMap<object, Reads>>();
 
 /**
  * A notebook as its text and the project read now, by the same rules as a
  * folder read. While the project stays the same, a query keeps the same rows
- * array, so an edit to the text doesn't reload the page's data. A block whose
+ * array, so an edit to the text doesn't reload the page's data, and an
+ * untouched notebook isn't read again. A block whose
  * text has a problem reads as its last valid text, as the page draws it.
  */
 export function liveNotebook(
@@ -144,17 +148,21 @@ export function liveNotebook(
     item.result.blocks.every((block) => block.status === "ok")
   )
     return item.result;
+  const byTables = reads.get(project) ?? new WeakMap<object, Reads>();
+  reads.set(project, byTables);
+  const { rows: kept, notebooks } = byTables.get(tables) ?? {
+    rows: new Map(),
+    notebooks: new Map(),
+  };
+  byTables.set(tables, { rows: kept, notebooks });
+  const last = notebooks.get(item.path);
+  if (last?.text === text) return last.result;
   const live = readNotebookText(text, {
     project,
     tables,
     lastValid,
     name: item.result.settings.metadata.name,
   });
-  const byTables = queryRows.get(project) ?? new WeakMap();
-  queryRows.set(project, byTables);
-  const kept: Map<string, NotebookReadResult["rows"]> =
-    byTables.get(tables) ?? new Map();
-  byTables.set(tables, kept);
   if (loaded) {
     // The page already draws these.
     kept.set(item.result.queryId, item.result.rows);
@@ -165,13 +173,17 @@ export function liveNotebook(
     if (!kept.has(id)) kept.set(id, rows);
     return kept.get(id)!;
   };
-  return {
+  const result = {
     ...live,
     rows: keep(live.queryId, live.rows),
     queryRows: Object.fromEntries(
       Object.entries(live.queryRows).map(([id, rows]) => [id, keep(id, rows)])
     ),
   };
+  // A block with a problem reads as its last valid text, which can change.
+  if (live.blocks.every((block) => block.status === "ok"))
+    notebooks.set(item.path, { text, result });
+  return result;
 }
 
 /**
