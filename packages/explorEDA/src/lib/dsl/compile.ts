@@ -3317,8 +3317,18 @@ function isChartDeclaration(declaration: DslDeclaration) {
 }
 
 /** A name as written: an override line may quote it, as in "Order band". */
-function unquoted(text: string) {
+export function unquoted(text: string) {
   return (text.startsWith('"') ? readQuoted(text) : undefined) ?? text;
+}
+
+/** A chart's name as a view's line writes it, quoted where it is a keyword. */
+export function chartReference(name: string) {
+  return /^[\w-]+$/.test(name) &&
+    !Object.hasOwn(DSL_CHART_KEYWORDS, name) &&
+    !DSL_OTHER_KEYWORDS.includes(name) &&
+    name !== "chart"
+    ? name
+    : JSON.stringify(name);
 }
 
 /** The names a layout block's cells use. */

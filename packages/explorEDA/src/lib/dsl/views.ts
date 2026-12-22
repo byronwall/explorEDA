@@ -1,5 +1,6 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import {
+  chartReference,
   compileDocument,
   viewHeaders,
   type DslChartResult,
@@ -258,7 +259,7 @@ export function exportViews(
         return block(chart.head, chart.tokens, chart.children);
       }
       return block(
-        /^[\w-]+$/.test(chart.name) ? chart.name : JSON.stringify(chart.name),
+        chartReference(chart.name),
         chart.tokens.filter((token) => !entry.tokens.has(token)),
         entry.children ? [] : chart.children
       );
