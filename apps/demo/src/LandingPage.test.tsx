@@ -709,7 +709,12 @@ describe("LandingPage routing", () => {
       },
       colorScales: [],
     };
-    const storeSession = (exampleId?: string, tablesFrom?: string) => {
+    const storeSession = (
+      exampleId?: string,
+      tablesFrom?: string,
+      edits = 0
+    ) => {
+      const checkpoint = { at: "2026-01-01T00:00:00.000Z", label: "View" };
       const tabs = [{ id: "saved", name: "Saved view", settings }];
       localStorage.setItem(
         "exploreda.saved-views.v1",
@@ -725,9 +730,12 @@ describe("LandingPage routing", () => {
           }),
           tabs,
           activeTabId: "saved",
-          history: [{ at: "2026-01-01T00:00:00.000Z", label: "View", tabs }],
-          path: [0],
-          cursor: 0,
+          history: Array.from({ length: edits + 1 }, () => ({
+            ...checkpoint,
+            tabs,
+          })),
+          path: Array.from({ length: edits + 1 }, (_, index) => index),
+          cursor: edits,
         })
       );
     };
@@ -764,6 +772,31 @@ describe("LandingPage routing", () => {
       expect(
         screen.getByRole("heading", { name: "Penguin field notes" })
       ).toBeInTheDocument();
+    });
+
+    it("asks before a second file replaces an edited analysis", async () => {
+      storeSession(undefined, undefined, 1);
+      const saved = localStorage.getItem("exploreda.saved-views.v1");
+      renderAt("/");
+      const file = new File(["a\n9\n"], "next.csv", { type: "text/csv" });
+      const drop = () =>
+        fireEvent.drop(window, {
+          dataTransfer: { types: ["Files"], files: [file] },
+        });
+
+      drop();
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      expect(localStorage.getItem("exploreda.saved-views.v1")).toBe(saved);
+      expect(screen.queryByTestId("workspace")).toBeNull();
+
+      drop();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Replace analysis" })
+      );
+      expect(await screen.findByTestId("workspace")).toHaveAttribute(
+        "data-rows",
+        "1"
+      );
     });
 
     it("keeps the saved analysis when Back returns home", async () => {
