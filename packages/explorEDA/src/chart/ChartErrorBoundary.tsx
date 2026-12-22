@@ -1,3 +1,4 @@
+import { configKey, type ChartConfig } from "./config";
 import { Component, type ReactNode } from "react";
 
 /**
@@ -35,3 +36,10 @@ export class ChartErrorBoundary extends Component<
     return this.props.children;
   }
 }
+
+/**
+ * Clears a failure when the config changes, and when the first rows arrive:
+ * a chart with a grouped summary can't draw before its rows load.
+ */
+export const drawKey = (config: ChartConfig | string, data: unknown[]) =>
+  `${data.length ? "rows" : "empty"}:${configKey(config)}`;

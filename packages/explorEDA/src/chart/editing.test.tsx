@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -441,6 +448,87 @@ describe("editing a standalone chart", () => {
     act(() => width.blur());
     await settle();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["bar", BAR],
+    [
+      "bar text with a group line",
+      "group @u count by=Region\nbar Region group=u",
+    ],
+  ] as [string, ChartConfig | string][])(
+    "keeps a %s chart's grouped summary when the host stores it",
+    async (_, start) => {
+      const onChange = vi.fn();
+      render(<Page start={start as ChartConfig} onChange={onChange} />);
+      act(() =>
+        fireEvent.click(screen.getByRole("button", { name: /configure/i }))
+      );
+      const set = async (value: string) => {
+        const field = await screen.findByLabelText("Operation");
+        act(() => {
+          fireEvent.change(field, { target: { value } });
+        });
+        await settle();
+        expect(screen.queryByText(/can't draw/)).toBeNull();
+        return onChange.mock.calls.at(-1)![0] as ChartConfig;
+      };
+      const sum = await set("sum");
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(sum.aggregates).toMatchObject([
+        { groupField: "Region", aggregation: "sum" },
+      ]);
+      const average = await set("average");
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(average.aggregates).toMatchObject([
+        { groupField: "Region", aggregation: "average" },
+      ]);
+    }
+  );
+
+  it("draws a stored summary once its rows load", async () => {
+    const config = {
+      type: "bar",
+      field: "Region",
+      aggregateId: "u",
+      aggregates: [
+        {
+          id: "u",
+          name: "u",
+          groupField: "Region",
+          measureField: "Units",
+          aggregation: "sum",
+        },
+      ],
+    } as ChartConfig;
+    const chart = (data: typeof SAMPLE_ROWS) => (
+      <Chart data={data} config={config} width={400} height={240} />
+    );
+    const { container, rerender } = render(chart([]));
+    await settle();
+    rerender(chart(SAMPLE_ROWS));
+    await settle();
+    const loaded = container.innerHTML;
+    cleanup();
+    const whole = render(chart(SAMPLE_ROWS));
+    await settle();
+    expect(loaded.match(/<rect/g)?.length).toBeGreaterThan(2);
+    expect(loaded.match(/<rect/g)?.length).toBe(
+      whole.container.innerHTML.match(/<rect/g)?.length
+    );
+  });
+
+  it("draws a summed chart whose measure the host's fields leave out", () => {
+    render(
+      <Chart
+        data={SAMPLE_ROWS}
+        config={"group @u sum(Units) by=Region\nbar Region group=u"}
+        fields={["Region"]}
+        width={400}
+        height={240}
+      />
+    );
+    expect(screen.queryByText(/can't draw/)).toBeNull();
   });
 
   it("shows a settings button only when editing is on", () => {

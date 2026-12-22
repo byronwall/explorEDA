@@ -28,6 +28,7 @@ export function BarChartSettingsPanel({
   );
   const additive = !aggregate || isAdditiveSpec(aggregate);
   const addAggregate = useDataLayer((state) => state.addAggregate);
+  const holdStateChanges = useDataLayer((state) => state.holdStateChanges);
   const updateAggregate = useDataLayer((state) => state.updateAggregate);
   const {
     fieldNames,
@@ -232,6 +233,8 @@ export function BarChartSettingsPanel({
       );
     }
     const updateDefinition = (updates: Partial<typeof aggregate>) => {
+      // The summary and the chart change as one edit.
+      const release = holdStateChanges();
       try {
         const next = { ...aggregate, ...updates };
         const name = aggregateName(
@@ -272,6 +275,8 @@ export function BarChartSettingsPanel({
             ? cause.message
             : "Could not update grouped summary"
         );
+      } finally {
+        release();
       }
     };
     return (

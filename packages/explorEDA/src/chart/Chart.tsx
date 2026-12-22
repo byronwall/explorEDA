@@ -32,8 +32,7 @@ import {
   useState,
   useEffect,
 } from "react";
-import { ChartErrorBoundary } from "./ChartErrorBoundary";
-import { configKey } from "./config";
+import { ChartErrorBoundary, drawKey } from "./ChartErrorBoundary";
 import { useAllTypes } from "./typeLoading";
 import { StandaloneProvider, type StandaloneProps } from "./StandaloneProvider";
 
@@ -96,7 +95,7 @@ export function Chart({
 }: ChartProps) {
   const id = useId();
   return (
-    <ChartErrorBoundary resetKey={configKey(config)}>
+    <ChartErrorBoundary resetKey={drawKey(config, data)}>
       <StandaloneProvider
         data={data}
         config={config}

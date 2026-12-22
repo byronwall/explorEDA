@@ -184,7 +184,9 @@ export function StandaloneProvider({
   // The config the chart shows, as text. Read in render so an edit's echo
   // is recognized as soon as the host passes it back.
   const current = useRef("");
-  current.current = shown ? sortedText(shortConfig(shown)) : "";
+  current.current = shown
+    ? sortedText(shortConfig(shown, savedData.aggregates))
+    : "";
   // What the chart reached on its own for that config, such as a line chart
   // with its series colors filled in. A person's change that ends there,
   // such as a new color scale, changes nothing the host stored.
@@ -200,7 +202,7 @@ export function StandaloneProvider({
   ) => {
     const chart = state.charts[0];
     if (!chart) return;
-    const next = shortConfig(chart as ChartSettings);
+    const next = shortConfig(chart as ChartSettings, state.aggregates);
     const text = sortedText(next);
     // Kept also while editing is off, so a host that turns it on later
     // does not get the fill with the first edit.

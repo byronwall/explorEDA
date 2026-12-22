@@ -8,6 +8,7 @@ import {
 import {
   rateIsFraction,
   resolveValueFormat,
+  shareProblem,
   significant,
   valueFormatters,
 } from "../valueFormat";
@@ -401,17 +402,24 @@ export function RowChart({
       return total;
     };
     const every = [...plan.categories, ...plan.empty];
-    const live = sum(every, liveOf);
-    const all = sum(every, totalOf);
+    // Beside a negative part, such as refunds, the others pass 100%.
+    const problem = shareProblem(
+      every.map((item) => ({ label: labelOf(item.value), value: liveOf(item) }))
+    );
+    const live = problem ? undefined : sum(every, liveOf);
+    const all = every.some((item) => (totalOf(item) ?? 0) < 0)
+      ? undefined
+      : sum(every, totalOf);
     const part = (value: number | undefined, whole: number | undefined) =>
       value === undefined || !whole ? undefined : value / whole;
     return {
+      problem,
       live: (members: readonly RowCategory[]) =>
         part(sum(members, liveOf), live),
       all: (members: readonly RowCategory[]) =>
         part(sum(members, totalOf), all),
     };
-  }, [share, plan, summarized]);
+  }, [share, plan, summarized, labelOf]);
   const displayCounts = useMemo(
     () =>
       shareOf
@@ -694,10 +702,11 @@ export function RowChart({
       .padding(0.3);
   }, [displayCounts, innerHeight, slots]);
 
-  if (summaryMismatch || displayCounts.length === 0) {
+  const problem = summaryMismatch ?? shareOf?.problem;
+  if (problem || displayCounts.length === 0) {
     return (
       <ChartMessage width={width} height={height}>
-        {summaryMismatch ??
+        {problem ??
           (settings.field
             ? NO_MATCHING_ROWS
             : "Choose a field in chart settings.")}

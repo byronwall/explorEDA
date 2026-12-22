@@ -90,10 +90,29 @@ export function valueFormatters(
   };
 }
 
-/** Each value as its share of the sum of all of them. */
+/**
+ * Why values have no shares: with a negative part, such as refunds, the
+ * others pass 100%. Undefined when they form a whole.
+ */
+export function shareProblem(
+  parts: readonly { label: string; value: number | undefined }[]
+) {
+  const negative = parts.find((part) => (part.value ?? 0) < 0);
+  return negative
+    ? `${negative.label} is negative, so the values don't form a whole. Set Show to Value.`
+    : undefined;
+}
+
+/**
+ * Each value as its share of the sum of all of them. None has a share when
+ * one is negative.
+ */
 export function shareOf<T extends { value: number | undefined }>(
   items: readonly T[]
 ): T[] {
+  if (items.some((item) => (item.value ?? 0) < 0)) {
+    return items.map((item) => ({ ...item, value: undefined }));
+  }
   const total = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
   return items.map((item) => ({
     ...item,
