@@ -53,7 +53,7 @@ export function wrapFromTabs(event: KeyboardEvent<HTMLElement>) {
     (element) =>
       element.tabIndex >= 0 &&
       !element.matches(":disabled, input[type=hidden]") &&
-      element.checkVisibility({ visibilityProperty: true })
+      element.checkVisibility({ checkVisibilityCSS: true })
   );
   const [first] = stops;
   const from = document.activeElement;
