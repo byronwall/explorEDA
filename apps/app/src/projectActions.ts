@@ -71,11 +71,12 @@ async function changeProjectText(
   const path =
     folder.projectPath ??
     (layout === "hidden" ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
+  let exists = folder.projectPath !== undefined;
   for (;;) {
     const text = await files.read(path).catch((error: unknown) => {
-      // The first change makes the text. One the page has read and that is
-      // gone now was removed, and isn't made again from nothing.
-      if (!folder.projectPath && hasCode(error, "missing")) return undefined;
+      // The first change makes the text. One that was here and is gone now
+      // was moved or removed, and isn't made again from nothing.
+      if (!exists && hasCode(error, "missing")) return undefined;
       throw error;
     });
     try {
@@ -83,6 +84,7 @@ async function changeProjectText(
       return;
     } catch (error) {
       if (!hasCode(error, "conflict")) throw error;
+      exists = true;
     }
   }
 }

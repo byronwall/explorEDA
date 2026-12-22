@@ -287,7 +287,6 @@ export async function addData(
         "Call project to see the folder as it is now, then add_data again."
       );
     }
-    exists = current !== undefined;
     const compiled = current ? compileProjectText(current) : undefined;
     const taken = compiled?.project.sources.map((source) => source.id) ?? [];
     const already = Object.entries(compiled?.paths ?? {}).find(
@@ -333,17 +332,24 @@ export async function addData(
       } catch (error) {
         // Another call, or a tab, changed the project text: add to that.
         if ((error as { code?: string }).code !== "conflict") throw error;
+        exists = true;
         plan = await withSource();
       }
     }
   } catch (error) {
     // Leave no data file without its source. A call that sent the same rows
-    // may have given it one.
-    const now = await readIfThere(files, projectPath).catch(() => undefined);
-    const used =
-      now !== undefined &&
-      Object.values(compileProjectText(now).paths).includes(path);
-    if (!adopt && !used) {
+    // may have given it one, in a project that has moved since. When that
+    // can't be read, the file stays.
+    const isUsed = async () => {
+      const now = projectLayout(await files.list()).projectPath;
+      return (
+        now !== undefined &&
+        Object.values(compileProjectText(await files.read(now)).paths).includes(
+          path
+        )
+      );
+    };
+    if (!adopt && !(await isUsed().catch(() => true))) {
       await files.remove(path).catch(() => undefined);
     }
     throw error;
