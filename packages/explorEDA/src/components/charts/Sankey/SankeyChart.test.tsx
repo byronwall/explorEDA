@@ -40,6 +40,29 @@ it("says when no row's measure can be summed instead of drawing slivers", () => 
   expect(screen.queryByRole("button", { name: /^Channel: / })).toBeNull();
 });
 
+it("says how many negative values a sum leaves out", () => {
+  const chart: SankeySettings = {
+    ...sankeyDefinition.createDefaultSettings({ x: 0, y: 0, w: 6, h: 4 }),
+    id: "flow",
+    stages: ["Channel", "Status"],
+    aggregation: "sum",
+    measureField: "Amount",
+  };
+  render(
+    <DataLayerProvider
+      data={[
+        { Channel: "Web", Status: "Kept", Amount: 5 },
+        { Channel: "Web", Status: "Kept", Amount: -2 },
+        { Channel: "Web", Status: "Kept", Amount: null },
+      ]}
+      charts={[chart]}
+    >
+      <Live />
+    </DataLayerProvider>
+  );
+  expect(screen.getByText("1 negative value left out")).toBeInTheDocument();
+});
+
 it("selects nodes and links by click and keyboard, and moves focus across stages", () => {
   const chart: SankeySettings = {
     ...sankeyDefinition.createDefaultSettings({ x: 0, y: 0, w: 6, h: 4 }),

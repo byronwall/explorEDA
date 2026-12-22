@@ -120,3 +120,7 @@ export function shareOf<T extends { value: number | undefined }>(
       item.value === undefined || total === 0 ? undefined : item.value / total,
   }));
 }
+
+/** Says a sum leaves out negative values, which have no size to draw. */
+export const negativeNote = (count: number) =>
+  `${count.toLocaleString("en-US")} negative ${count === 1 ? "value" : "values"} left out`;

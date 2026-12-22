@@ -70,6 +70,8 @@ export interface HierarchyPlan {
   incompleteCount: number;
   /** Rows on a path whose measure could not be used, by reason. */
   excluded: { reason: string; count: number }[];
+  /** The excluded rows whose measure is negative. */
+  negativeCount: number;
   liveCount: number;
   scopeNote: string;
 }
@@ -92,12 +94,14 @@ function drawnChildren(node: HierarchyNode) {
   node.shown = node.children.filter((child) => child.weight > 0);
 }
 
+const NEGATIVE = "Negative values cannot be a size";
+
 function measureReason(value: datum) {
   const reason = numericExclusionReason(value);
   if (reason) {
     return reason;
   }
-  return Number(value) < 0 ? "Negative values cannot be a size" : undefined;
+  return Number(value) < 0 ? NEGATIVE : undefined;
 }
 
 function newNode(
@@ -310,6 +314,7 @@ export function planHierarchy({
       reason,
       count,
     })),
+    negativeCount: excludedReasons.get(NEGATIVE) ?? 0,
     liveCount: snapshot.liveIds.length,
     scopeNote:
       "Rows after other filters. Each row is one path, so it counts once at every level.",

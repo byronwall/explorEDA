@@ -19,6 +19,7 @@ import {
   useTraceSource,
 } from "../trace/ChartTraceScope";
 import type { TraceSource } from "../trace/traceTypes";
+import { negativeNote } from "../valueFormat";
 import { ChartReadout } from "../ChartReadout";
 import { useGetColumnData } from "../useGetColumnData";
 import { useGetAllIds, useGetLiveIds } from "../useGetLiveData";
@@ -347,6 +348,18 @@ export function SankeyChart({
       style={{ width, height }}
       onPointerLeave={() => setHovered(null)}
     >
+      {plan.negativeCount > 0 && (
+        <p
+          className="absolute truncate text-xs text-muted-foreground"
+          style={{
+            left: plan.margin.left,
+            right: plan.margin.right,
+            bottom: 2,
+          }}
+        >
+          {negativeNote(plan.negativeCount)}
+        </p>
+      )}
       <svg
         width={width}
         height={height}

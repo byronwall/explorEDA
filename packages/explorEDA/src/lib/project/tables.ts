@@ -6,6 +6,7 @@
 import type { datum } from "@/types/ChartTypes";
 import type { AnalysisSourceRow } from "@/types/AnalysisProject";
 import { splitDelimited } from "@/lib/readers/delimited";
+import { quoteUnsafeIntegers } from "@/lib/readers/json";
 
 /** File extensions a project reads as data. */
 export const DATA_EXTENSIONS = [".csv", ".json"] as const;
@@ -53,9 +54,12 @@ export function parseCsv(text: string): AnalysisSourceRow[] {
   );
 }
 
-/** Rows from a JSON array, or from a saved analysis's `data`. */
+/**
+ * Rows from a JSON array, or from a saved analysis's `data`. An integer too
+ * long for a JavaScript number keeps its digits as text, as import reads it.
+ */
 export function parseJsonRows(text: string): AnalysisSourceRow[] {
-  const json = JSON.parse(text) as unknown;
+  const json = JSON.parse(quoteUnsafeIntegers(text)) as unknown;
   if (Array.isArray(json)) {
     return json as AnalysisSourceRow[];
   }

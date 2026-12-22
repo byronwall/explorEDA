@@ -116,6 +116,8 @@ export interface SankeyPlan {
   incompleteIds: number[];
   /** Rows on a path whose measure could not be used, by reason. */
   excluded: { reason: string; count: number }[];
+  /** The excluded rows whose measure is negative. */
+  negativeCount: number;
   liveCount: number;
   flowLegend: { key: string; label: string; color: string }[];
   scopeNote: string;
@@ -140,12 +142,14 @@ const ONE_COLOR = "#3479a8";
 const oneColor = (snapshot: SankeySnapshot) =>
   snapshot.themeColors?.mark ?? ONE_COLOR;
 
+const NEGATIVE = "Negative values cannot be a flow";
+
 function measureReason(value: datum) {
   const reason = numericExclusionReason(value);
   if (reason) {
     return reason;
   }
-  return Number(value) < 0 ? "Negative values cannot be a flow" : undefined;
+  return Number(value) < 0 ? NEGATIVE : undefined;
 }
 
 export function planSankey(input: SankeyPlanInput): SankeyPlan {
@@ -592,6 +596,7 @@ export function planSankey(input: SankeyPlanInput): SankeyPlan {
       reason,
       count,
     })),
+    negativeCount: excludedReasons.get(NEGATIVE) ?? 0,
     liveCount: snapshot.liveIds.length,
     unitHeight: k,
     flowLegend:

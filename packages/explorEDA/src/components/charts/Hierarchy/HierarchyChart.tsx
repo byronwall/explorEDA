@@ -32,6 +32,7 @@ import {
   useTraceSource,
 } from "../trace/ChartTraceScope";
 import type { TraceSource } from "../trace/traceTypes";
+import { negativeNote } from "../valueFormat";
 import { useGetColumnData } from "../useGetColumnData";
 import { useGetAllIds, useGetLiveIds } from "../useGetLiveData";
 import type { HierarchySettings } from "./definition";
@@ -822,6 +823,7 @@ export function HierarchyChart({
             {format(focusNode.weight)}
             {focusNode.depth > 0 &&
               ` · ${percent(focusNode.weight, plan.root.weight)} of all`}
+            {plan.negativeCount > 0 && ` · ${negativeNote(plan.negativeCount)}`}
           </span>
         </nav>
         <ToggleGroup
