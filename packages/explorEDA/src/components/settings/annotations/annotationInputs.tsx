@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { parseDateText } from "@/lib/valueParsing";
 import { NumericInputEnter } from "../../NumericInputEnter";
@@ -36,6 +36,32 @@ export function useHeldTyping() {
   };
 }
 
+/**
+ * Keeps what a person typed when the host changes the chart under a held
+ * edit, such as by adding rows. The host's settings bring back the value
+ * from before the typing, so the typed one is written again over it. A
+ * value the host itself changed, as when it shows another chart, stays.
+ */
+export function useTypedValue<T>(value: T, onChange: (value: T) => void) {
+  const [typed, setTyped] = useState<{ value: T; before: T }>();
+  useEffect(() => {
+    if (!typed || typed.value === value) return;
+    if (typed.before === value) onChange(typed.value);
+    else setTyped(undefined);
+    // Typing changes the value itself; only the host's change matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return {
+    /** The value typed so far, until the edit ends. */
+    typed,
+    type: (next: T) => {
+      setTyped({ value: next, before: typed ? typed.before : value });
+      onChange(next);
+    },
+    end: () => setTyped(undefined),
+  };
+}
+
 /** A text field whose typing is one undo step. */
 export function HeldInput({
   id,
@@ -51,14 +77,20 @@ export function HeldInput({
   "aria-label"?: string;
 }) {
   const typing = useHeldTyping();
+  const { typed, type, end } = useTypedValue(value, onChange);
   return (
     <Input
       id={id}
-      value={value}
+      // The caret stays put when the host's value comes and goes.
+      value={typed ? typed.value : value}
       placeholder={placeholder}
       aria-label={ariaLabel}
-      {...typing}
-      onChange={(event) => onChange(event.target.value)}
+      onFocus={typing.onFocus}
+      onBlur={() => {
+        end();
+        typing.onBlur();
+      }}
+      onChange={(event) => type(event.target.value)}
     />
   );
 }

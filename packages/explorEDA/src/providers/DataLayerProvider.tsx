@@ -1808,7 +1808,7 @@ export function DataLayerProvider<T extends DatumObject>({
     seenFingerprintRef.current = savedStateFingerprintRef.current;
     onAppliedRef.current?.(applied);
 
-    return store.subscribe((state) => {
+    const report = (state: DataLayerState<T>, closing = false) => {
       const savedData = state.saveToStructure();
       const nextFingerprint = getSavedStateFingerprint(savedData);
       // Note who made each change as it lands, also during a held edit:
@@ -1819,7 +1819,7 @@ export function DataLayerProvider<T extends DatumObject>({
         if (!state.fillingDefaults()) personChangedRef.current = true;
       }
       // A held edit reports once, when its last hold is released.
-      if (state.stateChangeHolds > 0) return;
+      if (state.stateChangeHolds > 0 && !closing) return;
       const source: StateChangeSource = personChangedRef.current
         ? "person"
         : "defaults";
@@ -1833,7 +1833,15 @@ export function DataLayerProvider<T extends DatumObject>({
       if (!suppressStateChangeRef.current) {
         onStateChangeRef.current?.(savedData, { source });
       }
-    });
+    };
+    const stop = store.subscribe((state) => report(state));
+    return () => {
+      stop();
+      // The host removed the workspace during a held edit, such as text
+      // still being typed. The field's own release comes too late to report.
+      const state = store.getState();
+      if (state.stateChangeHolds > 0) report(state, true);
+    };
   }, []);
 
   return (

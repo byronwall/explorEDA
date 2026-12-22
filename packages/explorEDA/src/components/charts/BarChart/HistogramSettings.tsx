@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { tickStep } from "d3-array";
-import { useHeldTyping } from "@/components/settings/annotations/annotationInputs";
+import {
+  useHeldTyping,
+  useTypedValue,
+} from "@/components/settings/annotations/annotationInputs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -42,6 +45,7 @@ function NumberField({
   valid?: (value: number) => boolean;
 }) {
   const typing = useHeldTyping();
+  const { type, end } = useTypedValue(value, onCommit);
   const [text, setText] = useState(String(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {
@@ -62,13 +66,14 @@ function NumberField({
       }}
       onBlur={() => {
         setFocused(false);
+        end();
         typing.onBlur();
         onBlur?.();
       }}
       onChange={(event) => {
         setText(event.target.value);
         const next = parseNumber(event.target.value);
-        if (valid(next)) onCommit(next);
+        if (valid(next)) type(next);
       }}
     />
   );
@@ -276,6 +281,7 @@ function LimitField({
   onCommit: (value: number | undefined) => void;
 }) {
   const typing = useHeldTyping();
+  const { type, end } = useTypedValue(value, onCommit);
   const [text, setText] = useState(value === undefined ? "" : String(value));
   const [focused, setFocused] = useState(false);
   useEffect(() => {
@@ -301,12 +307,13 @@ function LimitField({
       }}
       onBlur={() => {
         setFocused(false);
+        end();
         typing.onBlur();
       }}
       onChange={(event) => {
         setText(event.target.value);
         const next = read(event.target.value);
-        if (next.ok && valid(next.value)) onCommit(next.value);
+        if (next.ok && valid(next.value)) type(next.value);
       }}
     />
   );

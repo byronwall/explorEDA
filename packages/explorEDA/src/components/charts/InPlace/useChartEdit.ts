@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import isEqual from "react-fast-compare";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { ChartSettings } from "@/types/ChartTypes";
 
@@ -22,6 +23,8 @@ export function useChartEdit(chartId: string) {
   const session = useRef<{
     release: () => void;
     original: Partial<ChartSettings>;
+    /** What the edit set, last value of each. */
+    applied: Partial<ChartSettings>;
   } | null>(null);
 
   const finish = useCallback(() => {
@@ -34,7 +37,11 @@ export function useChartEdit(chartId: string) {
 
   const begin = useCallback(() => {
     if (session.current) return;
-    session.current = { release: holdStateChanges(), original: {} };
+    session.current = {
+      release: holdStateChanges(),
+      original: {},
+      applied: {},
+    };
   }, [holdStateChanges]);
 
   const apply = useCallback(
@@ -46,10 +53,28 @@ export function useChartEdit(chartId: string) {
         if (!(key in original))
           Object.assign(original, { [key]: chart?.[key] });
       }
+      Object.assign(session.current!.applied, updates);
       updateChart(chartId, updates);
     },
     [begin, chartId, updateChart]
   );
+
+  // The host changed the chart under the edit, such as by adding rows, and
+  // its settings brought back the values from before the edit. The edit
+  // goes on over them. A value the host itself changed stays.
+  useEffect(() => {
+    if (!chart || !session.current) return;
+    const { original, applied } = session.current;
+    const undone = (Object.keys(applied) as (keyof ChartSettings)[]).filter(
+      (key) =>
+        !isEqual(chart[key], applied[key]) && isEqual(chart[key], original[key])
+    );
+    if (undone.length)
+      updateChart(
+        chartId,
+        Object.fromEntries(undone.map((key) => [key, applied[key]]))
+      );
+  }, [chart, chartId, updateChart]);
 
   const cancel = useCallback(() => {
     const original = session.current?.original;

@@ -415,6 +415,129 @@ describe("editing a standalone chart", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  /** A host whose rows and callouts can grow, and that can drop the chart. */
+  function LiveHost({ onChange }: { onChange: (config: ChartConfig) => void }) {
+    const callout = (id: string, text: string) => ({
+      id,
+      type: "callout",
+      text,
+      attach: { kind: "category", value: "East" },
+      offset: { dx: 20, dy: -20 },
+    });
+    const [config, setConfig] = useState({
+      ...BAR,
+      annotations: [callout("a", "First")],
+    } as ChartConfig);
+    const [rows, setRows] = useState(SAMPLE_ROWS);
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button onClick={() => setRows([...rows, { ...rows[0]! }])}>
+          add row
+        </button>
+        <button
+          onClick={() =>
+            setConfig({
+              ...BAR,
+              annotations: [callout("a", "First"), callout("b", "Second")],
+            } as ChartConfig)
+          }
+        >
+          add callout
+        </button>
+        <button onClick={() => setShown(false)}>remove</button>
+        {shown && (
+          <ChartSettings
+            data={rows}
+            config={config}
+            onConfigChange={(next) => {
+              onChange(next);
+              setConfig(next);
+            }}
+          />
+        )}
+      </>
+    );
+  }
+  const texts = (config: unknown) =>
+    (config as { annotations: { text: string }[] }).annotations.map(
+      (item) => item.text
+    );
+  /** Opens the callout's text field and types in it, without leaving it. */
+  async function typeCallout(text: string) {
+    const tab = screen.getByRole("tab", { name: /notes|annotations/i });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    const field = (await screen.findAllByLabelText("Text"))[0]!;
+    act(() => field.focus());
+    act(() => fireEvent.change(field, { target: { value: text } }));
+    return () => screen.getAllByLabelText<HTMLInputElement>("Text")[0]!;
+  }
+
+  it("keeps text being typed when the host adds rows or callouts", async () => {
+    const onChange = vi.fn();
+    render(<LiveHost onChange={onChange} />);
+    const field = await typeCallout("Typed");
+    // Host updates that arrive on their own; no press takes the focus.
+    for (const name of ["add row", "add callout"]) {
+      act(() => screen.getByRole("button", { name }).click());
+      await settle();
+      expect(field().value).toBe("Typed");
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => field().blur());
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(texts(onChange.mock.calls[0]![0])).toEqual(["Typed", "Second"]);
+  });
+
+  it("reports text being typed when the host removes the chart", async () => {
+    const onChange = vi.fn();
+    render(<LiveHost onChange={onChange} />);
+    await typeCallout("Typed");
+    act(() => screen.getByRole("button", { name: "remove" }).click());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(texts(onChange.mock.calls[0]![0])).toEqual(["Typed"]);
+  });
+
+  it("keeps a host's 3D camera over a reader's move that hasn't saved", async () => {
+    const onChange = vi.fn();
+    const scatter = {
+      type: "3d-scatter",
+      xField: "Price",
+      yField: "Rating",
+      zField: "Units",
+    } as ChartConfig;
+    const preset = {
+      ...scatter,
+      cameraPosition: { x: 4, y: 7, z: 15 },
+      cameraTarget: { x: 2, y: 3, z: 0 },
+    } as ChartConfig;
+    const { container } = render(
+      <Page start={scatter} next={preset} onChange={onChange} />
+    );
+    await settle();
+    const canvas = container.querySelector("canvas")!;
+    canvas.setPointerCapture = () => {};
+    canvas.releasePointerCapture = () => {};
+    Object.defineProperty(canvas, "clientHeight", { value: 240 });
+    const saved = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 1300)));
+    const zoom = () => act(() => void fireEvent.wheel(canvas, { deltaY: 100 }));
+    // A move alone saves, a second later.
+    zoom();
+    await saved();
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // A preset within that second wins, also while the pointer is down.
+    zoom();
+    press("switch");
+    await saved();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it("reports nothing when the host turns editing on for a note", async () => {
     const onChange = vi.fn();
     const note = {

@@ -89,6 +89,13 @@ export function ThreeDScatterChart({
   const ringRef = useRef<HTMLDivElement>(null);
   const hoveredRef = useRef<number | null>(null);
 
+  /** The camera in the settings when it was last moved to. */
+  const appliedCameraRef = useRef<CameraState>(null);
+  /** The camera this chart last saved, until the settings show it. */
+  const savedCameraRef = useRef<CameraState>(null);
+  /** True while the camera moves to the one in the settings. */
+  const applyingRef = useRef(false);
+
   const updateChart = useDataLayer((state) => state.updateChart);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
@@ -275,6 +282,8 @@ export function ThreeDScatterChart({
     renderer.render(scene, camera);
     placeOverlay();
   }, [placeOverlay]);
+  const renderSceneRef = useRef(renderScene);
+  renderSceneRef.current = renderScene;
   const placeOverlayRef = useRef(placeOverlay);
   placeOverlayRef.current = placeOverlay;
 
@@ -326,7 +335,12 @@ export function ThreeDScatterChart({
     controls.addEventListener("start", () => (orbiting = true));
     controls.addEventListener("end", () => (orbiting = false));
     controls.addEventListener("change", () => {
-      if (!orbiting || !controls.object || !controls.target) {
+      if (
+        !orbiting ||
+        applyingRef.current ||
+        !controls.object ||
+        !controls.target
+      ) {
         return;
       }
       cameraStateRef.current = {
@@ -340,6 +354,7 @@ export function ThreeDScatterChart({
 
       timeoutRef.current = setTimeout(() => {
         if (cameraStateRef.current) {
+          savedCameraRef.current = cameraStateRef.current;
           updateChart(settings.id, {
             cameraPosition: cameraStateRef.current.position,
             cameraTarget: cameraStateRef.current.target,
@@ -397,12 +412,37 @@ export function ThreeDScatterChart({
       return;
     }
 
+    const shows = (state: CameraState | null) =>
+      state?.position.equals(settings.cameraPosition) &&
+      state.target.equals(settings.cameraTarget);
+    // Another setting changed, and the camera came along as a new object.
+    if (shows(appliedCameraRef.current)) {
+      return;
+    }
+    appliedCameraRef.current = {
+      position: new THREE.Vector3().copy(settings.cameraPosition),
+      target: new THREE.Vector3().copy(settings.cameraTarget),
+    };
+    // A camera from the host, such as a preset, replaces one a person moved
+    // to and that has not saved yet. This chart's own save coming back does
+    // not: the camera is there, or the person has moved on since.
+    const own = shows(savedCameraRef.current);
+    savedCameraRef.current = null;
+    if (own) {
+      return;
+    }
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
     camera.position.copy(settings.cameraPosition);
     controls.target.copy(settings.cameraTarget);
     camera.lookAt(settings.cameraTarget);
     camera.updateProjectionMatrix();
-    renderScene();
-  }, [settings.cameraPosition, settings.cameraTarget, renderScene]);
+    applyingRef.current = true;
+    renderSceneRef.current();
+    applyingRef.current = false;
+  }, [settings.cameraPosition, settings.cameraTarget]);
 
   // Labels and the hover ring move with every redraw.
   useEffect(() => {
@@ -412,6 +452,8 @@ export function ThreeDScatterChart({
   const fitView = () => {
     const position = DEFAULT_3D_SCATTER_SETTINGS.cameraPosition.clone();
     const target = DEFAULT_3D_SCATTER_SETTINGS.cameraTarget.clone();
+    // Also when the settings hold this view and only the screen moved.
+    appliedCameraRef.current = null;
     updateChart(settings.id, {
       cameraPosition: position,
       cameraTarget: target,
