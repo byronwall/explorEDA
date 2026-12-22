@@ -431,6 +431,12 @@ describe("project files", () => {
     expect(parseCsv(text)).toEqual(readTableText(text).rows);
   });
 
+  it("leaves a column its own name when a repeated header needs one", () => {
+    expect(parseCsv("Value,Value,Value_2\n2,20,200\n")).toEqual([
+      { Value: 2, Value_3: 20, Value_2: 200 },
+    ]);
+  });
+
   it("keeps repeated columns and declared types, and links codes to numbers", async () => {
     const folder = await readProjectFolder(
       memoryProjectFiles({

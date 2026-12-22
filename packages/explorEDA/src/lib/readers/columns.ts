@@ -19,19 +19,23 @@ const RESERVED = new Set(["__ID"]);
 
 /**
  * Unique, non-empty field names for a header row. A blank header becomes
- * "Column 3", and a repeat becomes "name_2". Each change is noted.
+ * "Column 3", and a repeat becomes "name_2", or the next number that no other
+ * header has. Each change is noted.
  */
 export function fieldNamesFromHeader(
   header: readonly string[],
   notes: string[]
 ): string[] {
   const taken = new Set<string>();
+  const written = new Set(header.map((raw) => raw.trim()));
   return header.map((raw, index) => {
     const trimmed = raw.trim();
     let base = trimmed || `Column ${index + 1}`;
     if (RESERVED.has(base)) base = `${base}_source`;
     let name = base;
-    for (let n = 2; taken.has(name); n += 1) name = `${base}_${n}`;
+    const isTaken = () =>
+      taken.has(name) || (name !== trimmed && written.has(name));
+    for (let n = 2; isTaken(); n += 1) name = `${base}_${n}`;
     if (!trimmed) {
       notes.push(
         `Column ${index + 1} has no header, so it is named "${name}".`
