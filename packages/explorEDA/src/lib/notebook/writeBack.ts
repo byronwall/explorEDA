@@ -22,6 +22,7 @@ import {
   type DslDeclaration,
   type DslSpan,
 } from "@/lib/dsl/parse";
+import { readQuoted, splitItems } from "@/lib/dsl/quoting";
 import type { datum } from "@/types/ChartTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { SavedChartSettings } from "@/types/SavedDataTypes";
@@ -103,35 +104,10 @@ function aliasesOf(compiledText: string): Aliases {
   );
 }
 
-/** Splits a value at commas outside quotes, keeping each piece as written. */
-function pieces(value: string): string[] {
-  const out: string[] = [];
-  let current = "";
-  let inQuote = false;
-  for (let index = 0; index < value.length; index++) {
-    const char = value[index]!;
-    if (inQuote && char === "\\") {
-      current += char + (value[++index] ?? "");
-      continue;
-    }
-    if (char === '"') {
-      inQuote = !inQuote;
-    }
-    if (char === "," && !inQuote) {
-      out.push(current);
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  out.push(current);
-  return out;
-}
-
 /** A value with each field named by its alias: sum(demand.actual) → sum(actual). */
 function aliasValue(value: string, aliases: Aliases): string {
   const one = (piece: string): string => {
-    const text = piece.startsWith('"') ? (JSON.parse(piece) as string) : piece;
+    const text = readQuoted(piece) ?? piece;
     const alias = aliases.get(text);
     if (alias) {
       return alias;
@@ -139,7 +115,7 @@ function aliasValue(value: string, aliases: Aliases): string {
     const call = /^([A-Za-z]+)\((.+)\)$/.exec(piece);
     return call ? `${call[1]}(${one(call[2]!)})` : piece;
   };
-  return pieces(value)
+  return splitItems(value)
     .map((piece) => {
       try {
         return one(piece);

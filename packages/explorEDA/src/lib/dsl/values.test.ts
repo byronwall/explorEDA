@@ -4,7 +4,7 @@ import type { SavedChartSettings } from "@/types/SavedDataTypes";
 import { splitColon } from "./annotations";
 import { aggregateCall, compileDocument } from "./compile";
 import { exportDocument } from "./export";
-import { readQuoted } from "./parse";
+import { readQuoted } from "./quoting";
 
 beforeAll(() => registerAllCharts());
 

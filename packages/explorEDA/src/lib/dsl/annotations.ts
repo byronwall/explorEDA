@@ -16,13 +16,8 @@
  */
 import type { ChartAnnotation } from "@/lib/annotations/types";
 import { parseDateText } from "@/lib/valueParsing";
-import {
-  readQuoted,
-  type DslDeclaration,
-  type DslPair,
-  type DslSpan,
-  type DslValue,
-} from "./parse";
+import type { DslDeclaration, DslPair, DslSpan, DslValue } from "./parse";
+import { findUnquoted, quote, readQuoted, splitItems } from "./quoting";
 import { encodeValue } from "./composition";
 
 export const ANNOTATION_KEYWORDS: Record<string, ChartAnnotation["type"]> = {
@@ -78,8 +73,11 @@ function axisValue(value: number, date: boolean): string {
   return date && Number.isFinite(value) ? dateText(value) : String(value);
 }
 
-function quote(text: string): string {
-  return JSON.stringify(text);
+/** One side of `Field:value`, quoted when it holds a colon or a backslash. */
+export function keyPart(value: unknown): string {
+  return typeof value === "string" && /[:\\]/.test(value)
+    ? quote(value)
+    : encodeValue(value);
 }
 
 /** Settings every annotation shares, and their order in text. */
@@ -116,8 +114,7 @@ export function liftAnnotations(
           tokens.push(
             `on=${attach.keyFields
               .map(
-                (field, at) =>
-                  `${encodeValue(field)}:${encodeValue(attach.key[at])}`
+                (field, at) => `${keyPart(field)}:${keyPart(attach.key[at])}`
               )
               .join(",")}`
           );
@@ -259,21 +256,16 @@ function readKey(text: string): string | number {
 }
 
 /**
- * Splits `Field:value` at the last colon outside quotes. A quoted value
- * stays text, so "17" doesn't read as a number.
+ * Splits `Field:value` at the last colon outside quotes, not counting one
+ * after a backslash, which older files hold in a record's key. A quoted
+ * value stays text, so "17" doesn't read as a number.
  */
 export function splitColon(raw: string): [string, string | number] | undefined {
-  let inQuote = false;
-  let at = -1;
-  for (let index = 0; index < raw.length; index++) {
-    const char = raw[index];
-    if (char === "\\") {
-      index++;
-    } else if (char === '"') {
-      inQuote = !inQuote;
-    } else if (char === ":" && !inQuote) {
-      at = index;
-    }
+  const isColon = (char: string, index: number) =>
+    char === ":" && raw[index - 1] !== "\\";
+  let at = findUnquoted(raw, isColon);
+  for (let next = at; next >= 0; next = findUnquoted(raw, isColon, next + 1)) {
+    at = next;
   }
   if (at < 0) return undefined;
   const head = raw.slice(0, at);
@@ -281,26 +273,6 @@ export function splitColon(raw: string): [string, string | number] | undefined {
   const key = head.startsWith('"') ? readQuoted(head) : head;
   const value = tail.startsWith('"') ? readQuoted(tail) : readKey(tail);
   return key === undefined || value === undefined ? undefined : [key, value];
-}
-
-/** Splits a value at commas outside quotes, keeping each piece's raw text. */
-export function rawItems(raw: string): string[] {
-  const items: string[] = [];
-  let start = 0;
-  let inQuote = false;
-  for (let index = 0; index < raw.length; index++) {
-    const char = raw[index];
-    if (inQuote && char === "\\") {
-      index++;
-    } else if (char === '"') {
-      inQuote = !inQuote;
-    } else if (!inQuote && char === ",") {
-      items.push(raw.slice(start, index));
-      start = index + 1;
-    }
-  }
-  items.push(raw.slice(start));
-  return items;
 }
 
 /**
@@ -347,7 +319,7 @@ export function lowerAnnotation(
       const category = take("category");
       let attach: Record_ | undefined;
       if (on) {
-        const pieces = rawItems(on.value.raw).map(splitColon);
+        const pieces = splitItems(on.value.raw).map(splitColon);
         if (pieces.some((piece) => !piece)) {
           return fail(
             "on= names the record by field and value, as in on=Day:31.",
@@ -362,7 +334,7 @@ export function lowerAnnotation(
         const yField = take("yField");
         if (yField) attach.yField = fieldOf(single(yField.value));
       } else if (at) {
-        const [x, y] = rawItems(at.value.raw).map(readNumber);
+        const [x, y] = splitItems(at.value.raw).map(readNumber);
         if (x === undefined || y === undefined) {
           return fail("at= needs an x and a y value, as in at=10,20.");
         }
@@ -385,7 +357,9 @@ export function lowerAnnotation(
         );
       }
       const offset = take("offset");
-      const [dx, dy] = offset ? rawItems(offset.value.raw).map(Number) : [0, 0];
+      const [dx, dy] = offset
+        ? splitItems(offset.value.raw).map(Number)
+        : [0, 0];
       annotation = {
         id,
         type,

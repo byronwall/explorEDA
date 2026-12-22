@@ -16,8 +16,10 @@
  * record's default are left out.
  */
 import { DEFAULT_SERIES_SETTINGS } from "@/components/charts/LineChart/definition";
-import { readQuoted, type DslDeclaration, type DslPair } from "./parse";
+import type { DslDeclaration, DslPair } from "./parse";
+import { readQuoted } from "./quoting";
 import { encodeValue } from "./composition";
+import { encodeScalar } from "./paths";
 
 type Record_ = Record<string, unknown>;
 
@@ -85,7 +87,7 @@ function lineFor(child: ListChild, name: string, record: Record_): string {
   const defaults = child.defaults(record);
   const head = child.call
     ? `${child.word} ${record[child.call]}(${encodeValue(name)})`
-    : `${child.word} ${encodeValue(name)}`;
+    : `${child.word} ${encodeScalar(name)}`;
   const tokens = Object.entries(record)
     .filter(
       ([key, value]) =>
@@ -177,7 +179,7 @@ export function lowerListChild(
   let name = raw.items[0]!.text;
   const record: Record_ = {};
   if (child.call) {
-    const match = /^(\w+)\((.*)\)$/.exec(raw.raw);
+    const match = /^(\w+)\((.*)\)$/s.exec(raw.raw);
     if (match) {
       record[child.call] = match[1];
       const inner = match[2]!;

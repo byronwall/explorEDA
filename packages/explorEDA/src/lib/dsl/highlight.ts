@@ -5,6 +5,7 @@
  */
 import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { splitPair, tokenize } from "./parse";
+import { splitItems } from "./quoting";
 
 export type DslTokenKind =
   /** A word that starts a declaration, such as scatter, grid, or calc. */
@@ -38,26 +39,6 @@ const KEYWORDS = new Set([
   ...DSL_OTHER_KEYWORDS,
 ]);
 const ALIAS = /^([A-Za-z_]\w*)(:[A-Za-z]+)?=/;
-
-/** Splits text at commas outside quotes, keeping each piece's raw text. */
-function splitItems(raw: string): string[] {
-  const items: string[] = [];
-  let start = 0;
-  let inQuote = false;
-  for (let index = 0; index < raw.length; index++) {
-    const char = raw[index];
-    if (inQuote && char === "\\") {
-      index++;
-    } else if (char === '"') {
-      inQuote = !inQuote;
-    } else if (!inQuote && char === ",") {
-      items.push(raw.slice(start, index));
-      start = index + 1;
-    }
-  }
-  items.push(raw.slice(start));
-  return items;
-}
 
 function scalar(text: string): DslToken {
   if (text.startsWith('"')) {

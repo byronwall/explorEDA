@@ -59,7 +59,6 @@ import { lowerComposition, type CompositionProblem } from "./composition";
 import {
   ANNOTATION_KEYWORDS,
   lowerAnnotation,
-  rawItems,
   splitColon,
   type AnnotationProblem,
 } from "./annotations";
@@ -77,13 +76,13 @@ import {
 } from "./settingKeys";
 import {
   parseDocument,
-  readQuoted,
   type DslDeclaration,
   type DslPair,
   type DslPositional,
   type DslSpan,
   type DslValue,
 } from "./parse";
+import { readQuoted, splitItems } from "./quoting";
 
 export type DslSeverity = "error" | "warning";
 
@@ -1328,7 +1327,7 @@ export function compileDocument(
       // map=Web:#3479a8,Store:#c77a45 gives each value its own color.
       const mapPair = take("map");
       const entries = mapPair
-        ? rawItems(mapPair.value.raw).map((item) => splitColon(item))
+        ? splitItems(mapPair.value.raw).map((item) => splitColon(item))
         : [];
       if (entries.some((entry) => !entry)) {
         report(
@@ -3445,7 +3444,7 @@ export function aggregateCall(
   if (raw === "count" || raw === "count()") {
     return { aggregation: "count" };
   }
-  const match = /^(\w+)\((.*)\)$/.exec(raw);
+  const match = /^(\w+)\((.*)\)$/s.exec(raw);
   if (!match) {
     return undefined;
   }

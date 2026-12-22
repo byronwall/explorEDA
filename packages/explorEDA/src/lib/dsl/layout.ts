@@ -10,7 +10,8 @@
  *   }
  */
 import type { ChartLayout } from "@/types/ChartTypes";
-import { readQuoted, type DslDeclaration, type DslSpan } from "./parse";
+import type { DslDeclaration, DslSpan } from "./parse";
+import { quote, readQuoted } from "./quoting";
 
 export interface LayoutCell {
   /** The chart's name, or undefined for an empty cell. */
@@ -220,7 +221,7 @@ function overlaps(a: ChartLayout, b: ChartLayout) {
 }
 
 function cellName(name: string) {
-  return /^[^\s":.{}#@][^\s":{}]*$/.test(name) ? name : JSON.stringify(name);
+  return /^[^\s":.{}#@=][^\s":{}=]*$/.test(name) ? name : quote(name);
 }
 
 /**

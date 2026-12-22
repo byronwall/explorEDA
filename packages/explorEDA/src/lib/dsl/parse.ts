@@ -7,6 +7,7 @@
  * Whitespace never carries meaning, so pasted text reads the same however
  * it is indented.
  */
+import { findUnquoted, quotedEnd, splitItems, unescape } from "./quoting";
 
 export interface DslSpan {
   line: number;
@@ -103,7 +104,7 @@ const TOP_LEVEL = new Set([
 
 /**
  * Splits a line at spaces outside quotes. `{` and `}` outside quotes are
- * tokens of their own. A `#` starting a token ends the line.
+ * tokens of their own, except in a `key{}=`. A `#` starting a token ends the line.
  */
 export function tokenize(
   line: string,
@@ -124,133 +125,53 @@ export function tokenize(
       continue;
     }
     const begin = index;
-    let quoteStart: number | undefined;
-    while (
-      index < line.length &&
-      (quoteStart !== undefined || !/[\s{}]/.test(line[index]!))
-    ) {
-      const char = line[index]!;
-      if (quoteStart !== undefined) {
-        if (char === "\\") {
-          index++;
-        } else if (char === '"') {
-          quoteStart = undefined;
+    while (index < line.length && !/[\s{}]/.test(line[index]!)) {
+      if (line[index] === '"') {
+        const end = quotedEnd(line, index);
+        if (end < 0) {
+          return { tokens, unclosed: index };
         }
-      } else if (char === '"') {
-        quoteStart = index;
+        index = end;
+      } else {
+        index++;
       }
-      index++;
-    }
-    if (quoteStart !== undefined) {
-      return { tokens, unclosed: quoteStart };
+      // `hexbin{}=` sets an empty object, so its braces belong to the key.
+      if (line.startsWith("{}=", index)) {
+        index += 3;
+      }
     }
     tokens.push({ text: line.slice(begin, index), column: begin });
   }
   return { tokens };
 }
 
-const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r" };
-
-/**
- * Reads a quoted literal. Export writes strings as JSON, so the JSON escapes
- * for newlines, tabs, and code points read back; any other escaped
- * character stands for itself.
- */
-function unquote(text: string): string {
-  return text
-    .slice(1, -1)
-    .replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, escaped: string) =>
-      escaped.startsWith("u")
-        ? String.fromCharCode(parseInt(escaped.slice(1), 16))
-        : (ESCAPES[escaped] ?? escaped)
-    );
-}
-
-/** A JSON string literal's text, or undefined when it isn't one. */
-export function readQuoted(text: string): string | undefined {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "string" ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Splits at commas outside quotes, keeping whether each item was quoted. */
 export function parseValue(raw: string): DslValue {
-  const items: DslItem[] = [];
-  let current = "";
-  let quoted = false;
-  let inQuote = false;
-  for (let index = 0; index < raw.length; index++) {
-    const char = raw[index]!;
-    if (inQuote) {
-      current += char;
-      if (char === "\\") {
-        current += raw[++index] ?? "";
-      } else if (char === '"') {
-        inQuote = false;
-      }
-    } else if (char === '"') {
-      inQuote = true;
-      quoted = true;
-      current += char;
-    } else if (char === ",") {
-      items.push(toItem(current, quoted));
-      current = "";
-      quoted = false;
-    } else {
-      current += char;
-    }
-  }
-  items.push(toItem(current, quoted));
-  return { raw, items };
+  return { raw, items: splitItems(raw).map(toItem) };
 }
 
-function toItem(text: string, quoted: boolean): DslItem {
-  return quoted && text.startsWith('"') && text.endsWith('"')
-    ? { text: unquote(text), quoted: true }
+function toItem(text: string): DslItem {
+  return text.length > 1 && text.startsWith('"') && text.endsWith('"')
+    ? { text: unescape(text.slice(1, -1)), quoted: true }
     : { text, quoted: false };
 }
 
 /** Splits `key=value` at the first `=` outside quotes. */
 export function splitPair(text: string): [string, string] | undefined {
-  let inQuote = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (char === '"') {
-      inQuote = !inQuote;
-    }
-    if (!inQuote && char === "=") {
-      return index === 0
-        ? undefined
-        : [text.slice(0, index), text.slice(index + 1)];
-    }
-  }
-  return undefined;
+  const equals = findUnquoted(text, (char) => char === "=");
+  return equals > 0
+    ? [text.slice(0, equals), text.slice(equals + 1)]
+    : undefined;
 }
 
 /** Strips a trailing ` # comment` outside quotes from a formula. */
 function stripComment(text: string): string {
-  let inQuote = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (inQuote && char === "\\") {
-      index++;
-      continue;
-    }
-    if (char === '"') {
-      inQuote = !inQuote;
-    }
-    if (
-      !inQuote &&
-      char === "#" &&
-      (index === 0 || /\s/.test(text[index - 1]!))
-    ) {
-      return text.slice(0, index);
-    }
-  }
-  return text;
+  const hash = findUnquoted(
+    text,
+    (char, index) =>
+      char === "#" && (index === 0 || /\s/.test(text[index - 1]!))
+  );
+  return hash < 0 ? text : text.slice(0, hash);
 }
 
 function addToken(declaration: DslDeclaration, token: RawToken, line: number) {
@@ -299,7 +220,7 @@ function parseCalc(
   const quotedName = /^"((?:[^"\\]|\\.)*)"\s*=/.exec(body);
   const equals = quotedName ? quotedName[0].length - 1 : body.indexOf("=");
   const name = quotedName
-    ? unquote(`"${quotedName[1]}"`)
+    ? unescape(quotedName[1]!)
     : equals > 0
       ? body.slice(0, equals).trim()
       : "";
@@ -339,24 +260,14 @@ function parseStepCalc(
 ): DslDeclaration | undefined {
   const span = { line, column: indent + 1, length: 4 };
   const text = stripComment(content);
-  let inQuote = false;
-  let equals = -1;
-  for (let index = indent + 4; index < text.length; index++) {
-    const char = text[index]!;
-    if (inQuote && char === "\\") {
-      index++;
-    } else if (char === '"') {
-      inQuote = !inQuote;
-    } else if (
-      !inQuote &&
+  const equals = findUnquoted(
+    text,
+    (char, index) =>
       char === "=" &&
       /\s/.test(text[index - 1]!) &&
-      /\s|$/.test(text[index + 1] ?? "")
-    ) {
-      equals = index;
-      break;
-    }
-  }
+      /\s|$/.test(text[index + 1] ?? ""),
+    indent + 4
+  );
   const declaration = newDeclaration("calc", span);
   if (equals >= 0) {
     const { tokens } = tokenize(text.slice(0, equals), indent + 4);

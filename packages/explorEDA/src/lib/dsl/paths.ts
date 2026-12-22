@@ -13,6 +13,7 @@
  *   title=""                      an empty string; quoted text is always text
  */
 import type { DslItem, DslValue } from "./parse";
+import { quote, quotedEnd, unescape } from "./quoting";
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Container = Record<string, unknown> | unknown[];
@@ -39,20 +40,12 @@ export function parsePath(key: string): DslPath | undefined {
   let index = 0;
   while (index < text.length) {
     if (text[index] === '"') {
-      let end = index + 1;
-      let segment = "";
-      while (end < text.length && text[end] !== '"') {
-        if (text[end] === "\\") {
-          end++;
-        }
-        segment += text[end] ?? "";
-        end++;
-      }
-      if (end >= text.length) {
+      const end = quotedEnd(text, index);
+      if (end < 0) {
         return undefined;
       }
-      segments.push(segment);
-      index = end + 1;
+      segments.push(unescape(text.slice(index + 1, end - 1)));
+      index = end;
     } else {
       const end = text.indexOf(".", index);
       const segment = text.slice(index, end < 0 ? text.length : end);
@@ -77,9 +70,7 @@ export function parsePath(key: string): DslPath | undefined {
 
 export function formatPath(segments: string[]): string {
   return segments
-    .map((segment) =>
-      PLAIN_SEGMENT.test(segment) ? segment : JSON.stringify(segment)
-    )
+    .map((segment) => (PLAIN_SEGMENT.test(segment) ? segment : quote(segment)))
     .join(".");
 }
 
@@ -176,6 +167,11 @@ export function setPath<T>(target: T, path: DslPath, value: DslValue): T {
   return write(target, 0) as T;
 }
 
+/**
+ * Text that reads as one plain value. A brace anywhere needs quotes, because
+ * outside them it opens or closes a body.
+ */
+const PLAIN_TEXT = /^[^\s",=#@+[\]{}][^\s",={}]*$/;
 const RESERVED = /^(null|unset|true|false)$/;
 
 /** Writes a plain value so it reads back as the same value. */
@@ -187,11 +183,11 @@ export function encodeScalar(value: string | number | boolean | null): string {
     return String(value);
   }
   const plain =
-    /^[^\s",=#@+[\]{}][^\s",=]*$/.test(value) &&
+    PLAIN_TEXT.test(value) &&
     !RESERVED.test(value) &&
     !value.includes("..") &&
     !Number.isFinite(Number(value));
-  return plain ? value : JSON.stringify(value);
+  return plain ? value : quote(value);
 }
 
 function isPlain(value: unknown): value is string | number | boolean | null {
@@ -291,10 +287,9 @@ export function diffPaths(
 
 /** Text whose setting is text: only quote when the plain form misreads. */
 function encodeScalarAsText(value: string) {
-  return (/^[^\s",=#@+[\]{}][^\s",=]*$/.test(value) ||
-    /^#[0-9a-fA-F]{3,8}$/.test(value)) &&
+  return (PLAIN_TEXT.test(value) || /^#[0-9a-fA-F]{3,8}$/.test(value)) &&
     value !== "null" &&
     value !== "unset"
     ? value
-    : JSON.stringify(value);
+    : quote(value);
 }

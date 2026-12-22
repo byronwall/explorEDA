@@ -17,10 +17,18 @@ import type {
   RelationshipDefinition,
   SourceDefinition,
 } from "@/types/AnalysisProject";
+import { keyPart } from "./annotations";
 import type { DslDiagnostic } from "./compile";
 import { DSL_CHART_KEYWORDS, DSL_OTHER_KEYWORDS } from "./keywords";
 import { parseDocument, type DslDeclaration, type DslSpan } from "./parse";
 import { encodeScalar } from "./paths";
+import {
+  findUnquoted,
+  formulaLine,
+  quote,
+  readQuoted,
+  splitItems,
+} from "./quoting";
 import { block } from "./print";
 
 /**
@@ -308,7 +316,7 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
             : [text(step.label)]),
           ...input,
           "=",
-          step.expression,
+          formulaLine(step.expression),
         ].join(" "),
       ];
     case "filter": {
@@ -328,7 +336,8 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
           "filter",
           ...id,
           ...input,
-          text(step.fieldId),
+          // The reader ends an unquoted field at an operator's first sign.
+          /[!<>]/.test(step.fieldId) ? quote(step.fieldId) : text(step.fieldId),
           operator,
           ...(value ? [value] : []),
         ].join(" "),
@@ -346,7 +355,7 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
           ...(step.match && Object.keys(step.match).length
             ? [
                 `match=${Object.entries(step.match)
-                  .map(([base, own]) => `${base}:${own}`)
+                  .map(([base, own]) => `${keyPart(base)}:${keyPart(own)}`)
                   .join(",")}`,
               ]
             : []),
@@ -447,6 +456,23 @@ type Report = (
   suggestion?: string,
   severity?: DslDiagnostic["severity"]
 ) => void;
+
+/**
+ * The two fields of `base:own`, each quoted on its own when it needs quotes.
+ * Quotes around the whole pair read too.
+ */
+function matchFields(raw: string): (string | undefined)[] {
+  const pair = readQuoted(raw);
+  if (pair !== undefined) {
+    return pair.split(":");
+  }
+  const colon = findUnquoted(raw, (char) => char === ":");
+  return colon < 0
+    ? [raw]
+    : [raw.slice(0, colon), raw.slice(colon + 1)].map((part) =>
+        part.startsWith('"') ? readQuoted(part) : part
+      );
+}
 
 function single(declaration: DslDeclaration, key: string): string | undefined {
   const pair = declaration.pairs.find((item) => item.key === key);
@@ -736,7 +762,7 @@ function filterParts(declaration: DslDeclaration) {
     return { field: nullMatch[1]!, operator: nullMatch[2]!, value: undefined };
   }
   const match =
-    /^("(?:[^"\\]|\\.)*"|[^\s"!<>=]+)\s*(!=|>=|<=|=|>|<)\s*(.+)$/.exec(joined);
+    /^("(?:[^"\\]|\\.)*"|[^\s"!<>=]+)\s*(!=|>=|<=|=|>|<)\s*(.+)$/s.exec(joined);
   return match
     ? { field: match[1]!, operator: match[2]!, value: match[3]!.trim() }
     : undefined;
@@ -785,12 +811,12 @@ function compileStep(
       }
       const matchPair = declaration.pairs.find((pair) => pair.key === "match");
       const match: Record<string, string> = {};
-      for (const item of matchPair?.value.items ?? []) {
-        const [base, own] = item.text.split(":");
+      for (const item of matchPair ? splitItems(matchPair.value.raw) : []) {
+        const [base, own] = matchFields(item);
         if (!base || own === undefined) {
           report(
             matchPair!.span,
-            `match=${item.text} needs both fields.`,
+            `match=${item} needs both fields.`,
             "Write it as match=cs_net_paid:ws_net_paid, the first source's field, then this one's."
           );
           continue;
