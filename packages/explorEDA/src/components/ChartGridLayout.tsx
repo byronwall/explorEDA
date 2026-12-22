@@ -72,7 +72,9 @@ export function ChartGridLayout({
   const containerRef = useRef<HTMLDivElement>(null);
   const pendingCell = useRef<string | null>(null);
   const hoverTimer = useRef<number | undefined>(undefined);
-  const isInteracting = useRef(false);
+  // The chart a drag or resize holds.
+  const [heldId, setHeldId] = useState<string | null>(null);
+  const [gridRun, setGridRun] = useState(0);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
   const [menuOpen, setMenuOpenState] = useState(false);
   // Opening the menu makes the page inert, which fires pointer leave events
@@ -92,6 +94,14 @@ export function ChartGridLayout({
     maxW?: number;
     maxH?: number;
   } | null>(null);
+
+  // Undo or Delete can remove the held chart. The grid never hears the drag
+  // end then, and would ignore every later change, so a new grid takes over.
+  if (heldId && !charts.some((chart) => chart.id === heldId)) {
+    setHeldId(null);
+    setActiveResize(null);
+    setGridRun(gridRun + 1);
+  }
 
   const flowed =
     isNarrow && narrowColumns === 2
@@ -173,7 +183,7 @@ export function ChartGridLayout({
       isNarrow ||
       event.pointerType !== "mouse" ||
       event.buttons !== 0 ||
-      isInteracting.current ||
+      heldId ||
       target.closest(".react-grid-item") ||
       !containerRef.current
     ) {
@@ -236,12 +246,12 @@ export function ChartGridLayout({
     );
   };
 
-  const startInteraction = () => {
-    isInteracting.current = true;
+  const startInteraction = (id: string) => {
+    setHeldId(id);
     clearHover();
   };
   const stopInteraction = () => {
-    isInteracting.current = false;
+    setHeldId(null);
     setActiveResize(null);
   };
   const startResize: GridLayout.ItemCallback = (
@@ -264,7 +274,7 @@ export function ChartGridLayout({
         currentLayout.filter((other) => other.i !== item.i)
       ),
     });
-    startInteraction();
+    startInteraction(item.i);
   };
 
   const toPixels = (cell: { x: number; y: number }) => ({
@@ -316,6 +326,7 @@ export function ChartGridLayout({
           />
         )}
         <GridLayout
+          key={gridRun}
           className="layout"
           layout={layout}
           cols={isNarrow ? narrowColumns : gridSettings.columnCount}
@@ -336,7 +347,7 @@ export function ChartGridLayout({
             !activeResize.axis.includes("e")
           }
           onLayoutChange={isNarrow || placing ? undefined : handleLayoutChange}
-          onDragStart={startInteraction}
+          onDragStart={(_layout, item) => startInteraction(item.i)}
           onDragStop={stopInteraction}
           onResizeStart={startResize}
           onResizeStop={stopInteraction}

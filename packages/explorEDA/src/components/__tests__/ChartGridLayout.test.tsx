@@ -221,6 +221,29 @@ describe("closing gaps", () => {
     });
   });
 
+  // A drag needs offsetParent, which jsdom lacks. A resize holds the grid
+  // the same way.
+  it("ends a resize when its chart is removed, and shows the next chart", () => {
+    renderGrid({
+      top: { x: 0, y: 0, w: 4, h: 2 },
+      held: { x: 0, y: 2, w: 4, h: 2 },
+    });
+    const item = screen.getByTestId("held").closest(".react-grid-item")!;
+    fireEvent.mouseDown(item.querySelector('[data-resize-axis="e"]')!, {
+      clientX: 500,
+      clientY: 500,
+      button: 0,
+    });
+    fireEvent.mouseMove(document, { clientX: 700, clientY: 500 });
+    expect(document.querySelector(".react-grid-placeholder")).not.toBeNull();
+
+    act(() => removeChartNamed("held"));
+    fireEvent.mouseUp(document, { clientX: 250, clientY: 350 });
+    expect(document.querySelector(".react-grid-placeholder")).toBeNull();
+    act(() => addChartAt({ x: 4, y: 0, w: 4, h: 2 }));
+    expect(screen.getByTestId("Blocker")).toBeTruthy();
+  });
+
   it("moves a chart up into empty rows above it", () => {
     renderGrid({
       Top: { x: 0, y: 0, w: 6, h: 2 },
