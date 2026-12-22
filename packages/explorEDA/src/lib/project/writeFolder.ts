@@ -13,6 +13,7 @@ import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
 import {
   DSL_CHART_KEYWORDS,
   DSL_OTHER_KEYWORDS,
+  chartReference,
   implicitName,
   unquoted,
   viewDeclarations,
@@ -174,6 +175,27 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
       ? charts.get(unquoted(item.keyword))
       : undefined;
   const isSkipped = (item: DslDeclaration) => skipped.includes(item.span.line);
+  const target = parseDocument(written).declarations;
+  const targetShared = sharedCharts(target);
+  const sourceViews = viewHeaders(source);
+  const targetViews = viewHeaders(target);
+  const targetNames = targetViews.map(viewName);
+  /** Where the written text has a view of the original, or -1. */
+  const targetView = (index: number) =>
+    targetNames.indexOf(viewName(sourceViews[index]!, index));
+  /**
+   * Whether the written text already names a shared chart in a view. One view
+   * can build a chart that another view's settings keep from building.
+   */
+  const isWritten = (name: string, view: number) =>
+    target.some(
+      (item) =>
+        item.view === targetView(view) && unquoted(item.keyword) === name
+    );
+  /** Whether the written text already defines a chart above its views. */
+  const isShared = (item: DslDeclaration) =>
+    item.view === undefined &&
+    targetShared.has(item.name ?? implicitName(item) ?? "");
   // A block that a kept block holds goes with it, not twice.
   let end = 0;
   const unbuilt = source.filter((item) => {
@@ -182,9 +204,9 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
       item.keyword !== "view" &&
       item.span.line > end &&
       (chart
-        ? isSkipped(chart)
+        ? isSkipped(chart) && !isWritten(unquoted(item.keyword), item.view!)
         : isChart(item)
-          ? isSkipped(item)
+          ? isSkipped(item) && !isShared(item)
           : isUnknown(item));
     end = keep ? item.endLine : end;
     return keep;
@@ -194,11 +216,6 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
   }
   const originalLines = original.split("\n");
   const lines = written.split("\n");
-  const target = parseDocument(written).declarations;
-  const targetShared = sharedCharts(target);
-  const sourceViews = viewHeaders(source);
-  const targetViews = viewHeaders(target);
-  const targetNames = targetViews.map(viewName);
   // Lines to insert before each line index, in the order the file had them.
   const inserts = new Map<number, string[]>();
   const add = (at: number, block: string[]) =>
@@ -216,10 +233,7 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
       continue;
     }
     // Views are matched by name; a view deleted on purpose takes its lines.
-    const view =
-      item.view === undefined
-        ? 0
-        : targetNames.indexOf(viewName(sourceViews[item.view]!, item.view));
+    const view = item.view === undefined ? 0 : targetView(item.view);
     if (view < 0) {
       continue;
     }
@@ -264,16 +278,17 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
   }
   // A view may show a skipped shared chart by its layout, or by naming no
   // chart at all. The written layout has no such chart, so the view names it.
-  sourceViews.forEach((header, index) => {
-    const view = targetNames.indexOf(viewName(header, index));
+  sourceViews.forEach((_header, index) => {
+    const view = targetView(index);
     const lines = viewDeclarations(source, index);
     const names = [...shared].flatMap(([name, chart]) =>
       isSkipped(chart) &&
+      !isWritten(name, index) &&
       lines.some((item) => item.span.line === chart.span.line) &&
       !source.some(
         (item) => item.view === index && named(item, shared) === chart
       )
-        ? [/^[\w-]+$/.test(name) ? name : JSON.stringify(name)]
+        ? [chartReference(name)]
         : []
     );
     if (view < 0 || !names.length) return;

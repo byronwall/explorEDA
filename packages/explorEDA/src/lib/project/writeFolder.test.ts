@@ -183,18 +183,19 @@ dashboard sales
 
 row @one sales.region
 row @gone sales.nope
+parallel @parallel sales.region,sales.nope
 
 view First {
   one title="Built here"
   gone title="Skipped here"
   layout {
-    4: one gone
+    4: one gone parallel
   }
 }
 
 view Second {
   layout {
-    4: one gone
+    4: one gone parallel
   }
 }
 `;
@@ -215,6 +216,8 @@ view Second {
       '  gone title="Skipped here"',
       "  gone",
     ]);
+    // A name that is also a chart keyword stays a reference.
+    expect(saved.match(/^ {2}"parallel"$/gm)).toHaveLength(2);
     const again = await readProjectFolder(files(saved));
     const skips = (read: typeof folder) =>
       read.analyses[0]!.result.skippedCharts.map((chart) => chart.line);
