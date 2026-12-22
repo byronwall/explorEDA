@@ -3317,7 +3317,8 @@ function isChartDeclaration(declaration: DslDeclaration) {
 }
 
 /** A name as written: an override line may quote it, as in "Order band". */
-function unquoted(text: string) {
+/** A declaration's keyword without its quotes, as a chart's name. */
+export function unquoted(text: string) {
   return (text.startsWith('"') ? readQuoted(text) : undefined) ?? text;
 }
 

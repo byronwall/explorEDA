@@ -171,6 +171,57 @@ describe("writing a project folder", () => {
     expect(deleted).toContain("  line x=sales.nope title=Trend");
   });
 
+  it("keeps what each view says about shared charts, once", async () => {
+    const files = (text: string) =>
+      memoryProjectFiles({
+        "exploreda.eda": "source @sales path=sales.csv\n",
+        "sales.csv": "region,cost\nEast,1\nWest,2\n",
+        "sales.eda": text,
+      });
+    const text = `eda query=sales
+dashboard sales
+
+row @one sales.region
+row @gone sales.nope
+
+view First {
+  one title="Built here"
+  gone title="Skipped here"
+  layout {
+    4: one gone
+  }
+}
+
+view Second {
+  layout {
+    4: one gone
+  }
+}
+`;
+    const folder = await readProjectFolder(files(text));
+    const save = (read: typeof folder) =>
+      analysisFileText(
+        read,
+        "sales.eda",
+        read.analyses[0]!.result.views,
+        read.project
+      );
+    const saved = save(folder);
+    expect(saved.match(/^ {2}one\b.*/gm)).toEqual([
+      '  one title="Built here"',
+      "  one",
+    ]);
+    expect(saved.match(/^ {2}gone\b.*/gm)).toEqual([
+      '  gone title="Skipped here"',
+      "  gone",
+    ]);
+    const again = await readProjectFolder(files(saved));
+    const skips = (read: typeof folder) =>
+      read.analyses[0]!.result.skippedCharts.map((chart) => chart.line);
+    expect(skips(again)).toHaveLength(skips(folder).length);
+    expect(save(again)).toBe(saved);
+  });
+
   it("keeps every chart of an analysis whose data is missing", async () => {
     // The demo folder's data is fetched at build time, so a checkout has none.
     const demoDir = path.resolve(

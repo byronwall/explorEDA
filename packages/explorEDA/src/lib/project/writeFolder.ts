@@ -13,6 +13,9 @@ import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
 import {
   DSL_CHART_KEYWORDS,
   DSL_OTHER_KEYWORDS,
+  implicitName,
+  unquoted,
+  viewDeclarations,
   viewHeaders,
   viewName,
 } from "@/lib/dsl/compile";
@@ -134,7 +137,18 @@ function isChart(declaration: DslDeclaration) {
   );
 }
 
-/** A line compile skipped whole, such as `note "…"`, rather than a chart. */
+/** The charts a text with views defines above them, by the name views use. */
+function sharedCharts(declarations: DslDeclaration[]) {
+  const charts = new Map<string, DslDeclaration>();
+  for (const item of declarations) {
+    if (item.view !== undefined || !isChart(item)) continue;
+    const name = item.name ?? implicitName(item);
+    if (name !== undefined && !charts.has(name)) charts.set(name, item);
+  }
+  return charts;
+}
+
+/** A line compile knows no meaning for, such as `note "…"`. */
 function isUnknown(declaration: DslDeclaration) {
   return (
     !declaration.alias &&
@@ -146,17 +160,32 @@ function isUnknown(declaration: DslDeclaration) {
 /**
  * Puts back the lines of charts and unknown lines that compile skipped, as
  * the file wrote them, since the views hold no trace of them. Each goes in
- * its own view, after the built charts that came before it there.
+ * its own view, after the built charts that came before it there. A view that
+ * showed a skipped shared chart still names it, with the settings it changed.
  */
 function keepUnbuilt(original: string, skipped: number[], written: string) {
   const source = parseDocument(original).declarations;
+  const shared = sharedCharts(source);
+  /** The shared chart a view's own line names, such as `size title=…`. */
+  const named = (item: DslDeclaration, charts: Map<string, DslDeclaration>) =>
+    item.view !== undefined &&
+    !isChart(item) &&
+    !DSL_OTHER_KEYWORDS.includes(item.keyword)
+      ? charts.get(unquoted(item.keyword))
+      : undefined;
+  const isSkipped = (item: DslDeclaration) => skipped.includes(item.span.line);
   // A block that a kept block holds goes with it, not twice.
   let end = 0;
   const unbuilt = source.filter((item) => {
+    const chart = named(item, shared);
     const keep =
       item.keyword !== "view" &&
       item.span.line > end &&
-      ((isChart(item) && skipped.includes(item.span.line)) || isUnknown(item));
+      (chart
+        ? isSkipped(chart)
+        : isChart(item)
+          ? isSkipped(item)
+          : isUnknown(item));
     end = keep ? item.endLine : end;
     return keep;
   });
@@ -166,6 +195,7 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
   const originalLines = original.split("\n");
   const lines = written.split("\n");
   const target = parseDocument(written).declarations;
+  const targetShared = sharedCharts(target);
   const sourceViews = viewHeaders(source);
   const targetViews = viewHeaders(target);
   const targetNames = targetViews.map(viewName);
@@ -173,6 +203,9 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
   const inserts = new Map<number, string[]>();
   const add = (at: number, block: string[]) =>
     inserts.set(at, [...(inserts.get(at) ?? []), ...block]);
+  /** Whether a line shows a chart: its own, or a shared one it names. */
+  const shows = (item: DslDeclaration, charts: Map<string, DslDeclaration>) =>
+    isChart(item) || named(item, charts) !== undefined;
   for (const item of unbuilt) {
     const block = originalLines.slice(item.span.line - 1, item.endLine);
     // A line outside the views of a file that has views is shared by
@@ -196,10 +229,12 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
       (other) =>
         other.view === item.view &&
         other.span.line < item.span.line &&
-        isChart(other) &&
+        shows(other, shared) &&
         !unbuilt.includes(other)
     ).length;
-    const charts = target.filter((other) => inView(other) && isChart(other));
+    const charts = target.filter(
+      (other) => inView(other) && shows(other, targetShared)
+    );
     const anchor = charts[Math.min(before, charts.length) - 1];
     const next = anchor
       ? undefined
@@ -227,6 +262,29 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
       )
     );
   }
+  // A view may show a skipped shared chart by its layout, or by naming no
+  // chart at all. The written layout has no such chart, so the view names it.
+  sourceViews.forEach((header, index) => {
+    const view = targetNames.indexOf(viewName(header, index));
+    const lines = viewDeclarations(source, index);
+    const names = [...shared].flatMap(([name, chart]) =>
+      isSkipped(chart) &&
+      lines.some((item) => item.span.line === chart.span.line) &&
+      !source.some(
+        (item) => item.view === index && named(item, shared) === chart
+      )
+        ? [/^[\w-]+$/.test(name) ? name : JSON.stringify(name)]
+        : []
+    );
+    if (view < 0 || !names.length) return;
+    const last = target
+      .filter((item) => item.view === view && shows(item, targetShared))
+      .at(-1);
+    add(
+      last?.endLine ?? targetViews[view]!.span.line,
+      names.map((name) => `  ${name}`)
+    );
+  });
   for (const at of [...inserts.keys()].sort((a, b) => b - a)) {
     lines.splice(at, 0, ...inserts.get(at)!);
   }
