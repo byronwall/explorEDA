@@ -423,8 +423,8 @@ export function ProjectWorkspace({
         folder.notebooks.map((item) => [
           item.path,
           liveNotebook(item, notebookTexts.get(item.path) ?? item.text, {
+            folder,
             project,
-            tables: folder.tables,
             lastValid: notebookMemory?.(item.path).current,
           }),
         ])
@@ -432,7 +432,7 @@ export function ProjectWorkspace({
     // The memory is a ref the notebook fills as it draws; a text change is
     // what makes it matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [folder.notebooks, folder.tables, notebookTexts, project]
+    [folder, notebookTexts, project]
   );
   // Notebooks read queries too, so checks before removing one count them.
   const allViews = useMemo(
@@ -713,6 +713,9 @@ export function ProjectWorkspace({
             data={(notebooks.get(notebook.path) ?? notebook.result).rows}
             queries={
               (notebooks.get(notebook.path) ?? notebook.result).queryRows
+            }
+            problems={
+              (notebooks.get(notebook.path) ?? notebook.result).queryProblems
             }
             name={notebook.result.settings.metadata.name}
             lastValid={notebookMemory?.(notebook.path)}

@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { beforeAll, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import { memoryProjectFiles, readProjectFolder } from "@/lib/project";
+import { condenseProject } from "./schemaCompact";
+import { projectSchemaGraph } from "./schemaGraph";
 import { sourceUsage } from "./sourceUsage";
 
 const SHOP = join(__dirname, "../../../examples/shop");
@@ -70,4 +72,71 @@ it("counts a source appended to another", async () => {
   const usage = await usageOf(files);
   expect(usage.get("orders")).toContain("all.eda#0");
   expect(usage.get("more-orders")).toContain("all.eda#0");
+});
+
+/** The fields the diagram marks as read by a view, such as `web.customer`. */
+async function usedFields(files: Record<string, string>) {
+  const folder = await readProjectFolder(memoryProjectFiles(files));
+  expect(folder.problems).toEqual([]);
+  const views = [
+    ...folder.analyses.flatMap(({ path, result }) =>
+      result.views.map((view) => ({ ...view, id: path }))
+    ),
+    ...folder.notebooks.map(({ path, result }) => ({
+      id: path,
+      name: path,
+      queryId: result.queryId,
+      settings: result.settings,
+    })),
+  ];
+  const graph = condenseProject(
+    projectSchemaGraph(folder.project, folder.tables, views),
+    new Set()
+  );
+  return graph.nodes.flatMap((node) =>
+    node.kind === "table"
+      ? node.rows
+          .filter((row) => row.used)
+          .map((row) => `${node.sourceId}.${row.field}`)
+      : []
+  );
+}
+
+const STORE = {
+  "store.csv": "id,buyer,total\n1,C1,10\n",
+  "web.csv": "id,customer,total\n2,C2,20\n",
+  "clients.csv": "code,name\nC1,Ada\nC2,Bo\n",
+  "exploreda.eda": `project @p
+source @store key=id path=store.csv
+source @web key=id path=web.csv
+source @clients key=code path=clients.csv
+relate @buyer store.buyer -> clients.code
+
+query @all "All sales" glyph=◇ {
+  source store
+  append web match=buyer:customer
+  lookup client via=buyer on=store.buyer
+}
+`,
+};
+
+it("marks the key a looked-up field is found by, and what fills it", async () => {
+  expect(
+    await usedFields({
+      ...STORE,
+      "names.eda": 'eda query=all\ndashboard "Names"\nrow client.name\n',
+    })
+  ).toEqual(["store.buyer", "web.customer", "clients.code", "clients.name"]);
+});
+
+it("marks the fields a notebook finding measures and filters", async () => {
+  const notebook = (...lines: string[]) => ({
+    ...STORE,
+    "notes.eda.md": ["```eda", "eda query=all", ...lines, "```", ""].join("\n"),
+  });
+  expect(
+    await usedFields(
+      notebook("finding @total sum store.total where.store.id=1..5")
+    )
+  ).toEqual(["store.id", "store.total", "web.id", "web.total"]);
 });

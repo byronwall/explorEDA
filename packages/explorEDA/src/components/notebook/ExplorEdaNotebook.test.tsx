@@ -58,6 +58,28 @@ afterAll(() => {
 });
 
 describe("ExplorEdaNotebook", () => {
+  it("shows a host's problem in the block that holds its line", () => {
+    render(
+      <ExplorEdaNotebook
+        text={TEXT}
+        data={rows}
+        problems={[
+          {
+            severity: "error",
+            effect: "rows-missing",
+            message: "No query is named gone.",
+            line: 10,
+            column: 1,
+            length: 4,
+          },
+        ]}
+      />
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("No query is named gone.");
+    expect(alert.closest("[data-block]")?.getAttribute("data-block")).toBe("1");
+  });
+
   it("reads prose and each block's charts in order, in one column", () => {
     const { container } = render(<ExplorEdaNotebook text={TEXT} data={rows} />);
     expect(

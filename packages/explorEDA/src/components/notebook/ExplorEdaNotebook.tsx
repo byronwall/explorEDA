@@ -25,6 +25,7 @@ import {
   type NotebookSegment,
   type NotebookSheet,
 } from "@/lib/notebook";
+import type { DslDiagnostic } from "@/lib/dsl";
 import { resolveThemeId } from "@/lib/themes";
 import {
   DataLayerContext,
@@ -68,6 +69,11 @@ export interface ExplorEdaNotebookProps {
    * share a selection or a `filter`.
    */
   queries?: Record<string, DatumObject[]>;
+  /**
+   * Problems the host found in the text, such as a query it doesn't have.
+   * Each shows in the block that holds its line.
+   */
+  problems?: readonly DslDiagnostic[];
   /** Field types the data's source declares. */
   fieldTypes?: Record<string, DeclaredFieldType>;
   /** The notebook's name when no `dashboard` line gives one. */
@@ -110,6 +116,11 @@ export interface ExplorEdaNotebookProps {
    */
   onExploreChart?: (chartId: string, settings: SavedDataStructure) => void;
 }
+
+/** The host's problems, by the index of the block that shows them. */
+const HostProblems = createContext<ReadonlyMap<number, DslDiagnostic[]>>(
+  new Map()
+);
 
 /** The host's Explore action for notebook charts, when it offers one. */
 const ExploreChart = createContext<
@@ -531,6 +542,7 @@ export function ExplorEdaNotebook({
   text,
   data,
   queries,
+  problems,
   fieldTypes,
   name,
   onStateChange,
@@ -559,6 +571,21 @@ export function ExplorEdaNotebook({
     onStateChange,
     onTextChange,
   });
+  const hostProblems = useMemo(() => {
+    const byBlock = new Map<number, DslDiagnostic[]>();
+    const { blocks } = result.notebook;
+    for (const item of problems ?? []) {
+      // A problem with no line of its own shows in the first block.
+      const at = blocks.findIndex(
+        (block) =>
+          item.line >= block.fenceLine &&
+          item.line <= (block.closeLine ?? block.endLine)
+      );
+      const index = Math.max(at, 0);
+      byBlock.set(index, [...(byBlock.get(index) ?? []), item]);
+    }
+    return byBlock;
+  }, [problems, result]);
   // Only a query that a block charts needs a store of its own.
   const used = groups.filter((group) => result.groups.includes(group));
 
@@ -589,27 +616,29 @@ export function ExplorEdaNotebook({
     >
       <CalculationEditorProvider>
         <ChartDraftProvider>
-          <ExploreChart.Provider value={onExploreChart}>
-            <NotebookKeepContext.Provider value={edits.keep}>
-              {used.reduceRight<ReactNode>(
-                (inner, group) => (
-                  <QueryScope
-                    key={group}
-                    group={group}
-                    groups={groups}
-                    rows={queries![group]!}
-                    text={text}
-                    name={name}
-                    memory={memory}
-                    onTextChange={onTextChange}
-                  >
-                    {inner}
-                  </QueryScope>
-                ),
-                column
-              )}
-            </NotebookKeepContext.Provider>
-          </ExploreChart.Provider>
+          <HostProblems.Provider value={hostProblems}>
+            <ExploreChart.Provider value={onExploreChart}>
+              <NotebookKeepContext.Provider value={edits.keep}>
+                {used.reduceRight<ReactNode>(
+                  (inner, group) => (
+                    <QueryScope
+                      key={group}
+                      group={group}
+                      groups={groups}
+                      rows={queries![group]!}
+                      text={text}
+                      name={name}
+                      memory={memory}
+                      onTextChange={onTextChange}
+                    >
+                      {inner}
+                    </QueryScope>
+                  ),
+                  column
+                )}
+              </NotebookKeepContext.Provider>
+            </ExploreChart.Provider>
+          </HostProblems.Provider>
         </ChartDraftProvider>
       </CalculationEditorProvider>
       <GlobalAlertDialog />
@@ -1197,7 +1226,10 @@ function BlockBody({
     () => new Map(charts.map((chart) => [chart.id, chart])),
     [charts]
   );
-  const problems = block.diagnostics;
+  const hostProblems = useContext(HostProblems).get(block.index);
+  const problems = hostProblems
+    ? [...hostProblems, ...block.diagnostics]
+    : block.diagnostics;
   const empty = !block.charts.length;
   if (empty && !problems.length && !open) {
     const names = [
