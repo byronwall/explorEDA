@@ -709,13 +709,14 @@ describe("LandingPage routing", () => {
       },
       colorScales: [],
     };
-    const storeSession = (exampleId?: string) => {
+    const storeSession = (exampleId?: string, tablesFrom?: string) => {
       const tabs = [{ id: "saved", name: "Saved view", settings }];
       localStorage.setItem(
         "exploreda.saved-views.v1",
         JSON.stringify({
           version: 1,
           ...(exampleId ? { exampleId } : {}),
+          ...(tablesFrom ? { tablesFrom } : {}),
           sourceAnalysis: JSON.stringify({
             format: "exploreda-analysis",
             version: 1,
@@ -774,6 +775,35 @@ describe("LandingPage routing", () => {
       expect(router.state.location.pathname).toBe("/");
       await waitFor(() => expect(screen.queryByTestId("workspace")).toBeNull());
       expect(localStorage.getItem("exploreda.saved-views.v1")).not.toBeNull();
+    });
+
+    it("stays on the home page when a saved analysis's tables arrive after leaving it", async () => {
+      storeSession("earthquakes-2023", "earthquakes-2023");
+      const answers: (() => void)[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise((done) => {
+              answers.push(() =>
+                done({ ok: true, text: () => Promise.resolve("id,mag\n1,5") })
+              );
+            })
+        )
+      );
+      const router = renderAt("/viewer");
+      await act(() => router.navigate("/"));
+      expect(answers).toHaveLength(1);
+      await act(async () => answers[0]!());
+      // The home page fades out before a workspace shows.
+      await new Promise((done) => setTimeout(done, 800));
+
+      expect(screen.queryByTestId("workspace")).toBeNull();
+      expect(
+        screen.getByRole("heading", {
+          name: /Explore data with charts that filter each other/i,
+        })
+      ).toBeInTheDocument();
     });
 
     it("opens an example fresh when the saved analysis came from another source", async () => {
