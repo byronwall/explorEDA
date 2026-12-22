@@ -687,10 +687,13 @@ export async function fields(
   };
 }
 
-/** Text as written, or the number or boolean a query's filter reads it as. */
-function equals(cell: unknown, text: unknown) {
-  if (String(cell) === String(text)) return true;
-  if (text === "") return false;
+/**
+ * Text as written, or the number or boolean a query's filter reads it as. A
+ * quoted value is text only, so "12.0" is not the label 12.
+ */
+function equals(cell: unknown, text: string, quoted: boolean) {
+  if (String(cell) === text) return true;
+  if (quoted || text === "") return false;
   const value =
     text === "true" || text === "false" ? text === "true" : Number(text);
   return comparable(cell as AnalysisScalar, value) === value;
@@ -698,7 +701,7 @@ function equals(cell: unknown, text: unknown) {
 
 const COMPARE = {
   "=": equals,
-  "!=": (a: unknown, b: unknown) => !equals(a, b),
+  "!=": (a: unknown, b: string, quoted: boolean) => !equals(a, b, quoted),
   ">": (a: unknown, b: unknown) => Number(a) > Number(b),
   ">=": (a: unknown, b: unknown) => Number(a) >= Number(b),
   "<": (a: unknown, b: unknown) => Number(a) < Number(b),
@@ -772,8 +775,9 @@ export async function summarize(files: ProjectFiles, input: SummarizeInput) {
     const [, field, op, raw] = match;
     // Agents quote text values either way.
     const value = raw!.replace(/^(["'])(.*)\1$/, "$2");
+    const quoted = value !== raw;
     rows = rows.filter((row) =>
-      COMPARE[op as keyof typeof COMPARE](row[field!], value)
+      COMPARE[op as keyof typeof COMPARE](row[field!], value, quoted)
     );
   }
   if (

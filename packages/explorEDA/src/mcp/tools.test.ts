@@ -332,6 +332,18 @@ describe("MCP tools", () => {
       { query: "d", where: "d.Hours = 29" }
     );
     expect(mixed.rows).toBe(1);
+    // Quotes ask for the text as the file spells it.
+    const codes = memoryProjectFiles({
+      "exploreda.eda": "source @d path=d.csv\n",
+      "d.csv": "code\n12\n12.0\nunknown\n",
+    });
+    for (const [where, count] of [
+      ['d.code = "12.0"', 1],
+      ['d.code != "12.0"', 2],
+      ["d.code = 12", 2],
+    ] as const) {
+      expect((await summarize(codes, { query: "d", where })).rows).toBe(count);
+    }
     await expect(
       summarize(shop(), { query: "order-lines", measure: "orders.channel" })
     ).rejects.toThrow(/has no numbers/);
