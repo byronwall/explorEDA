@@ -1,0 +1,296 @@
+# The basic jobs a new person must finish in explorEDA.
+# Schema and rules: https://github.com/byronwall/srcly/blob/main/docs/journeys/README.md
+map: first-chart
+title: explorEDA, first chart from your own file
+subtitle: Open a file, get a chart, see a trend, narrow to one group, and find last week's work
+modalities:
+  - click
+verbs:
+  - Click
+  - Read
+  - Choose
+  - Recall
+context:
+  A new person on exploreda.dev, in a 1280 by 800 window, with a small CSV of their own. Each p is an estimate
+  from the odds table for a person who has been told about each feature once. It is not a measurement. Each note
+  says what one agent saw when it walked the job on 22 December 2026, with made-up bakery sales. For jobs that agents
+  tried several times, see measured-jobs.md.
+groups:
+  site: exploreda.dev
+  work: The workspace
+surfaces:
+  landing:
+    title: Landing page
+    group: site
+    controls:
+      - Open a file
+      - reopen your last analysis
+    note: Open a file moves the page to a drop area. The file picker opens from there.
+    files:
+      - apps/demo/src/landing/Hero.tsx
+      - apps/demo/src/landing/StartSection.tsx
+  start:
+    title: Start tile
+    group: work
+    controls:
+      - Suggested charts
+      - Other chart
+    note: Three first charts from the data's own fields, beside the summary table.
+    files:
+      - packages/explorEDA/src/components/WorkspaceStart.tsx
+      - packages/explorEDA/src/components/plot/startSuggestions.ts
+      - packages/explorEDA/src/components/charts/chartAccessibility.ts
+  grid:
+    title: Charts on the grid
+    group: work
+    controls:
+      - Add chart
+    files:
+      - packages/explorEDA/src/components/plot/ChartCreationButtons.tsx
+      - packages/explorEDA/src/components/charts/RowChart/RowChart.tsx
+      - packages/explorEDA/src/components/PlotManager.tsx
+  settings:
+    title: Chart settings
+    group: work
+    controls:
+      - Measure
+      - Data Field
+    note: Opens over the left part of the chart.
+    files:
+      - packages/explorEDA/src/components/charts/RowChart/RowChartSettingsPanel.tsx
+      - packages/explorEDA/src/components/ChartSettingsContent.tsx
+      - packages/explorEDA/src/components/PlotChartPanel.tsx
+  add:
+    title: Add a chart
+    group: work
+    controls:
+      - Chart type
+      - Fields
+      - Add to grid
+    files:
+      - packages/explorEDA/src/components/plot/AddChartDialog.tsx
+      - packages/explorEDA/src/components/charts/LineChart/TimeSeriesSettingsPanel.tsx
+      - packages/explorEDA/src/hooks/useCreateCharts.ts
+  place:
+    title: Place the new chart
+    group: work
+    controls:
+      - Place chart
+      - Back
+    note: When no spot is free in view, the new chart takes the top row and the others move down.
+    files:
+      - packages/explorEDA/src/components/plot/ChartPlacementLayer.tsx
+      - packages/explorEDA/src/components/plot/chartPlacement.ts
+  filters:
+    title: Status bar
+    group: work
+    controls:
+      - Filter
+    note: Says how many rows are left, and holds a chip for each filter.
+    files:
+      - packages/explorEDA/src/components/ActiveFilterStatus.tsx
+transitions:
+  - from: landing
+    to: start
+    label: Open your own data
+  - from: landing
+    to: grid
+    label: reopen your last analysis
+  - from: start
+    to: grid
+    label: a suggested chart
+  - from: start
+    to: add
+    label: Other chart
+  - from: grid
+    to: settings
+    label: the settings icon
+  - from: settings
+    to: grid
+    label: click beside the settings
+  - from: grid
+    to: add
+    label: Add chart
+  - from: add
+    to: place
+    label: Add to grid
+  - from: place
+    to: grid
+    label: Place chart
+  - from: grid
+    to: filters
+    label: a bar
+  - from: filters
+    to: grid
+    label: read the charts
+gaps:
+  - The workspace never says which file is open
+  - The browser copy holds one analysis
+scenarios:
+  - id: total_by_group
+    title: Which shop earns the most
+    who: A bakery owner with a year of sales in a CSV
+    question: Which of my three shops brought in the most money?
+    expect:
+      - value: The shop with the longest bar, and its total
+        where: a chart titled Sum of Revenue by Shop
+    paths:
+      - name: Suggested chart, then a sum
+        kind: click
+        steps:
+          - at: landing
+            verbs:
+              - Click
+            do: Open a file
+            see: The page moves down to a drop area
+            p: 0.95
+            why: The one dark button on the page.
+          - at: start
+            verbs:
+              - Choose
+            do: the file in the drop area
+            see: A summary of each field, and three suggested charts
+            p: 0.95
+            why: The page is now about this one thing.
+          - at: grid
+            verbs:
+              - Click
+            do: Rows by Shop
+            see: Bars for each shop, by number of rows
+            p: 0.95
+            why: A button with the person's own word on it.
+          - at: settings
+            verbs:
+              - Click
+            do: the settings icon on the chart
+            p: 0.65
+            why:
+              One of seven icons that show when the pointer is on the title line. Agents found it every time
+              in the measured jobs.
+            hidden: hover
+            told: the icons show when the pointer crosses the chart
+          - at: settings
+            verbs:
+              - Choose
+            do: New sum of a field… under Measure, then Revenue
+            see: The title becomes Sum of Revenue by Shop
+            p: 0.65
+            why: The sum starts on the first number, Quantity. The person must change it to Revenue.
+    wrong_turns:
+      - at: grid
+        turn: Reads the row counts as money
+        cost: The wrong shop. The axis says Records
+    note:
+      "Walked once. The bars by count and by revenue have different leaders: Harbor has the most rows and Old
+      Town the most revenue. The title and axis say which one is drawn."
+  - id: trend_by_month
+    title: Did sales go up over the year
+    who: The same bakery owner, who has the bar chart and now wants a line
+    question: Did we sell more at the end of the year than at the start?
+    expect:
+      - value: One point for each month, from January to November
+        where: a line chart on the grid
+    paths:
+      - name: Add a line chart
+        kind: click
+        steps:
+          - at: add
+            via:
+              - grid
+            verbs:
+              - Click
+            do: Add chart
+            see: Chart types in groups, with a preview
+            p: 0.95
+            why: The only toolbar control with text.
+          - at: add
+            verbs:
+              - Click
+            do: Line Chart
+            see: Rows for each month, on the dates in the file
+            p: 0.95
+            why: Under a heading that says Over time.
+          - at: add
+            verbs:
+              - Choose
+            do: Sum under Metric
+            p: 0.85
+            why: A list with a label. The chart starts on Count rows.
+          - at: place
+            verbs:
+              - Click
+            do: Add to grid
+            see: The outline of the new chart over the charts that are there
+            p: 0.95
+            why: The one dark button in the dialog.
+          - at: grid
+            verbs:
+              - Click
+            do: Place chart
+            p: 0.95
+            why: The one dark button. It moves the other charts down.
+    wrong_turns:
+      - at: place
+        turn: Goes back, because the outline covers the first chart
+        cost: One more look at the dialog
+    note:
+      "Walked before and after a fix on the same day. Before it, the line chart drew Quantity by row number,
+      and a monthly line took two more choices: Data mode, then Calendar summaries."
+  - id: one_shop_only
+    title: Look at one shop only
+    who: The manager of the Old Town shop
+    question: What does all of this look like for my shop?
+    expect:
+      - value: 144 of 420 rows, and every chart drawn for Old Town
+        where: the status bar and the charts
+    paths:
+      - name: Click the bar
+        kind: click
+        steps:
+          - at: filters
+            via:
+              - grid
+            verbs:
+              - Click
+            do: the Old Town bar
+            see: "The other bars turn gray, and a chip says Shop: Old Town"
+            p: 0.85
+            why: Nothing on the bar says that it filters. The landing page says it in its first line.
+          - at: grid
+            verbs:
+              - Read
+            do: the row count and the charts
+            p: 0.95
+            why: A labelled value in a fixed place.
+    note: Walked once. This is a flow to protect.
+  - id: last_weeks_file
+    title: Go back to last week's file
+    who: The bakery owner, who opened a second file since
+    question: Where are the charts that I made from the sales file?
+    expect:
+      - value: The charts from the first file
+        where: the workspace
+    paths:
+      - name: Reopen from the landing page
+        kind: click
+        steps:
+          - at: grid
+            via:
+              - landing
+            verbs:
+              - Click
+            do: or reopen your last analysis
+            see: The second file. No file name shows, so the charts must say which one it is
+            p: 0.85
+            why: A small link under the buttons, in the person's words.
+          - at: grid
+            verbs:
+              - Read
+            do: the charts from the first file
+            p: 0.05
+            why: They are gone. The browser holds one analysis, and the second file took its place.
+            outcome: blocked
+            cite: apps/demo/src/savedViewsSession.ts::STORAGE_KEY
+    note:
+      Walked once. No change here fixes this. It needs a list of recent analyses, or a project folder. A person
+      who used Export analysis on the first file still has it.

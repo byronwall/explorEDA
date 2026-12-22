@@ -1,0 +1,27 @@
+{
+  "map": "docs/journeys/first-chart.yaml",
+  "stamped": "2026-12-22T15:01:09+00:00",
+  "map_hash": "10cfb4eec3343174e9ba0af84cdead6efc59bbdc6d581c79d3d214b717d707a6",
+  "commit": "48a943e0293b86544b44d38f25893c3275631157",
+  "files": {
+    "apps/demo/src/landing/Hero.tsx": "ad6e829f96931272175a94512287637b5d5c42f3688b2573df9a643463089da0",
+    "apps/demo/src/landing/StartSection.tsx": "eafe1403e7320559782526fd72d655d79112c33fe8b0a4ae109e1f2b233d5b30",
+    "apps/demo/src/savedViewsSession.ts": "69784a461ca0df7a355fff5427b6d93e9dc6d0e3ff79bbf310f81f0387ed23f3",
+    "packages/explorEDA/src/components/ActiveFilterStatus.tsx": "91e8bb2aa60c00bfb1e24689589a867ee7081b84fcabf3deda983b5b9bf42bfc",
+    "packages/explorEDA/src/components/ChartSettingsContent.tsx": "883acbae526aa66622b5e694e64da0d231c86450b3fa54a21fd079048efe6835",
+    "packages/explorEDA/src/components/PlotChartPanel.tsx": "faa880a08c3f24c3081dcad47cd166ea6bc94f5982b9a2b4fbe2a7afd31282e6",
+    "packages/explorEDA/src/components/PlotManager.tsx": "428d1f7f7349792922a42bc3e9e1a4920b03776814eda596830e0094dbe87771",
+    "packages/explorEDA/src/components/WorkspaceStart.tsx": "61b022148cea2faca1356ae9c83b48740b7d55b1f70e1b66395a0c2c7f89e6ca",
+    "packages/explorEDA/src/components/charts/LineChart/TimeSeriesSettingsPanel.tsx": "d05b938a21fe87ca516c6e956c87249bec540cf8b0a60bdb6876fe93d472bec5",
+    "packages/explorEDA/src/components/charts/RowChart/RowChart.tsx": "4a4c973224e46c8566a82317d4200e34c306495a03453338850fa4aa16b85413",
+    "packages/explorEDA/src/components/charts/RowChart/RowChartSettingsPanel.tsx": "837b826c0456d10b72e98ace3530959cf86341ca14b655939d938e4deab4c824",
+    "packages/explorEDA/src/components/charts/chartAccessibility.ts": "4ff0f3735b118710b7192634c8cd3a096c00bf93e588bffdd627ba71b98d3f7e",
+    "packages/explorEDA/src/components/plot/AddChartDialog.tsx": "5ab54848b88a009ee1a24163e2175192549af90889941b4692b467395d6c8559",
+    "packages/explorEDA/src/components/plot/ChartCreationButtons.tsx": "c53974ee249f42fd69915a710a300fcf49ed80482da27c93807a981dbafbf3c2",
+    "packages/explorEDA/src/components/plot/ChartPlacementLayer.tsx": "c2a6fb493be01be74956a9a8a1ebdc1a9cb2489b3e65d0523be1903417cd76df",
+    "packages/explorEDA/src/components/plot/chartPlacement.ts": "663d306f456e79559dca38546f8fbc276eb613503544ad1c622a70c9816f0fb2",
+    "packages/explorEDA/src/components/plot/startSuggestions.ts": "ff5a6fc2cfc2fd522c37bcb9d3a49067113904fb3386430bfca7647de29499cb",
+    "packages/explorEDA/src/hooks/useCreateCharts.ts": "c3f142d7d7d3cdb9dde6e6865d4dd5b99085ef65e5f3bc9d76a8168527d47de1"
+  },
+  "proposals": {}
+}
