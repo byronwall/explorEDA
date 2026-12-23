@@ -306,7 +306,8 @@ export const ExplorEdaProject = forwardRef<
   const ready = !(
     status === "pending" && evaluation.revision === "unavailable"
   );
-  const unkeyedRange = settingsCompatible && hasUnkeyedRange(settings);
+  const unkeyedRange =
+    settingsCompatible && hasUnkeyedRange(settings, evaluation.rows.length);
   useEffect(() => {
     if (!ready || !unkeyedRange) return;
     // The toaster mounts a render after the workspace, and drops a message
@@ -319,7 +320,8 @@ export const ExplorEdaProject = forwardRef<
       )
     );
   }, [ready, unkeyedRange, shownView.id]);
-  const missing = unresolvedAnalysisRowKeys(renderedSettings).length;
+  // Two charts can select the same row.
+  const missing = new Set(unresolvedAnalysisRowKeys(renderedSettings)).size;
   useEffect(() => {
     if (!ready || !missing) return;
     setTimeout(() =>

@@ -1,5 +1,5 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
-import type { datum } from "@/types/FilterTypes";
+import type { datum, RangeFilter } from "@/types/FilterTypes";
 import {
   mapRowIdFilters,
   movedRange,
@@ -29,10 +29,16 @@ export function encodeAnalysisRowKeys(
   );
 }
 
+/** A brush between two rows covers none, so it has no keys to lack. */
+function lacksKeys(range: RangeFilter, count: number) {
+  return !range.rowKeys && rowsInRange(range, count).length > 0;
+}
+
 /**
  * Turns saved row keys into positions in this result. A range whose rows are
- * still the ones it covers stays as it was drawn. A range saved without row
- * keys is dropped: nothing says which rows it picked.
+ * still the ones it covers stays as it was drawn. A range that covers rows
+ * but was saved without their keys is dropped: nothing says which rows it
+ * picked.
  */
 export function decodeAnalysisRowKeys(
   settings: SavedDataStructure,
@@ -55,7 +61,7 @@ export function decodeAnalysisRowKeys(
         : { ...filter, values };
     }
     const { rowKeys, ...range } = filter;
-    if (!rowKeys) return undefined;
+    if (!rowKeys) return lacksKeys(filter, idsByKey.size) ? undefined : range;
     const values = rowKeys.map(idOf);
     const covered = new Set<datum>(rowsInRange(range, idsByKey.size));
     if (
@@ -69,12 +75,15 @@ export function decodeAnalysisRowKeys(
   });
 }
 
-/** Whether a view holds a row sequence range that names no rows. */
-export function hasUnkeyedRange(settings?: SavedDataStructure) {
+/** Whether a view holds a row sequence range that doesn't name its rows. */
+export function hasUnkeyedRange(
+  settings: SavedDataStructure | undefined,
+  count: number
+) {
   return Boolean(
     settings &&
       rowIdFilters(settings).some(
-        (filter) => filter.type === "range" && !filter.rowKeys
+        (filter) => filter.type === "range" && lacksKeys(filter, count)
       )
   );
 }

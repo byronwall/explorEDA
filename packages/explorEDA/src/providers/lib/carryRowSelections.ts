@@ -52,17 +52,27 @@ export function carryRowSelections(
   });
   if (unchanged) return { settings, dropped: 0 };
 
-  const byContent = new Map<string, number[]>();
-  nextRows.forEach((row, index) => {
-    const content = rowContent(row);
-    const found = byContent.get(content);
-    if (found) found.push(index);
-    else byContent.set(content, [index]);
-  });
+  const byContent = (rows: readonly Row[]) => {
+    const found = new Map<string, number[]>();
+    rows.forEach((row, index) => {
+      const content = rowContent(row);
+      const same = found.get(content);
+      if (same) same.push(index);
+      else found.set(content, [index]);
+    });
+    return found;
+  };
+  const savedAt = byContent(savedRows);
+  const nextAt = byContent(nextRows);
   const moved = (position: number) => {
     const before = savedRows[position];
-    const matches = before ? byContent.get(rowContent(before)) : undefined;
-    return matches?.length === 1 ? matches[0] : undefined;
+    if (!before) return undefined;
+    // A row with a twin on either side can't be told from it.
+    const content = rowContent(before);
+    const matches = nextAt.get(content);
+    return savedAt.get(content)?.length === 1 && matches?.length === 1
+      ? matches[0]
+      : undefined;
   };
   let dropped = 0;
   const carried = mapRowIdFilters(settings, (filter) => {
@@ -73,11 +83,7 @@ export function carryRowSelections(
     const values = before.map((value) =>
       typeof value === "number" ? moved(value) : value
     );
-    if (
-      values.some((value) => value === undefined) ||
-      // Two equal rows found one row: the other was changed or is gone.
-      new Set(values).size < new Set(before).size
-    ) {
+    if (values.some((value) => value === undefined)) {
       dropped += 1;
       return undefined;
     }

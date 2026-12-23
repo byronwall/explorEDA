@@ -206,6 +206,20 @@ it("keeps the rows of a row sequence brush in a saved view", async () => {
   );
   expect(picked()).toEqual(before);
 
+  // A brush between two rows picks none, and still does once reopened.
+  const between = structuredClone(view);
+  const none = { type: "range", field: "__ID", min: 0.2, max: 0.8 } as const;
+  between.settings!.charts[0]!.filters = [none];
+  rendered.rerender(
+    <ExplorEdaProject
+      {...props}
+      view={{ ...between, id: "between" }}
+      tables={sources}
+    />
+  );
+  await waitFor(() => expect(store.charts[0]!.filters).toEqual([none]));
+  expect(picked()).toEqual([]);
+
   // An older view saved only positions, which may be other rows by now.
   const old = structuredClone(view);
   old.settings!.charts[0]!.filters = [brush];
