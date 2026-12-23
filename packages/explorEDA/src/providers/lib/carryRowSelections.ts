@@ -73,7 +73,11 @@ export function carryRowSelections(
     const values = before.map((value) =>
       typeof value === "number" ? moved(value) : value
     );
-    if (values.some((value) => value === undefined)) {
+    if (
+      values.some((value) => value === undefined) ||
+      // Two equal rows found one row: the other was changed or is gone.
+      new Set(values).size < new Set(before).size
+    ) {
       dropped += 1;
       return undefined;
     }

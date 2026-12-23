@@ -146,6 +146,21 @@ describe("a saved selection over new rows", () => {
     view.unmount();
   });
 
+  it("drops a brush when only one of its twin rows is left", async () => {
+    const twins = rows.map((row, index) => (index === 3 ? rows[2]! : row));
+    const view = mount(twins, brushed());
+    // Row 2 now differs, and it lies between the twin and row 4.
+    view.replace([
+      rows[0]!,
+      rows[2]!,
+      { ...rows[2]!, logicalId: "L99" },
+      ...twins.slice(4),
+    ]);
+    await waitFor(() => expect(snapshot.count).toBe(11));
+    expect(snapshot.filters).toEqual([]);
+    view.unmount();
+  });
+
   it("leaves a brush as drawn when its rows did not move", async () => {
     const view = mount(rows, brushed());
     view.replace([...rows, { ...rows[0]!, logicalId: "L13" }]);

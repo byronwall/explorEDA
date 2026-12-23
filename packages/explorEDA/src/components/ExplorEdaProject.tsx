@@ -319,6 +319,18 @@ export const ExplorEdaProject = forwardRef<
       )
     );
   }, [ready, unkeyedRange, shownView.id]);
+  const missing = unresolvedAnalysisRowKeys(renderedSettings).length;
+  useEffect(() => {
+    if (!ready || !missing) return;
+    setTimeout(() =>
+      toast(
+        missing === 1
+          ? "1 selected row is not in this result."
+          : `${missing} selected rows are not in this result.`,
+        { id: "rows-missing" }
+      )
+    );
+  }, [ready, missing, shownView.id]);
 
   useImperativeHandle(
     ref,

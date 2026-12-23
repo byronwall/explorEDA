@@ -30,7 +30,7 @@ export function rowsInRange(filter: RangeFilter, count: number): number[] {
  * side by side stay a range, so the chart can draw the brush.
  */
 export function movedRange(positions: number[]): RowIdFilter {
-  const sorted = [...positions].sort((a, b) => a - b);
+  const sorted = [...new Set(positions)].sort((a, b) => a - b);
   const first = sorted[0];
   const last = sorted.at(-1);
   return first !== undefined &&

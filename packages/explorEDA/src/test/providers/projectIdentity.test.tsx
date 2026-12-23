@@ -121,6 +121,9 @@ it("keeps a logical order selection through source reorder and removal", async (
     />
   );
   await waitFor(() => expect(screen.getByText("No rows")).toBeInTheDocument());
+  expect(
+    await screen.findByText("1 selected row is not in this result.")
+  ).toBeInTheDocument();
 });
 
 it("keeps the rows of a row sequence brush in a saved view", async () => {
