@@ -187,6 +187,7 @@ it("keeps the rows of a row sequence brush in a saved view", async () => {
   const { text } = exportDocument(saved.settings!, { rows: [] });
   const read = compileDocument(text, { rows: [{ "orders.amount": 1 }] });
   expect(read.diagnostics).toEqual([]);
+  expect(text.match(/orders:string/g)).toHaveLength(1);
   rendered.rerender(
     <ExplorEdaProject
       {...props}
