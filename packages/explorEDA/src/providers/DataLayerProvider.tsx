@@ -68,6 +68,7 @@ import isEqual from "react-fast-compare";
 import { compactChartLayouts } from "@/utils/compactChartLayouts";
 import { IdType, initializeData } from "./lib/dataLayerState";
 import { carryRowSelections } from "./lib/carryRowSelections";
+import { toast } from "sonner";
 import {
   declaredDataTypes,
   type DeclaredFieldType,
@@ -378,7 +379,8 @@ export type HasId = { __ID: IdType };
  */
 export type StateChangeSource = "person" | "defaults";
 
-interface DataLayerState<T extends DatumObject> extends DataLayerProps<T> {
+export interface DataLayerState<T extends DatumObject>
+  extends DataLayerProps<T> {
   rawData: T[];
   data: (T & HasId)[];
   fieldProfiles: FieldProfile[];
@@ -1747,17 +1749,20 @@ export function DataLayerProvider<T extends DatumObject>({
         if (nextSavedData) {
           // The same settings over new rows: their row positions were taken
           // in the rows they arrived with, so move them to those records.
-          store
-            .getState()
-            .restoreFromStructure(
-              savedDataChanged
-                ? nextSavedData
-                : carryRowSelections(
-                    nextSavedData,
-                    savedRowsRef.current ?? [],
-                    nextData ?? []
-                  )
+          const { settings, dropped } = savedDataChanged
+            ? { settings: nextSavedData, dropped: 0 }
+            : carryRowSelections(
+                nextSavedData,
+                savedRowsRef.current ?? [],
+                nextData ?? []
+              );
+          store.getState().restoreFromStructure(settings);
+          if (dropped) {
+            toast(
+              "A row selection was cleared. Its rows are no longer all in the data.",
+              { id: "row-selection-cleared" }
             );
+          }
         }
       } else if (savedDataChanged) {
         if (!nextSavedData) {

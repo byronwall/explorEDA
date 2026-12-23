@@ -1,4 +1,10 @@
-import { mapRowIdFilters, rowIdFilters } from "@/lib/rowIdFilters";
+import {
+  mapRowIdFilters,
+  movedRange,
+  rowIdFilters,
+  rowsInRange,
+  type RowIdFilter,
+} from "@/lib/rowIdFilters";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 
 type Row = Record<string, unknown>;
@@ -19,22 +25,32 @@ function rowContent(row: Row) {
  * selection keeps its records when rows are reordered or added. A filter with
  * a record that is gone, changed, or repeated is dropped: no position can
  * stand for it, and keeping the old one would pick a different record.
+ * `dropped` counts those filters.
  */
 export function carryRowSelections(
   settings: SavedDataStructure,
   savedRows: readonly Row[],
   nextRows: readonly Row[]
-): SavedDataStructure {
-  const positions = rowIdFilters(settings).flatMap((filter) =>
-    filter.values.filter((value): value is number => typeof value === "number")
-  );
-  if (!positions.length) return settings;
-  const unchanged = positions.every((position) => {
+): { settings: SavedDataStructure; dropped: number } {
+  const picked = (filter: RowIdFilter, count: number) =>
+    filter.type === "range"
+      ? rowsInRange(filter, count)
+      : filter.values.filter((value) => typeof value === "number");
+  const filters = rowIdFilters(settings);
+  const same = (position: number) => {
     const before = savedRows[position];
     const after = nextRows[position];
     return before && after && rowContent(before) === rowContent(after);
+  };
+  const unchanged = filters.every((filter) => {
+    const positions = picked(filter, savedRows.length);
+    return (
+      // A range can also reach rows past the end of the saved ones.
+      picked(filter, nextRows.length).length === positions.length &&
+      positions.every(same)
+    );
   });
-  if (unchanged) return settings;
+  if (unchanged) return { settings, dropped: 0 };
 
   const byContent = new Map<string, number[]>();
   nextRows.forEach((row, index) => {
@@ -48,12 +64,22 @@ export function carryRowSelections(
     const matches = before ? byContent.get(rowContent(before)) : undefined;
     return matches?.length === 1 ? matches[0] : undefined;
   };
-  return mapRowIdFilters(settings, (filter) => {
-    const values = filter.values.map((value) =>
+  let dropped = 0;
+  const carried = mapRowIdFilters(settings, (filter) => {
+    const before =
+      filter.type === "range"
+        ? rowsInRange(filter, savedRows.length)
+        : filter.values;
+    const values = before.map((value) =>
       typeof value === "number" ? moved(value) : value
     );
-    return values.some((value) => value === undefined)
-      ? undefined
-      : { ...filter, values: values as typeof filter.values };
+    if (values.some((value) => value === undefined)) {
+      dropped += 1;
+      return undefined;
+    }
+    return filter.type === "range"
+      ? movedRange(values as number[])
+      : { ...filter, values };
   });
+  return { settings: carried, dropped };
 }

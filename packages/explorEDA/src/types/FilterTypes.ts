@@ -22,6 +22,12 @@ export interface RangeFilter extends FilterBase {
    * edge. Typed ranges include both bounds.
    */
   maxExclusive?: boolean;
+  /**
+   * The rows a range on `__ID` covers, by their query row keys. Only a
+   * project view's saved settings hold it: a position alone names other rows
+   * once the query's rows change order.
+   */
+  rowKeys?: string[];
 }
 
 export interface TextFilter extends FilterBase {

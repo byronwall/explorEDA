@@ -1,11 +1,28 @@
 import { createRef } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExplorEdaProject } from "@/components/ExplorEdaProject";
 import type { ExplorEdaHandle } from "@/components/ExplorEda";
+import { compileDocument } from "@/lib/dsl/compile";
+import { exportDocument } from "@/lib/dsl/export";
+import {
+  useDataLayer,
+  type DataLayerState,
+  type DatumObject,
+} from "@/providers/DataLayerProvider";
+import type { AnalysisView } from "@/types/AnalysisProject";
 import { createShopFixture } from "@/test/fixtures/shopProject";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import { DEFAULT_CHART_SETTINGS } from "@/utils/defaultSettings";
+
+function Probe({
+  onState,
+}: {
+  onState: (state: DataLayerState<DatumObject>) => void;
+}) {
+  onState(useDataLayer((state) => state));
+  return null;
+}
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -104,6 +121,101 @@ it("keeps a logical order selection through source reorder and removal", async (
     />
   );
   await waitFor(() => expect(screen.getByText("No rows")).toBeInTheDocument());
+});
+
+it("keeps the rows of a row sequence brush in a saved view", async () => {
+  const { project, sources } = createShopFixture();
+  const { settings } = compileDocument("line @a x=__ID y=orders.amount", {
+    rows: [{ "orders.amount": 1 }],
+  });
+  const view: AnalysisView = {
+    id: "orders",
+    name: "Orders",
+    queryId: "orders-by-customer",
+    settings,
+  };
+  let store!: DataLayerState<DatumObject>;
+  const side = {
+    id: "probe",
+    label: "Probe",
+    tooltip: "Probe",
+    icon: null,
+    open: true,
+    onOpenChange: vi.fn(),
+    children: <Probe onState={(state) => (store = state)} />,
+  };
+  const picked = () => {
+    const ids = store.crossfilterWrapper.getFilteredRowIds();
+    return store.data
+      .filter((row) => ids.includes(row.__ID))
+      .map((row) => row["orders.orderId"]);
+  };
+  let saved = view;
+  const onStateChange = (next: SavedDataStructure) =>
+    (saved = { ...view, settings: next });
+  const props = {
+    project,
+    onStateChange,
+    onProjectChange: vi.fn(),
+    sidePanels: [side],
+  };
+  const rendered = render(
+    <ExplorEdaProject {...props} view={view} tables={sources} />
+  );
+  await waitFor(() => expect(store?.data.length).toBeGreaterThan(2));
+  const brush = { type: "range", field: "__ID", min: -0.2, max: 0.3 } as const;
+  act(() => store.updateChart(store.charts[0]!.id, { filters: [brush] }));
+  const before = picked();
+  expect(before).toHaveLength(1);
+
+  // The host passes the view back: the brush stays as it was drawn.
+  rendered.rerender(
+    <ExplorEdaProject {...props} view={saved} tables={sources} />
+  );
+  expect(store.charts[0]!.filters).toEqual([brush]);
+
+  const reordered = { ...sources, orders: [...sources.orders!].reverse() };
+  rendered.rerender(
+    <ExplorEdaProject {...props} view={saved} tables={reordered} />
+  );
+  await waitFor(() =>
+    expect(store.data.at(-1)!["orders.orderId"]).toBe(before[0])
+  );
+  expect(picked()).toEqual(before);
+
+  // Text saves the rows too, so a view saved as a file keeps them.
+  const { text } = exportDocument(saved.settings!, { rows: [] });
+  const read = compileDocument(text, { rows: [{ "orders.amount": 1 }] });
+  expect(read.diagnostics).toEqual([]);
+  rendered.rerender(
+    <ExplorEdaProject
+      {...props}
+      view={{ ...view, id: "read", settings: read.settings }}
+      tables={reordered}
+    />
+  );
+  const last = store.data.length - 1;
+  await waitFor(() =>
+    expect(store.charts[0]!.filters).toEqual([
+      { type: "range", field: "__ID", min: last - 0.5, max: last + 0.5 },
+    ])
+  );
+  expect(picked()).toEqual(before);
+
+  // An older view saved only positions, which may be other rows by now.
+  const old = structuredClone(view);
+  old.settings!.charts[0]!.filters = [brush];
+  rendered.rerender(
+    <ExplorEdaProject
+      {...props}
+      view={{ ...old, id: "old" }}
+      tables={sources}
+    />
+  );
+  await waitFor(() => expect(store.charts[0]!.filters).toEqual([]));
+  expect(
+    await screen.findByText(/row sequence selection was cleared/i)
+  ).toBeInTheDocument();
 });
 
 it("keeps a declared field name when saved settings format the field", async () => {

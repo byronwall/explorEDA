@@ -94,6 +94,11 @@ function filterPairs(
         break;
       case "range":
       case "date-range": {
+        // Text names the rows, since a position can be another row later.
+        if (filter.type === "range" && filter.rowKeys?.length) {
+          pairs.push(`${field}=${filter.rowKeys.map(encodeScalar).join(",")}`);
+          break;
+        }
         const dated = types[filter.field] === "datetime";
         if ((filter.type === "date-range") !== dated) {
           return undefined;

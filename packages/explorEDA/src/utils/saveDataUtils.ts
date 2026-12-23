@@ -211,7 +211,10 @@ function isFilter(value: unknown): boolean {
       (value.maxExclusive === undefined ||
         typeof value.maxExclusive === "boolean") &&
       (value.minExclusive === undefined ||
-        typeof value.minExclusive === "boolean")
+        typeof value.minExclusive === "boolean") &&
+      (value.rowKeys === undefined ||
+        (Array.isArray(value.rowKeys) &&
+          value.rowKeys.every((key) => typeof key === "string")))
     );
   }
   if (value.type === "spec-status") {

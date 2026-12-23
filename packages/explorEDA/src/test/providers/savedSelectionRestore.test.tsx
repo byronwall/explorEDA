@@ -116,6 +116,52 @@ describe("a saved selection over new rows", () => {
     view.unmount();
   });
 
+  // A brush on the row sequence saves a range of positions: rows 2 to 4.
+  const brush: Filter = { type: "range", field: "__ID", min: 1.6, max: 4.2 };
+  const brushed = () => ({ ...workspaceOnly(), workspaceFilters: [brush] });
+
+  it("keeps brushed rows when the rows are reversed", async () => {
+    const view = mount(rows, brushed());
+    await waitFor(() =>
+      expect(snapshot.members).toEqual(["L03", "L04", "L05"])
+    );
+    view.replace([...rows].reverse());
+    await waitFor(() =>
+      expect(snapshot.members).toEqual(["L05", "L04", "L03"])
+    );
+    // They are still side by side, so the chart can still draw the brush.
+    expect(snapshot.filters).toEqual([
+      { type: "range", field: "__ID", min: 6.5, max: 9.5 },
+    ]);
+    view.unmount();
+  });
+
+  it("keeps brushed rows that the new order pulls apart", async () => {
+    const view = mount(rows, brushed());
+    const odd = rows.filter((_, index) => index % 2);
+    view.replace([...odd, ...rows.filter((_, index) => index % 2 === 0)]);
+    await waitFor(() =>
+      expect([...snapshot.members].sort()).toEqual(["L03", "L04", "L05"])
+    );
+    view.unmount();
+  });
+
+  it("leaves a brush as drawn when its rows did not move", async () => {
+    const view = mount(rows, brushed());
+    view.replace([...rows, { ...rows[0]!, logicalId: "L13" }]);
+    await waitFor(() => expect(snapshot.count).toBe(13));
+    expect(snapshot.filters).toEqual([brush]);
+    view.unmount();
+  });
+
+  it("drops a brush when one of its rows is gone", async () => {
+    const view = mount(rows, brushed());
+    view.replace(rows.filter((row) => row.logicalId !== "L04"));
+    await waitFor(() => expect(snapshot.count).toBe(11));
+    expect(snapshot.filters).toEqual([]);
+    view.unmount();
+  });
+
   it("resets when the new rows come without settings", async () => {
     const view = mount(rows);
     view.replace([...rows].reverse(), undefined);
