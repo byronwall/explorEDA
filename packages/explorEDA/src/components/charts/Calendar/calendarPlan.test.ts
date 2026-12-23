@@ -163,6 +163,91 @@ describe("planCalendar", () => {
     ).toEqual([]);
   });
 
+  it.each([
+    ["2024-05", "2024-06"],
+    [undefined, "2024-06"],
+    ["2024-12", undefined],
+    ["2023-12", "2024-01"],
+    ["2024-02-28", "2024-02-29"],
+    ["2024-05", "2024-05-15"],
+    ["2024-05-03T12:00", "2024-05-05T12:00"],
+    ["2024-05-03T23:00-05:00", "2024-05-05T23:30+05:00"],
+    ["2024-07", "2024-06"],
+    ["2024-06-02T01:00+02:00", "2024-06-01T18:00Z"],
+  ])("draws as selected the days whose rows pass %s..%s", (min, max) => {
+    // An early and a late row on every day, so a bound with a time still
+    // leaves a row on the day it cuts.
+    const rows: Record<number, datum> = Object.fromEntries(
+      Array.from({ length: 366 * 2 }, (_, id) => [
+        id,
+        new Date(
+          Date.UTC(2024, 0, 1 + Math.floor(id / 2), id % 2 ? 23 : 0)
+        ).toISOString(),
+      ])
+    );
+    const ids = Object.keys(rows).map(Number);
+    const chart = settings({
+      filters: [{ type: "date-range", field: "date", min, max }],
+    });
+    const keep = calendarDefinition.getFilterFunction(chart, () => rows);
+    const drawn = planCalendar({
+      settings: chart,
+      width: 900,
+      height: 260,
+      snapshot: {
+        revision: "r1",
+        allIds: ids,
+        liveIds: ids,
+        dateData: rows,
+        measureData: {},
+      },
+      getFieldLabel: (field) => field,
+    }).days.filter((item) => item.selected);
+    expect(drawn.map((item) => item.day)).toEqual([
+      ...new Set(ids.filter(keep).map((id) => String(rows[id]).slice(0, 10))),
+    ]);
+  });
+
+  it("reads a selection typed as months as its first and last days", () => {
+    const filters = [
+      {
+        type: "date-range" as const,
+        field: "date",
+        min: "2024-02",
+        max: "2024-02",
+      },
+    ];
+    const chart = settings({ filters });
+    const selected = plan({ filters });
+    expect(selected.selection).toEqual({
+      min: "2024-02-01",
+      max: "2024-02-29",
+    });
+    // Shift on a day inside keeps the run; the month's own name clears it.
+    expect(
+      extendDayFilter(chart, selected, day(selected, "2024-02-10"))
+    ).toMatchObject([{ min: "2024-02", max: "2024-02" }]);
+    expect(toggleDayRange(chart, selected, "2024-02-01", "2024-02-29")).toEqual(
+      []
+    );
+  });
+
+  it("does not take a range that cuts a day short for that whole day", () => {
+    const min = "2024-02-10T12:00";
+    const max = "2024-02-10T18:00";
+    const filters = [{ type: "date-range" as const, field: "date", min, max }];
+    const chart = settings({ filters });
+    const selected = plan({ filters });
+    // A click selects the whole day rather than clearing the filter.
+    expect(
+      toggleDayFilter(chart, selected, day(selected, "2024-02-10"))
+    ).toMatchObject([{ min: "2024-02-10", max: "2024-02-10" }]);
+    // Shift moves only the end the day passes.
+    expect(
+      extendDayFilter(chart, selected, day(selected, "2024-02-12"))
+    ).toMatchObject([{ min, max: "2024-02-12" }]);
+  });
+
   it("switches to one month when a year would not fit", () => {
     const narrow = plan({}, 360);
     expect(narrow.view).toBe("month");

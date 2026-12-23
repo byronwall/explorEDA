@@ -10,6 +10,7 @@ import { LabelsSettingsTab } from "./settings/LabelsSettingsTab";
 import { MainSettingsTab } from "./settings/MainSettingsTab";
 import { AnnotationsSettingsTab } from "./settings/annotations/AnnotationsSettingsTab";
 import { chartDrawsAnnotations } from "@/lib/annotations/types";
+import { dateBound } from "@/lib/valueParsing";
 import { TabContainer } from "./settings/TabContainer";
 import { Button } from "./ui/button";
 import { RegressionSettings } from "./charts/ScatterPlot/RegressionSettings";
@@ -216,9 +217,14 @@ export function ChartSettingsContent({ settings }: ChartSettingsContentProps) {
 function hasInvertedRange(settings: ChartSettings) {
   return [...settings.filters, ...(settings.localFilters ?? [])].some(
     (filter) =>
-      (filter.type === "range" || filter.type === "date-range") &&
-      filter.min !== undefined &&
-      filter.max !== undefined &&
-      filter.min > filter.max
+      (filter.type === "range" &&
+        filter.min !== undefined &&
+        filter.max !== undefined &&
+        filter.min > filter.max) ||
+      // Dates compare as the row filter reads them, not as text.
+      (filter.type === "date-range" &&
+        filter.min !== undefined &&
+        filter.max !== undefined &&
+        dateBound(filter.min) > dateBound(filter.max, true))
   );
 }

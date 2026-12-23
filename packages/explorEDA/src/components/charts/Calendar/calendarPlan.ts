@@ -2,6 +2,7 @@ import { aggregationLabel, type AggregateContributor } from "@/lib/aggregates";
 import { DAY_MS, rollupByDay, utcDay } from "@/lib/dailyRollup";
 import type { datum } from "@/types/ChartTypes";
 import type { DateRangeFilter } from "@/types/FilterTypes";
+import { dateBound } from "@/lib/valueParsing";
 import { heatFill, heatText, planHeatScale } from "../heatScale";
 import type { CalendarSettings } from "./definition";
 
@@ -77,6 +78,10 @@ export interface CalendarPlan {
   hasInvalid: boolean;
   /** Rows the chart leaves out: unreadable dates, and dates in other years. */
   omitted: { invalidDates: number; otherYears: number };
+  /**
+   * The filter's ends. An end that takes in a whole day is that day, as
+   * `YYYY-MM-DD`; one that cuts a day short keeps the filter's text.
+   */
   selection?: { min?: string; max?: string };
   scopeNote: string;
 }
@@ -270,9 +275,14 @@ export function planCalendar({
     (item): item is DateRangeFilter =>
       item.type === "date-range" && item.field === settings.field
   );
-  const inFilter = (day: string) =>
-    (!filter?.min || day >= filter.min.slice(0, 10)) &&
-    (!filter?.max || day <= filter.max.slice(0, 10));
+  // The row filter's own bounds: "2024-06" reaches the end of June.
+  const from = filter?.min === undefined ? -Infinity : dateBound(filter.min);
+  const to = filter?.max === undefined ? Infinity : dateBound(filter.max, true);
+  const inFilter = (start: number) =>
+    from <= to && start + DAY_MS > from && start <= to;
+  // A day or month name clears only a selection of exactly its own days.
+  const endDay = (text: string | undefined, time: number, edge: number) =>
+    edge % DAY_MS === 0 ? new Date(time).toISOString().slice(0, 10) : text;
 
   const days: CalendarDay[] = shown.map((start) => {
     const index = (start - yearStart) / DAY_MS;
@@ -312,7 +322,7 @@ export function planCalendar({
       position,
       fill,
       textFill: state === "value" ? heatText(position) : "currentColor",
-      selected: filter ? inFilter(day) : undefined,
+      selected: filter ? inFilter(start) : undefined,
     };
   });
 
@@ -379,7 +389,12 @@ export function planCalendar({
     hasEmpty: days.some((day) => day.state === "empty"),
     hasInvalid: days.some((day) => day.state === "invalid"),
     omitted: { invalidDates: rollup.invalidDateIds.length, otherYears },
-    selection: filter ? { min: filter.min, max: filter.max } : undefined,
+    selection: filter
+      ? {
+          min: endDay(filter.min, from, from),
+          max: endDay(filter.max, to, to + 1),
+        }
+      : undefined,
     scopeNote:
       "Days in UTC. Rows after other filters; this chart's selected day is outlined",
   };
@@ -418,16 +433,20 @@ export function extendDayFilter(
   plan: CalendarPlan,
   day: CalendarDay
 ) {
-  const current = plan.selection;
+  const current = settings.filters.find(
+    (item): item is DateRangeFilter =>
+      item.type === "date-range" && item.field === settings.field
+  );
   if (!current?.min || !current.max) {
     return toggleDayFilter(settings, plan, day);
   }
-  const min = current.min.slice(0, 10);
-  const max = current.max.slice(0, 10);
+  // Only the end the day passes moves; the other keeps its own text.
   return selectDayRange(
     settings,
-    day.day < min ? day.day : min,
-    day.day > max ? day.day : max
+    day.start < dateBound(current.min) ? day.day : current.min,
+    day.start + DAY_MS - 1 > dateBound(current.max, true)
+      ? day.day
+      : current.max
   );
 }
 
