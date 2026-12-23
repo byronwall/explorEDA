@@ -35,7 +35,9 @@ export function carryRowSelections(
   const picked = (filter: RowIdFilter, count: number) =>
     filter.type === "range"
       ? rowsInRange(filter, count)
-      : filter.values.filter((value) => typeof value === "number");
+      : filter.values.filter(
+          (value): value is number => typeof value === "number"
+        );
   const filters = rowIdFilters(settings);
   const same = (position: number) => {
     const before = savedRows[position];
