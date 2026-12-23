@@ -308,7 +308,7 @@ viewport:
           rowc: null,
           barc: null,
           box: null,
-          bar: two orders,
+          bar: { pick: a revenue range and a margin range },
         }
       note: The filter bar names the pick as a revenue and a margin range.
       shot: shots/whole-window/range.jpg
