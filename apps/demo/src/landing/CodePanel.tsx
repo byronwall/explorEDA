@@ -1,6 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { Highlight, themes } from "prism-react-renderer";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ScrollPre } from "../docs/components/scrollPre";
 import { useRootIsDark } from "../docs/components/theme";
 
@@ -63,7 +63,6 @@ function HighlightedCode({ code }: { code: string }) {
 export interface CodeFile {
   name: string;
   code: string;
-  note?: ReactNode;
 }
 
 export function CodePanel({ files }: { files: CodeFile[] }) {
@@ -75,7 +74,7 @@ export function CodePanel({ files }: { files: CodeFile[] }) {
   const code = file.code.trimEnd();
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3">
         <div role="tablist" aria-label="Example files" className="flex">
           {files.map((item, index) => (
@@ -110,11 +109,6 @@ export function CodePanel({ files }: { files: CodeFile[] }) {
       >
         <HighlightedCode code={code} />
       </ScrollPre>
-      {file.note && (
-        <p className="border-t border-border bg-muted/30 px-5 py-3 text-xs text-muted-foreground">
-          {file.note}
-        </p>
-      )}
     </div>
   );
 }
@@ -122,39 +116,20 @@ export function CodePanel({ files }: { files: CodeFile[] }) {
 export function InstallCommand({
   command,
   label = "install command",
-  tone = "light",
 }: {
   command: string;
   /** What the copy button says it copies. */
   label?: string;
-  /** "dark" sits on the navy hero band. */
-  tone?: "light" | "dark";
 }) {
-  const dark = tone === "dark";
   return (
-    <div
-      className={
-        dark
-          ? "inline-flex items-center justify-between gap-3 rounded-lg border border-band-border bg-white/5 py-1.5 pl-4 pr-1.5"
-          : "inline-flex items-center justify-between gap-3 rounded-lg border border-border bg-card py-1.5 pl-4 pr-1.5"
-      }
-    >
+    <div className="inline-flex items-center justify-between gap-3 rounded-lg border border-border bg-card py-1.5 pl-4 pr-1.5">
       <code className="font-mono text-sm">
-        <span
-          aria-hidden="true"
-          className={`select-none ${dark ? "text-brand-teal" : "text-muted-foreground"}`}
-        >
+        <span aria-hidden="true" className="select-none text-muted-foreground">
           ${" "}
         </span>
         {command}
       </code>
-      <CopyButton
-        text={command}
-        label={label}
-        className={
-          dark ? "text-white/70 hover:bg-white/10 hover:text-white" : undefined
-        }
-      />
+      <CopyButton text={command} label={label} />
     </div>
   );
 }

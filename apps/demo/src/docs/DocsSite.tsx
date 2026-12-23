@@ -126,7 +126,7 @@ function RailExamples({ page }: { page: DocsPage }) {
       <RailCard
         label="Full example"
         heading={first.title}
-        meta={`${first.dataset.rows} · ${first.dataset.source} data`}
+        meta={first.dataset.rows}
         to={examplePath(first.id)}
       />
       {more.length > 0 && (

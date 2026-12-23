@@ -267,7 +267,7 @@ function SearchPalette({
               }));
               return (
                 <div key={label} role="group" aria-label={label}>
-                  <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground first:pt-1">
+                  <p className="px-3 pb-1 pt-3 text-xs font-semibold text-muted-foreground first:pt-1">
                     {label}
                   </p>
                   {rows.map(({ hit, index }) => {

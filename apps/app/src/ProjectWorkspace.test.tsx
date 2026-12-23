@@ -443,7 +443,7 @@ describe("the source explorer", () => {
     await explore("Customers");
     await screen.findByText("Fields");
     fireEvent.click(await button("Query"));
-    await screen.findByText(/Rows are customers/);
+    await screen.findByRole("button", { name: "Copy query to a new view" });
     expect(
       screen.queryByRole("combobox", { name: "Query for this view" })
     ).toBeNull();

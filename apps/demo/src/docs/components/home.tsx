@@ -30,15 +30,8 @@ export function Hero() {
   }, []);
 
   return (
-    <section
-      aria-labelledby="docs-hero"
-      className="relative mt-8 overflow-hidden rounded-2xl border border-border bg-card"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(color-mix(in_oklab,var(--foreground)_14%,transparent)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_bottom_right,black,transparent_70%)]"
-      />
-      <div className="relative grid items-start gap-x-10 gap-y-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <section aria-labelledby="docs-hero" className="mt-8">
+      <div className="grid items-start gap-x-10 gap-y-8 pt-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <h1
             id="docs-hero"
@@ -49,9 +42,8 @@ export function Hero() {
             explorEDA docs
           </h1>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">
-            Charts that filter each other, on your own rows. Learn what each
-            view computes and which rows it reads, and try the chart guides live
-            as you read.
+            What each view computes, which rows it reads, and a live chart to
+            try on every page.
           </p>
           <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
             {START_LINKS.map(({ to, label, icon: Icon }) => (
@@ -138,7 +130,6 @@ function PickCard({
 const PATHS = [
   {
     title: "Open a file",
-    where: "This browser",
     to: docsPath("load-data"),
     icon: Upload,
   },
@@ -150,22 +141,19 @@ function PathList() {
     <nav aria-labelledby="docs-paths">
       <h2
         id="docs-paths"
-        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        className="text-xs font-semibold text-muted-foreground"
       >
-        Choose your path
+        Start here
       </h2>
-      <ul className="mt-2 divide-y divide-border border-y border-border">
-        {PATHS.map(({ title, where, to, icon: Icon }) => (
+      <ul className="mt-1 divide-y divide-border">
+        {PATHS.map(({ title, to, icon: Icon }) => (
           <li key={title} className="group relative">
             <Link
               to={to}
               className="flex items-center gap-3 py-2.5 text-sm text-foreground transition-colors duration-150 group-hover:text-docs-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                <span className="font-medium">{title}</span>
-                <span className="text-xs text-muted-foreground">{where}</span>
-              </span>
+              <span className="min-w-0 flex-1 font-medium">{title}</span>
               <ArrowRight
                 aria-hidden="true"
                 className="size-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
@@ -206,9 +194,6 @@ export function ChartChooser() {
         >
           Which chart answers your question?
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Pick the question you have. The best fit comes first.
-        </p>
       </div>
       <div
         role="tablist"

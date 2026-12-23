@@ -158,7 +158,6 @@ import { calendarViews, penguinViews, type ExampleView } from "./exampleViews";
 export interface ExampleDataset {
   /** Row count with its unit, such as "344 penguins". */
   rows: string;
-  fields: number;
   source: "Real" | "Synthetic";
 }
 
@@ -195,8 +194,6 @@ export interface ExampleData {
   /** What the data is and why these views answer its question. */
   description: string;
   dataset: ExampleDataset;
-  /** Workspace capabilities this example is built to show. */
-  shows: string[];
   icon: LucideIcon;
   /** Listed in the catalogue. Other examples open only from their URL. */
   listed?: boolean;
@@ -232,16 +229,7 @@ export const examples: ExampleData[] = [
     title: "Where January's flights lost time",
     description:
       "Every flight from New York's three airports in January 2013, joined to its airline, aircraft, and the weather in its scheduled hour. Follow delay from departure to arrival, set it against visibility, find the worst days, and profile routes and fleets.",
-    dataset: { rows: "27,004 flights · 4 tables", fields: 13, source: "Real" },
-    shows: [
-      "Related tables",
-      "Sankey flow",
-      "Hexagon bins",
-      "LOESS by group",
-      "Calendar",
-      "Parallel coordinates",
-      "ECDF",
-    ],
+    dataset: { rows: "27,004 flights, 4 tables", source: "Real" },
     listed: true,
     tabs: [
       {
@@ -279,19 +267,9 @@ export const examples: ExampleData[] = [
     description:
       "Daily air quality at 12 Beijing monitoring stations through 2016, built from hourly readings. Check coverage first, then follow PM2.5 through the year, compare particles with NO₂, fit ozone against temperature by season, and brush six-pollutant profiles.",
     dataset: {
-      rows: "4,392 station-days · 3 tables",
-      fields: 16,
+      rows: "4,392 station-days, 3 tables",
       source: "Real",
     },
-    shows: [
-      "Calendar heatmap",
-      "Coverage heatmap",
-      "Smoothed density",
-      "LOESS by group",
-      "Violin and observations",
-      "Parallel coordinates",
-      "Related tables",
-    ],
     listed: true,
     tabs: [
       {
@@ -325,18 +303,9 @@ export const examples: ExampleData[] = [
     description:
       "World Bank indicators for every economy from 2000 to 2023, joined by country and year. Compare income with life expectancy, match electricity access at both endpoints, follow countries' paths, map who still lacks power, and see where gains were possible.",
     dataset: {
-      rows: "5,208 country-years · 6 tables",
-      fields: 20,
+      rows: "5,208 country-years, 6 tables",
       source: "Real",
     },
-    shows: [
-      "Bubble scatter",
-      "Point map",
-      "Matched ECDF",
-      "Grouped fits",
-      "Yearly lines",
-      "Related tables",
-    ],
     listed: true,
     tabs: [
       {
@@ -366,15 +335,7 @@ export const examples: ExampleData[] = [
     title: "Every strong earthquake of 2023",
     description:
       "All 7,643 magnitude 4.5+ earthquakes in the USGS catalogue for 2023. Map where they struck, find the busiest days, compare magnitude with depth within one magnitude type, and check which measurement fields each record carries.",
-    dataset: { rows: "7,643 events", fields: 21, source: "Real" },
-    shows: [
-      "Point map",
-      "Calendar heatmap",
-      "Stacked area",
-      "Hexagon bins",
-      "ECDF by group",
-      "100% bars",
-    ],
+    dataset: { rows: "7,643 events", source: "Real" },
     listed: true,
     tabs: [
       { name: "Where they struck", capabilities: ["Maps", "Distributions"] },
@@ -396,14 +357,7 @@ export const examples: ExampleData[] = [
     title: "What separates a good red wine",
     description:
       "1,599 Portuguese red wines with lab measurements and a tasting score. Smoothed density, hexagons, per-band fits, and marginals show how alcohol, density, and acidity move together; a second tab compares acidity and balance across quality bands.",
-    dataset: { rows: "1,599 wines", fields: 12, source: "Real" },
-    shows: [
-      "Smoothed density",
-      "LOESS by group",
-      "Faceted fits",
-      "Violins",
-      "Parallel coordinates",
-    ],
+    dataset: { rows: "1,599 wines", source: "Real" },
     icon: Wine,
     listed: true,
     tabs: [
@@ -424,15 +378,7 @@ export const examples: ExampleData[] = [
     title: "Inside the order book",
     description:
       "500 synthetic orders across regions, channels, and categories. Click any bar and every view narrows; compare the sales mix, follow revenue through the calendar, and trace each order's contribution through its calculated fields.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: [
-      "Metric cards",
-      "Click to filter",
-      "Sankey flow",
-      "100% bars",
-      "Calendar heatmap",
-      "Calculated fields",
-    ],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: ShoppingCart,
     listed: true,
     tabs: [
@@ -458,8 +404,7 @@ export const examples: ExampleData[] = [
     title: "How quickly do nearby Lorenz runs diverge?",
     description:
       "Five simulated runs start almost together. A saved time brush on the 2D view shows where they part in the coordinated 3D views.",
-    dataset: { rows: "1,000 points", fields: 5, source: "Synthetic" },
-    shows: ["3D scatter", "Saved brush", "Faceted 3D"],
+    dataset: { rows: "1,000 points", source: "Synthetic" },
     icon: Orbit,
     listed: true,
     tabs: [
@@ -476,8 +421,7 @@ export const examples: ExampleData[] = [
     title: "Shaft diameters in saved bins",
     description:
       "162 synthetic turned shafts from three lathes, measured in millimetres. Bins 0.01 mm wide stay where they are saved; parts past the range count in coverage tails, and limits of 12.00 ± 0.05 mm count every part below, within, and above specification.",
-    dataset: { rows: "162 parts", fields: 4, source: "Synthetic" },
-    shows: ["Saved bin width", "Coverage tails", "Specification limits"],
+    dataset: { rows: "162 parts", source: "Synthetic" },
     icon: Ruler,
     data: "/shaft-diameters.csv",
     savedData: engineeringHistogramsDashboard,
@@ -487,8 +431,7 @@ export const examples: ExampleData[] = [
     title: "Delivery times and smaller routes",
     description:
       "Compare 78 synthetic shipments with a histogram and distributions. Inspect smaller routes together, then select their exact categories.",
-    dataset: { rows: "78 shipments", fields: 3, source: "Synthetic" },
-    shows: ["Histogram", "Distribution", "Other categories", "Source tracing"],
+    dataset: { rows: "78 shipments", source: "Synthetic" },
     icon: BarChart3,
     data: "/delivery-times.csv",
     savedData: distributionDashboard,
@@ -498,8 +441,7 @@ export const examples: ExampleData[] = [
     title: "Requests across service districts",
     description:
       "Join 15 synthetic records to six service districts. Compare totals, inspect the joined records, and see zero values, missing measures, and regions with no rows.",
-    dataset: { rows: "15 records", fields: 3, source: "Synthetic" },
-    shows: ["Region map", "Typed region joins", "Metric tracing"],
+    dataset: { rows: "15 records", source: "Synthetic" },
     icon: MapPin,
     data: "/region-requests.csv",
     savedData: regionMapDashboard,
@@ -509,8 +451,7 @@ export const examples: ExampleData[] = [
     title: "Where service requests originate",
     description:
       "Compare 30 synthetic service sites. Point area shows requests; color shows region. Inspect any site to follow its coordinates and size.",
-    dataset: { rows: "30 sites", fields: 5, source: "Synthetic" },
-    shows: ["Point map", "Geographic view", "Source tracing"],
+    dataset: { rows: "30 sites", source: "Synthetic" },
     icon: MapPin,
     data: "/map-sites.csv",
     savedData: pointMapDashboard,
@@ -520,8 +461,7 @@ export const examples: ExampleData[] = [
     title: "Where daily observations cluster",
     description:
       "Count 10,000 daily observations in temperature and sales bins. Darker cells show where more days share similar values.",
-    dataset: { rows: "10,000 days", fields: 12, source: "Synthetic" },
-    shows: ["Density bins", "Exact bin selection", "Source tracing"],
+    dataset: { rows: "10,000 days", source: "Synthetic" },
     icon: ScatterChart,
     data: "/correlated_medium.csv",
     savedData: densityDashboard,
@@ -531,8 +471,7 @@ export const examples: ExampleData[] = [
     title: "Bill shape within each species",
     description:
       "Pooled together, longer penguin bills look shallower. Fit each species on its own and the slope turns positive. Equations, slopes, and R² read on the chart; a filter from another view refits them.",
-    dataset: { rows: "344 penguins", fields: 8, source: "Real" },
-    shows: ["Grouped regression", "Faceted fits", "Fit tracing"],
+    dataset: { rows: "344 penguins", source: "Real" },
     icon: ScatterChart,
     data: "/datasets/palmer-penguins.csv",
     savedData: scatterRegressionDashboard,
@@ -542,8 +481,7 @@ export const examples: ExampleData[] = [
     title: "A fitted curve far from zero",
     description:
       "Five sensor readings sit a billion millimetres from zero. The quadratic's equation is written around a round center, so its rounded numbers still give the curve, in millimetres or metres.",
-    dataset: { rows: "5 readings", fields: 4, source: "Synthetic" },
-    shows: ["Polynomial fit", "Centered equation", "Unit change"],
+    dataset: { rows: "5 readings", source: "Synthetic" },
     icon: ScatterChart,
     data: "/datasets/regression-units.csv",
     savedData: scatterRegressionUnitsDashboard,
@@ -553,8 +491,7 @@ export const examples: ExampleData[] = [
     title: "Every pair of penguin measurements",
     description:
       "A scatter matrix puts every pair of fields side by side, with each field's distribution on the diagonal. Numbers, species, and sex share one grid, and a brush in any cell highlights the same penguins everywhere.",
-    dataset: { rows: "344 penguins", fields: 8, source: "Real" },
-    shows: ["Scatter matrix", "Linked brushing", "Mixed field types"],
+    dataset: { rows: "344 penguins", source: "Real" },
     icon: LayoutGrid,
     data: "/datasets/palmer-penguins.csv",
     savedData: scatterMatrixDashboard,
@@ -564,8 +501,7 @@ export const examples: ExampleData[] = [
     title: "Hand-typed countries",
     description:
       "Support agents typed each ticket's country by hand: USA, US, U.S., us, and a stray space. One mapping merges the spellings someone has checked into United States and Canada. Open it to map the rest, or let Trim edges and Ignore case suggest groups to review.",
-    dataset: { rows: "240 tickets", fields: 5, source: "Synthetic" },
-    shows: ["Map categories", "Suggested groups", "Exact matches"],
+    dataset: { rows: "240 tickets", source: "Synthetic" },
     icon: Tags,
     data: "/datasets/support-tickets.csv",
     savedData: categoryMappingsDashboard,
@@ -575,8 +511,7 @@ export const examples: ExampleData[] = [
     title: "Invoices written 1.234,50",
     description:
       "A European ledger exports amounts as text: a dot groups thousands and a comma marks cents. Amount reads them with the 1.234,5 number input, Discount reads 2,5% as a percent, and Net reads € signs and credit notes in parentheses. Two typos and a dot-decimal amount stay visible as failed values.",
-    dataset: { rows: "160 invoices", fields: 8, source: "Synthetic" },
-    shows: ["Number input", "Percent and accounting", "Failed values"],
+    dataset: { rows: "160 invoices", source: "Synthetic" },
     icon: Receipt,
     data: "/datasets/supplier-invoices.csv",
     savedData: supplierInvoicesDashboard,
@@ -586,8 +521,7 @@ export const examples: ExampleData[] = [
     title: "Straight lines and steady rises",
     description:
       "Exam scores rise with study hours, then level off. Pearson reads the bend as a weaker link; Spearman ranks each pair first and reads the steady rise. Practice tests have gaps and Confidence has ties, so each pair ranks only its own rows.",
-    dataset: { rows: "40 students", fields: 6, source: "Synthetic" },
-    shows: ["Spearman correlation", "Tied ranks", "Missing values"],
+    dataset: { rows: "40 students", source: "Synthetic" },
     icon: LayoutGrid,
     data: "/datasets/study-hours.csv",
     savedData: rankCorrelationDashboard,
@@ -597,8 +531,7 @@ export const examples: ExampleData[] = [
     title: "Pairs that bend, curve, or hang on one row",
     description:
       "Each cell shows Pearson r above Spearman ρ. Growth curves away from a line, the U response scores near 0 on both, and Spike rises only because of its last batch. Pairs lists every pair sorted by the gap between r and ρ.",
-    dataset: { rows: "40 batches", fields: 6, source: "Synthetic" },
-    shows: ["Pearson and Spearman", "Pairs list", "Outliers"],
+    dataset: { rows: "40 batches", source: "Synthetic" },
     icon: LayoutGrid,
     data: "/datasets/pair-shapes.csv",
     savedData: rankPairsDashboard,
@@ -608,8 +541,7 @@ export const examples: ExampleData[] = [
     title: "Ten thousand days, two ways to see density",
     description:
       "Hexagons count the days in fixed cells; the smoothed density estimates rows per unit area and outlines where days concentrate. A linear fit and paired summary sit over the density.",
-    dataset: { rows: "10,000 days", fields: 12, source: "Synthetic" },
-    shows: ["Hexagonal bins", "Smoothed density", "Contour tracing"],
+    dataset: { rows: "10,000 days", source: "Synthetic" },
     icon: ScatterChart,
     data: "/correlated_medium.csv",
     savedData: scatterSurfaceDashboard,
@@ -619,8 +551,7 @@ export const examples: ExampleData[] = [
     title: "Trial volume, speed, and conversion",
     description:
       "Compare daily response time and conversion. Bubble area shows trial volume, and color marks each release phase.",
-    dataset: { rows: "90 days", fields: 7, source: "Synthetic" },
-    shows: ["Bubble area", "Row selection", "Size tracing"],
+    dataset: { rows: "90 days", source: "Synthetic" },
     icon: ScatterChart,
     data: "/datasets/product-activity.csv",
     savedData: bubbleDashboard,
@@ -630,8 +561,7 @@ export const examples: ExampleData[] = [
     title: "Orders, items, and their sources",
     description:
       "Follow customers, orders, items, and products. Each view says what one row is before you chart it.",
-    dataset: { rows: "5 orders · 8 items", fields: 15, source: "Synthetic" },
-    shows: ["Related tables", "Row meaning", "Query flow", "Saved tabs"],
+    dataset: { rows: "5 orders, 8 items", source: "Synthetic" },
     icon: ShoppingCart,
     data: "",
     project: shopProject.project,
@@ -646,13 +576,7 @@ export const examples: ExampleData[] = [
     title: "Orders through the calendar",
     description:
       "Compare monthly revenue by channel, weekly order counts, and daily activity. Every period links to the orders behind it.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: [
-      "Calendar summaries",
-      "Period selection",
-      "Source tracing",
-      "Saved tabs",
-    ],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: LineChart,
     data: "/datasets/shop-operations.csv",
     savedData: timeSeriesDashboard,
@@ -663,8 +587,7 @@ export const examples: ExampleData[] = [
     title: "Sales by region and channel",
     description:
       "Compare revenue across regions, with one bar for each channel. Select a pair to inspect the matching orders.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Grouped bars", "Pair selection", "Source tracing"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: BarChart3,
     data: "/datasets/shop-operations.csv",
     savedData: groupedBarsDashboard,
@@ -674,8 +597,7 @@ export const examples: ExampleData[] = [
     title: "Revenue layers through the year",
     description:
       "Follow monthly revenue totals and the channels that contribute to them. Compare the stack with separate areas and inspect each period.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Area charts", "Stacked areas", "Period tracing"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: LineChart,
     data: "/datasets/shop-operations.csv",
     savedData: areaDashboard,
@@ -685,8 +607,7 @@ export const examples: ExampleData[] = [
     title: "Regional totals and channel shares",
     description:
       "Compare each region's revenue and channel mix with stacked totals and percentage bars.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Stacked bars", "100% bars", "Denominator tracing"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: BarChart3,
     data: "/datasets/shop-operations.csv",
     savedData: stackedBarsDashboard,
@@ -696,13 +617,7 @@ export const examples: ExampleData[] = [
     title: "Penguin field notes",
     description:
       "Three species measured on three Antarctic islands. Body size overlaps, but bill shape pulls the species apart. One color key follows them through every view, and parallel coordinates draw each penguin as one line across four measurements.",
-    dataset: { rows: "344 penguins", fields: 8, source: "Real" },
-    shows: [
-      "Shared color key",
-      "Parallel coordinates",
-      "Scatter brushing",
-      "Saved tabs",
-    ],
+    dataset: { rows: "344 penguins", source: "Real" },
     icon: Bird,
     data: "/datasets/palmer-penguins.csv",
     savedData: penguinDashboard,
@@ -713,8 +628,7 @@ export const examples: ExampleData[] = [
     title: "Who scores, and who passes?",
     description:
       "Season totals for every NBA player in 2023–24. Color by position separates scorers from playmakers, the pivot gives each position's medians, and the table ranks the leaders.",
-    dataset: { rows: "735 player seasons", fields: 33, source: "Real" },
-    shows: ["Summary table", "Pivot table", "Sortable table"],
+    dataset: { rows: "735 player seasons", source: "Real" },
     icon: Trophy,
     data: "/nba_stats.csv",
     savedData: nbaStatsSettings,
@@ -724,8 +638,7 @@ export const examples: ExampleData[] = [
     title: "How does a product catalog break down?",
     description:
       "A catalog with no numbers worth plotting. Count categories, cross them in a pivot, and split material by stock and size in a facet grid, while the table searches for Sports.",
-    dataset: { rows: "10,000 products", fields: 12, source: "Synthetic" },
-    shows: ["Grid facets", "Pivot table", "Table search"],
+    dataset: { rows: "10,000 products", source: "Synthetic" },
     icon: Tags,
     data: "/categorical_medium.csv",
     savedData: categoricalChartSettings,
@@ -735,8 +648,7 @@ export const examples: ExampleData[] = [
     title: "Where does one request spend its time?",
     description:
       "Sampled call stacks for one API request, four frames under the handler. An icicle gives each stack depth its own column, so every frame stays labeled and each caller sits beside its callees, the way a profiler's flame graph does. The same stacks as a treemap nest each level inside the last and cut off the deepest labels.",
-    dataset: { rows: "19 stacks", fields: 6, source: "Synthetic" },
-    shows: ["Icicle", "Deep hierarchy", "Treemap comparison"],
+    dataset: { rows: "19 stacks", source: "Synthetic" },
     icon: Flame,
     data: "/datasets/request-profile.csv",
     savedData: requestProfileDashboard,
@@ -746,8 +658,7 @@ export const examples: ExampleData[] = [
     title: "Does hot weather lift the mood?",
     description:
       "Temperature drives sales, visitors, and mood in these daily readings. A numeric color scale carries Mood Index across the scatter and the violin box plots.",
-    dataset: { rows: "10,000 days", fields: 12, source: "Synthetic" },
-    shows: ["Numeric color scale", "Violin overlay", "Histogram brushing"],
+    dataset: { rows: "10,000 days", source: "Synthetic" },
     icon: ThermometerSun,
     data: "/correlated_medium.csv",
     savedData: boxPlotSettings,
@@ -757,8 +668,7 @@ export const examples: ExampleData[] = [
     title: "90 days of product activity",
     description:
       "Daily traffic, conversion, and response time before and after a release. Lines show the trend, color by release phase shows what changed, and cumulative curves show how many days stay under any response time.",
-    dataset: { rows: "90 days", fields: 7, source: "Synthetic" },
-    shows: ["Time series", "Color by phase", "ECDF thresholds"],
+    dataset: { rows: "90 days", source: "Synthetic" },
     icon: LineChart,
     data: "/datasets/product-activity.csv",
     savedData: activityDashboard,
@@ -768,8 +678,7 @@ export const examples: ExampleData[] = [
     title: "Trace a scatter point",
     description:
       "Follow a point from raw order values through calculations, filters, scales, and color to its final position on the chart.",
-    dataset: { rows: "18 orders", fields: 6, source: "Synthetic" },
-    shows: ["Click to trace", "Calculated fields", "Linked table"],
+    dataset: { rows: "18 orders", source: "Synthetic" },
     icon: ScatterChart,
     data: "/datasets/scatter-trace.csv",
     savedData: scatterTraceDashboard,
@@ -779,8 +688,7 @@ export const examples: ExampleData[] = [
     title: "Change a chart where it sits",
     description:
       "Change a scatter's color field from the label above the plot. The choice applies at once, keeps the chart's filter, and undoes in one step.",
-    dataset: { rows: "18 orders", fields: 6, source: "Synthetic" },
-    shows: ["Color in place", "Shared color scale", "One-step undo"],
+    dataset: { rows: "18 orders", source: "Synthetic" },
     icon: ScatterChart,
     data: "/datasets/scatter-trace.csv",
     savedData: chartControlsDashboard,
@@ -790,8 +698,7 @@ export const examples: ExampleData[] = [
     title: "From orders to contribution",
     description:
       "14 calculated fields turn raw orders into contribution, dates, and service rules. Inspect the chains, preview a rule change, and apply it across linked views.",
-    dataset: { rows: "10,000 orders", fields: 16, source: "Synthetic" },
-    shows: ["Calculated fields", "Formula preview", "Wrap facets"],
+    dataset: { rows: "10,000 orders", source: "Synthetic" },
     icon: Calculator,
     data: "/datasets/shop-10000.csv",
     savedData: calculationDashboard,
@@ -801,8 +708,7 @@ export const examples: ExampleData[] = [
     title: "10,000 orders · 16 linked views",
     description:
       "The order book at full size. Every chart, table, and regional facet stays linked, so a filter anywhere, including a day on the revenue calendar, updates all 16 views.",
-    dataset: { rows: "10,000 orders", fields: 16, source: "Synthetic" },
-    shows: ["16 linked views", "Calendar heatmap", "Shared facet scales"],
+    dataset: { rows: "10,000 orders", source: "Synthetic" },
     icon: ShoppingCart,
     data: "/datasets/shop-10000.csv",
     savedData: largeShopDashboard,
@@ -812,8 +718,7 @@ export const examples: ExampleData[] = [
     title: "Six years of correspondence",
     description:
       "Six years of messages with 12 correspondents: one strip of monthly squares per person, darker for busier months, with a count beside each name and a callout on the busiest month.",
-    dataset: { rows: "10,376 messages", fields: 5, source: "Synthetic" },
-    shows: ["Monthly strips", "Repeated chart units", "Copy as PNG"],
+    dataset: { rows: "10,376 messages", source: "Synthetic" },
     icon: LayoutTemplate,
     data: "/datasets/message-log.csv",
     savedData: messageDashboard,
@@ -827,8 +732,7 @@ export const examples: ExampleData[] = [
     title: "Driving shifts into reverse",
     description:
       "Fifty-five years of miles driven against the price of gas, as one connected path. The composition orders shuffled rows by year through shared numeric scales, labels every fourth year, and anchors callouts to 1980 and 2008.",
-    dataset: { rows: "55 years", fields: 4, source: "Real" },
-    shows: ["Ordered path", "Numeric x–y scales", "Callouts at a year"],
+    dataset: { rows: "55 years", source: "Real" },
     icon: Spline,
     data: "/datasets/driving.csv",
     savedData: drivingDashboard,
@@ -842,12 +746,7 @@ export const examples: ExampleData[] = [
     title: "Big-tech sparkline table",
     description:
       "Fourteen company rows, each a line through 13 years of opening prices with the low, high, and latest marked. Rows order by a first-to-last change calculation that also prints beside each name.",
-    dataset: { rows: "9,030 trading days", fields: 5, source: "Real" },
-    shows: [
-      "Order repeats by value",
-      "First-to-last change",
-      "Extrema markers",
-    ],
+    dataset: { rows: "9,030 trading days", source: "Real" },
     icon: TableProperties,
     data: "/datasets/big-tech-prices.csv",
     savedData: sparklinesDashboard,
@@ -857,12 +756,7 @@ export const examples: ExampleData[] = [
     title: "Forecast fan",
     description:
       "Two measures with quarterly history and three projected years. Four nested bands come straight from supplied percentile columns, under a central path, a shaded projection period, and a 2% reference line.",
-    dataset: { rows: "104 quarters", fields: 13, source: "Synthetic" },
-    shows: [
-      "Supplied interval bands",
-      "Shaded projection guide",
-      "Horizontal guide",
-    ],
+    dataset: { rows: "104 quarters", source: "Synthetic" },
     icon: AreaChart,
     data: "/datasets/inflation-fan.csv",
     savedData: fanDashboard,
@@ -876,12 +770,7 @@ export const examples: ExampleData[] = [
     title: "How the day changed in 2020",
     description:
       "Twelve activities in a grid. Each panel summarizes minutes a day for the 2019 and 2020 cohorts on the spot: quartile bands joined across the years, medians marked, and a diverging color for the change in median.",
-    dataset: { rows: "5,742 diary entries", fields: 6, source: "Synthetic" },
-    shows: [
-      "Quartile summaries per cohort",
-      "Diverging change color",
-      "Per-panel scales",
-    ],
+    dataset: { rows: "5,742 diary entries", source: "Synthetic" },
     icon: GridIcon,
     data: "/datasets/time-use.csv",
     savedData: timeUseDashboard,
@@ -891,12 +780,7 @@ export const examples: ExampleData[] = [
     title: "What Americans die from, and what the news covers",
     description:
       "Four normalized columns: deaths in 2023, then the causes three outlets wrote about. Each column stacks fifteen causes as shares of its own total, in one order and color, with the denominator spelled out in every segment's trace.",
-    dataset: { rows: "60 source-cause counts", fields: 5, source: "Real" },
-    shows: [
-      "Normalized stacks",
-      "Explainable denominators",
-      "Shared category colors",
-    ],
+    dataset: { rows: "60 source-cause counts", source: "Real" },
     icon: Columns3,
     data: "/datasets/media-deaths.csv",
     savedData: mediaDeathsDashboard,
@@ -910,12 +794,7 @@ export const examples: ExampleData[] = [
     title: "Measles before and after the vaccine",
     description:
       "Fifty-one state strips, one cell per year from 1928 to 2012, colored by a placed multistop ramp. Years a state did not report draw as neutral cells, the one missing record stays blank, and the 1963 vaccine guide holds while you filter.",
-    dataset: { rows: "4,335 state-years", fields: 6, source: "Real" },
-    shows: [
-      "Multistop color ramp",
-      "Explicit missing cells",
-      "Publisher row order",
-    ],
+    dataset: { rows: "4,335 state-years", source: "Real" },
     icon: Grid3x3,
     data: "/datasets/measles.csv",
     savedData: measlesDashboard,
@@ -929,8 +808,7 @@ export const examples: ExampleData[] = [
     title: "What people die from, by age",
     description:
       "One stack spread across age from 0 to 100. Nine causes draw as areas of their share of each age's total, labeled where each band is thickest, with every denominator open to inspection.",
-    dataset: { rows: "909 age-cause counts", fields: 3, source: "Synthetic" },
-    shows: ["Stacked areas across x", "Shares per age", "Band labels"],
+    dataset: { rows: "909 age-cause counts", source: "Synthetic" },
     icon: Layers,
     data: "/datasets/causes-by-age.csv",
     savedData: causesByAgeDashboard,
@@ -942,10 +820,8 @@ export const examples: ExampleData[] = [
       "A research lab planned a $104K surplus and ended $39K short. A waterfall bridges plan to actual one line item at a time, with a subtotal for funding, staff, and operations; pick quarters to bridge part of the year, and click a step to see its rows.",
     dataset: {
       rows: "96 budget rows",
-      fields: 6,
       source: "Synthetic",
     },
-    shows: ["Waterfall bridge", "Group subtotals", "Plan and actual states"],
     icon: ChartColumnStacked,
     data: "/datasets/lab-budget.csv",
     savedData: budgetBridgeDashboard,
@@ -955,8 +831,7 @@ export const examples: ExampleData[] = [
     title: "A day in the battery",
     description:
       "A building's battery starts the day at 40 kWh. A running-total waterfall adds each hour's solar, grid, and load flows to its charge, with a subtotal for each part of the day; pick flows to see what solar alone added.",
-    dataset: { rows: "45 hourly flows", fields: 4, source: "Synthetic" },
-    shows: ["Running total", "Ordered steps", "Period subtotals"],
+    dataset: { rows: "45 hourly flows", source: "Synthetic" },
     icon: BatteryCharging,
     data: "/datasets/battery-day.csv",
     savedData: batteryDayDashboard,
@@ -966,8 +841,7 @@ export const examples: ExampleData[] = [
     title: "Shares of the order book",
     description:
       "500 orders split by sales channel and product. A donut shows each channel's share of revenue beside 100% bars of the same mix in each region, in the same colors; a second donut pools the smaller products into Other. Click a slice and every view narrows.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Donut shares", "Other slice", "Shared channel colors"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: DonutIcon,
     data: "/datasets/shop-operations.csv",
     savedData: channelShareDashboard,
@@ -977,12 +851,7 @@ export const examples: ExampleData[] = [
     title: "Who gets from a first visit to a paid plan",
     description:
       "2,000 visitors to a fictional app, one row per event. A funnel follows each user through visit, signup, first project, team invite, and upgrade in order, so a step done too early never counts. Click a step to see everything its users did; click a channel to compare funnels.",
-    dataset: { rows: "11,296 events", fields: 5, source: "Synthetic" },
-    shows: [
-      "Ordered funnel steps",
-      "Drop-off between steps",
-      "Users behind a step",
-    ],
+    dataset: { rows: "11,296 events", source: "Synthetic" },
     icon: FunnelIcon,
     data: "/datasets/product-events.csv",
     savedData: productFunnelDashboard,
@@ -992,8 +861,7 @@ export const examples: ExampleData[] = [
     title: "Who keeps coming back after signing up",
     description:
       "The same 2,000 visitors, grouped by the week they signed up. Each cell is the share of that week's signups active in each week after, so the newest cohorts end where the data ends. Click a cell to see everything its users did; click a channel to compare retention.",
-    dataset: { rows: "11,296 events", fields: 5, source: "Synthetic" },
-    shows: ["Weekly cohorts", "Share active by week", "Users behind a cell"],
+    dataset: { rows: "11,296 events", source: "Synthetic" },
     icon: RetentionIcon,
     data: "/datasets/product-events.csv",
     savedData: productRetentionDashboard,
@@ -1003,8 +871,7 @@ export const examples: ExampleData[] = [
     title: "Which rooms are booked, and when",
     description:
       "Four weeks of bookings across 12 fictional rooms, one row per booking, with double bookings, cancellations, and holds that have no end yet. Drag across the timeline to keep the bookings that overlap that time, or click a bar to select one booking; the team chart and table follow.",
-    dataset: { rows: "673 bookings", fields: 8, source: "Synthetic" },
-    shows: ["Lanes per room", "Brush a time window", "Open-ended holds"],
+    dataset: { rows: "673 bookings", source: "Synthetic" },
     icon: TimelineIcon,
     data: "/datasets/room-bookings.csv",
     savedData: roomBookingsDashboard,
@@ -1014,8 +881,7 @@ export const examples: ExampleData[] = [
     title: "Which order fields are missing together",
     description:
       "600 fictional orders with gaps in shipping, tracking, delivery, rating, review, and phone. Each row of the joint missingness chart is one exact pattern of missing fields. Click a pattern, or Shift-click to add more, and the channel chart and table narrow to those orders. Most missing tracking turns out to be store pickups.",
-    dataset: { rows: "600 orders", fields: 9, source: "Synthetic" },
-    shows: ["Exact missing patterns", "Missing per field", "Select a union"],
+    dataset: { rows: "600 orders", source: "Synthetic" },
     icon: MissingnessIcon,
     data: "/datasets/order-gaps.csv",
     savedData: orderGapsDashboard,
@@ -1025,8 +891,7 @@ export const examples: ExampleData[] = [
     title: "Lab budget report",
     description:
       "A report page built in Composition: each quarter's plan-to-actual bridge as small multiples on one scale, and a donut per budget group of where its actual money came from and went. Filters and traces work as on any chart.",
-    dataset: { rows: "96 budget rows", fields: 6, source: "Synthetic" },
-    shows: ["Waterfall marks", "Donut marks", "Small multiples"],
+    dataset: { rows: "96 budget rows", source: "Synthetic" },
     icon: LayoutTemplate,
     data: "/datasets/lab-budget.csv",
     savedData: budgetReportDashboard,
@@ -1036,12 +901,7 @@ export const examples: ExampleData[] = [
     title: "Consumer confidence around the world",
     description:
       "Nine countries in a 3 × 3 grid. Every panel draws all nine index paths on one shared scale and lights up its own, with the latest value marked and a 100 reference line; the x axis is a real date scale.",
-    dataset: { rows: "467 country-months", fields: 3, source: "Real" },
-    shows: [
-      "Series paths with a focus",
-      "Date scales",
-      "Latest point per series",
-    ],
+    dataset: { rows: "467 country-months", source: "Real" },
     icon: LayoutPanelTop,
     data: "/datasets/consumer-confidence.csv",
     savedData: consumerConfidenceDashboard,
@@ -1051,12 +911,7 @@ export const examples: ExampleData[] = [
     title: "What makes life meaningful, by party",
     description:
       "Seven topics as dumbbell rows: each party's share as a colored dot on one percentage scale, a connector between them, a legend, and the signed gap beside every row from a difference calculation.",
-    dataset: { rows: "14 topic-party shares", fields: 4, source: "Real" },
-    shows: [
-      "Dot rows without a y scale",
-      "Color by category",
-      "Legend element",
-    ],
+    dataset: { rows: "14 topic-party shares", source: "Real" },
     icon: Dumbbell,
     data: "/datasets/pew-meaning.csv",
     savedData: pewMeaningDashboard,
@@ -1070,12 +925,7 @@ export const examples: ExampleData[] = [
     title: "Richer countries live longer",
     description:
       "One annotated scatter of 197 economies in 2023: life expectancy against income on a log scale, circles sized by population and colored by region, a region legend, and labels on a dozen chosen countries.",
-    dataset: { rows: "197 economies", fields: 7, source: "Real" },
-    shows: [
-      "Log numeric scale",
-      "Size by population",
-      "Labels on listed values",
-    ],
+    dataset: { rows: "197 economies", source: "Real" },
     icon: CircleDot,
     data: "/datasets/gapminder-2023.csv",
     savedData: incomeLifeDashboard,
@@ -1089,8 +939,7 @@ export const examples: ExampleData[] = [
     title: "Three years of Covid, state by state",
     description:
       "Fifty-one small case-rate paths, each at its state's cell on a US tile grid, on one shared scale with the latest week marked and the worst week in every label.",
-    dataset: { rows: "8,109 state-weeks", fields: 5, source: "Real" },
-    shows: ["Tile-addressed repeats", "Shared time scale", "Peak per repeat"],
+    dataset: { rows: "8,109 state-weeks", source: "Real" },
     icon: MapIcon,
     data: "/datasets/covid-tiles.csv",
     savedData: covidTilesDashboard,
@@ -1100,12 +949,7 @@ export const examples: ExampleData[] = [
     title: "The last nine months, against three years",
     description:
       "Six state panels with two frames each: the recent window in the main frame against the national rate, and the full three-year history in an inset, on a separate scale, for the state and the nation.",
-    dataset: { rows: "1,119 state-weeks", fields: 4, source: "Real" },
-    shows: [
-      "Inset frames",
-      "Display windows",
-      "Comparison series left out of repeats",
-    ],
+    dataset: { rows: "1,119 state-weeks", source: "Real" },
     icon: PictureInPicture2,
     data: "/datasets/covid-compare.csv",
     savedData: covidCompareDashboard,
@@ -1115,8 +959,7 @@ export const examples: ExampleData[] = [
     title: "How each state voted, 1976 to 2016",
     description:
       "Fifty-one states on a tile map, each a strip of its eleven presidential elections. Cell color follows the signed Democratic margin through a diverging ramp capped at 40 points, so swings read state by state and region by region.",
-    dataset: { rows: "561 state-elections", fields: 8, source: "Real" },
-    shows: ["Tile-addressed strips", "Signed strip colors", "Capped ramp"],
+    dataset: { rows: "561 state-elections", source: "Real" },
     icon: Vote,
     data: "/datasets/elections.csv",
     savedData: electionsDashboard,
@@ -1130,8 +973,7 @@ export const examples: ExampleData[] = [
     title: "Temperatures in Lincoln, Nebraska, in 2016",
     description:
       "Twelve overlapping ridges, one per month: the density of each month's daily mean temperatures on one shared scale and height, computed on the spot from the daily readings.",
-    dataset: { rows: "366 days", fields: 6, source: "Real" },
-    shows: ["Density marks", "Overlapping rows", "Shared height"],
+    dataset: { rows: "366 days", source: "Real" },
     icon: Mountain,
     data: "/datasets/lincoln-weather.csv",
     savedData: lincolnRidgelineDashboard,
@@ -1141,12 +983,7 @@ export const examples: ExampleData[] = [
     title: "More days at the highest temperatures",
     description:
       "Eighty-four overlapping ridges, one per year since 1940: the spread of each year's daily global temperatures against the 1991–2020 average, shaded from colder to warmer, with El Niño years and 2023 called out.",
-    dataset: { rows: "30,660 days", fields: 3, source: "Synthetic" },
-    shows: [
-      "Shaded density ridges",
-      "Diverging fill along x",
-      "Every fifth year named",
-    ],
+    dataset: { rows: "30,660 days", source: "Synthetic" },
     icon: Thermometer,
     data: "/datasets/daily-global-temperature.csv",
     savedData: climateRidgelineDashboard,
@@ -1156,8 +993,7 @@ export const examples: ExampleData[] = [
     title: "Long-term top yielding banana-producing countries",
     description:
       "A sparkline table: fifteen countries in order of their long-term banana yield, each with a trend line, a heat cell per decade with its value written in, NA where a decade has no figure, and the overall average in a tinted column.",
-    dataset: { rows: "806 country-years", fields: 4, source: "Real" },
-    shows: ["Values in heat cells", "Sparkline insets", "Missing as NA"],
+    dataset: { rows: "806 country-years", source: "Real" },
     icon: TableProperties,
     data: "/datasets/banana-yields.csv",
     savedData: bananaYieldsDashboard,
@@ -1167,8 +1003,7 @@ export const examples: ExampleData[] = [
     title: "The yield gap",
     description:
       "A waffle histogram: for wheat and maize, one square per country stacked over its yield gap in whole tonnes per hectare and colored by continent, so the spread and the regional mix read together.",
-    dataset: { rows: "197 crop-countries", fields: 4, source: "Synthetic" },
-    shows: ["Waffles binned along x", "One square per row", "Category legend"],
+    dataset: { rows: "197 crop-countries", source: "Synthetic" },
     icon: Grid3x3,
     data: "/datasets/yield-gap.csv",
     savedData: yieldGapDashboard,
@@ -1178,8 +1013,7 @@ export const examples: ExampleData[] = [
     title: "The changing nature of middle-class jobs",
     description:
       "Ten occupation groups as small slope charts from 1980 to 2012, every occupation's line colored through a diverging scale from mostly men to mostly women, with the group's change in each label.",
-    dataset: { rows: "134 occupation-years", fields: 8, source: "Synthetic" },
-    shows: ["Paths colored by a value", "Slope-chart grid", "Signed labels"],
+    dataset: { rows: "134 occupation-years", source: "Synthetic" },
     icon: TrendingUp,
     data: "/datasets/middle-class-jobs.csv",
     savedData: middleClassJobsDashboard,
@@ -1193,12 +1027,7 @@ export const examples: ExampleData[] = [
     title: "Income and expenditure of 150 families in Atlanta",
     description:
       "W. E. B. Du Bois's 1900 plate rebuilt: one bar per income class, its spending stacked left to right as shares, joined class to class by lines at each share's edge, in a hand-colored texture on paper.",
-    dataset: { rows: "33 class shares", fields: 5, source: "Real" },
-    shows: [
-      "Stacks across a bar",
-      "Connectors between repeats",
-      "Hand-colored texture",
-    ],
+    dataset: { rows: "33 class shares", source: "Real" },
     icon: Columns3,
     data: "/datasets/du-bois-income.csv",
     savedData: duBoisIncomeDashboard,
@@ -1212,8 +1041,7 @@ export const examples: ExampleData[] = [
     title: "Central government tax revenue, 2000 and 2023",
     description:
       "A slope chart: one line per OECD country between its two readings of tax revenue as a share of GDP, named and valued at both ends, colored by whether the share rose or fell.",
-    dataset: { rows: "68 readings", fields: 6, source: "Real" },
-    shows: ["End labels", "Paths colored by field", "End ticks"],
+    dataset: { rows: "68 readings", source: "Real" },
     icon: TrendingUp,
     data: "/datasets/tax-slope.csv",
     savedData: taxSlopeDashboard,
@@ -1227,8 +1055,7 @@ export const examples: ExampleData[] = [
     title: "Every passenger on the Titanic",
     description:
       "A waffle per class: one cell per passenger, filled from the bottom with those who died and then those who survived, so column heights compare class sizes and the blue blocks compare survival.",
-    dataset: { rows: "1,309 passengers", fields: 8, source: "Real" },
-    shows: ["Waffle marks", "One cell per row", "Shared category colors"],
+    dataset: { rows: "1,309 passengers", source: "Real" },
     icon: Grid3x3,
     data: "/datasets/titanic.csv",
     savedData: titanicWaffleDashboard,
@@ -1238,8 +1065,7 @@ export const examples: ExampleData[] = [
     title: "Unemployed Americans by industry, 2000 to 2010",
     description:
       "A streamgraph: fourteen industries' unemployed stacked month by month on a wiggling baseline with smooth edges, so the stream's thickness is the total and each layer's swell is its own.",
-    dataset: { rows: "1,708 months", fields: 5, source: "Real" },
-    shows: ["Stream baselines", "Smooth curves", "Dated stacks"],
+    dataset: { rows: "1,708 months", source: "Real" },
     icon: Waves,
     data: "/datasets/unemployment-industries.csv",
     savedData: unemploymentStreamDashboard,
@@ -1253,8 +1079,7 @@ export const examples: ExampleData[] = [
     title: "The United States grew older",
     description:
       "Two population pyramids, 1900 and 2000: bar marks per age group with men mirrored left of the baseline, on one shared length axis, each unit windowed to its census.",
-    dataset: { rows: "570 rows", fields: 5, source: "Real" },
-    shows: ["Bar marks", "Mirrored categories", "Windowed units"],
+    dataset: { rows: "570 rows", source: "Real" },
     icon: Users,
     data: "/datasets/us-population.csv",
     savedData: populationPyramidDashboard,
@@ -1264,8 +1089,7 @@ export const examples: ExampleData[] = [
     title: "The world's largest economies, ranked each year since 1980",
     description:
       "A bump chart: each economy's rank by GDP at every year, computed on the spot among the rows shown, joined into smooth paths colored by region and named at the right with the latest rank.",
-    dataset: { rows: "740 rows", fields: 5, source: "Real" },
-    shows: ["Ranks on the fly", "Smooth paths", "End labels"],
+    dataset: { rows: "740 rows", source: "Real" },
     icon: ListOrdered,
     data: "/datasets/gdp-ranks.csv",
     savedData: gdpBumpDashboard,
@@ -1275,8 +1099,7 @@ export const examples: ExampleData[] = [
     title: "Every seat on the Supreme Court, 1789 to today",
     description:
       "A timeline: one lane per seat, one span per justice from oath to departure, colored by the appointing president's party, with open ends for sitting justices and names inside the longer terms.",
-    dataset: { rows: "121 terms", fields: 13, source: "Real" },
-    shows: ["Span marks", "Open ends", "Labels inside spans"],
+    dataset: { rows: "121 terms", source: "Real" },
     icon: GanttChart,
     data: "/datasets/scotus.csv",
     savedData: scotusTimelineDashboard,
@@ -1286,8 +1109,7 @@ export const examples: ExampleData[] = [
     title: "Five tech stocks, 2000 to 2010, as horizon bands",
     description:
       "A horizon chart: each stock's growth since 2000 folded into three stacked bands per row, gains in blue and losses mirrored upward in red, so five decades-long swings fit in a few rows.",
-    dataset: { rows: "560 months", fields: 4, source: "Real" },
-    shows: ["Horizon marks", "Baselines from a first value", "Mirrored losses"],
+    dataset: { rows: "560 months", source: "Real" },
     icon: AlignStartVertical,
     data: "/datasets/tech-stocks.csv",
     savedData: stocksHorizonDashboard,
@@ -1297,8 +1119,7 @@ export const examples: ExampleData[] = [
     title: "Carbon dioxide per person, 2020",
     description:
       "A beeswarm per region: every economy as a dot sized by population and colored by income group, pushed off the line just far enough to clear its neighbors along a shared log scale.",
-    dataset: { rows: "203 economies", fields: 6, source: "Real" },
-    shows: ["Swarmed dot rows", "Log scale", "Sized and colored points"],
+    dataset: { rows: "203 economies", source: "Real" },
     icon: Bug,
     data: "/datasets/co2-per-capita.csv",
     savedData: co2SwarmDashboard,
@@ -1308,8 +1129,7 @@ export const examples: ExampleData[] = [
     title: "Who survived the Titanic, by class",
     description:
       "A mosaic plot: columns sized by each class's share of passengers through a per-repeat calculation, each stacking the shares who survived and died, so area reads as people and filters resize the columns.",
-    dataset: { rows: "1,309 passengers", fields: 8, source: "Real" },
-    shows: ["Weighted repeats", "Normalized stacks", "Label values"],
+    dataset: { rows: "1,309 passengers", source: "Real" },
     icon: Columns3,
     data: "/datasets/titanic.csv",
     savedData: titanicMosaicDashboard,
@@ -1319,8 +1139,7 @@ export const examples: ExampleData[] = [
     title: "Richer countries live longer, as a scatter",
     description:
       "The income and life composition rebuilt as an ordinary scatter: 197 economies on a log income axis, circles sized by population and colored by region, with a dozen countries labeled by Country-keyed callouts in Notes.",
-    dataset: { rows: "197 economies", fields: 7, source: "Real" },
-    shows: ["Log x axis", "Bubble size", "Record callouts"],
+    dataset: { rows: "197 economies", source: "Real" },
     icon: CircleDot,
     data: "/datasets/gapminder-2023.csv",
     savedData: incomeLifeScatterDashboard,
@@ -1331,8 +1150,7 @@ export const examples: ExampleData[] = [
     title: "What Americans die from, and what the news covers, as bars",
     description:
       "The media and deaths composition rebuilt as an ordinary 100% bar chart: each source sums its counts and splits them by cause, so every column is a share of its own total. Alt-click a segment for the source's denominator.",
-    dataset: { rows: "60 source-cause counts", fields: 5, source: "Real" },
-    shows: ["100% series bars", "Summed groups", "Per-source denominators"],
+    dataset: { rows: "60 source-cause counts", source: "Real" },
     icon: Columns3,
     data: "/datasets/media-deaths.csv",
     savedData: mediaDeathsBarDashboard,
@@ -1343,8 +1161,7 @@ export const examples: ExampleData[] = [
     title: "Income and expenditure of 150 families, as bars",
     description:
       "Du Bois's 1900 plate as an ordinary 100% bar chart: one column per income class in its own order, each class's spending split by category as shares of its total. The traces list the 33 class shares, the data the plate was drawn from.",
-    dataset: { rows: "33 class shares", fields: 5, source: "Real" },
-    shows: ["100% series bars", "Data order", "Shared category colors"],
+    dataset: { rows: "33 class shares", source: "Real" },
     icon: Columns3,
     data: "/datasets/du-bois-income.csv",
     savedData: duBoisIncomeBarDashboard,
@@ -1355,8 +1172,7 @@ export const examples: ExampleData[] = [
     title: "Unemployed Americans by industry, as stacked areas",
     description:
       "The unemployment streamgraph as an ordinary line chart: fourteen industries' unemployed summed per month and stacked from zero, so the top edge is the national total and each band is one industry. Pick an industry to see it alone.",
-    dataset: { rows: "1,708 months", fields: 5, source: "Real" },
-    shows: ["Stacked areas", "Monthly sums", "Split by industry"],
+    dataset: { rows: "1,708 months", source: "Real" },
     icon: Layers,
     data: "/datasets/unemployment-industries.csv",
     savedData: unemploymentAreaDashboard,
@@ -1370,8 +1186,7 @@ export const examples: ExampleData[] = [
     title: "Driving shifts into reverse, as a connected scatter",
     description:
       "Miles driven against the price of gas, 1956 to 2010, as an ordinary scatter with Connect points ordered by Year. The path doubles back whenever driving fell, and a filtered-out year breaks it instead of being skipped.",
-    dataset: { rows: "55 years", fields: 4, source: "Real" },
-    shows: ["Connected points", "Order by a field", "Record callouts"],
+    dataset: { rows: "55 years", source: "Real" },
     icon: Spline,
     data: "/datasets/driving.csv",
     savedData: drivingScatterDashboard,
@@ -1382,12 +1197,7 @@ export const examples: ExampleData[] = [
     title: "Central government tax revenue, as a slope scatter",
     description:
       "Each OECD country's two readings joined by Year into a slope, named at both ends, and colored by whether its share rose or fell. Pick a direction to see only those countries.",
-    dataset: { rows: "68 readings", fields: 6, source: "Real" },
-    shows: [
-      "One path per country",
-      "Labels at both ends",
-      "Color by direction",
-    ],
+    dataset: { rows: "68 readings", source: "Real" },
     icon: TrendingUp,
     data: "/datasets/tax-slope.csv",
     savedData: taxSlopeScatterDashboard,
@@ -1398,8 +1208,7 @@ export const examples: ExampleData[] = [
     title: "What makes life meaningful, by party, as dumbbells",
     description:
       "Each topic's two party shares on one percentage scale, joined into a dumbbell by connecting points per Topic. Connected points sit at the center of their row instead of jittering.",
-    dataset: { rows: "14 topic-party shares", fields: 4, source: "Real" },
-    shows: ["Paired dots", "Categorical rows", "Color by party"],
+    dataset: { rows: "14 topic-party shares", source: "Real" },
     icon: Dumbbell,
     data: "/datasets/pew-meaning.csv",
     savedData: pewMeaningScatterDashboard,
@@ -1410,8 +1219,7 @@ export const examples: ExampleData[] = [
     title: "The changing nature of middle-class jobs, as slope panels",
     description:
       "Every occupation's jobs per 1,000 from 1980 to 2012 as a connected path, one panel per occupation group, colored through a diverging scale from mostly men to mostly women.",
-    dataset: { rows: "134 occupation-years", fields: 8, source: "Synthetic" },
-    shows: ["One path per occupation", "Facets", "Numerical color"],
+    dataset: { rows: "134 occupation-years", source: "Synthetic" },
     icon: TrendingUp,
     data: "/datasets/middle-class-jobs.csv",
     savedData: middleClassJobsScatterDashboard,
@@ -1422,12 +1230,7 @@ export const examples: ExampleData[] = [
     title: "Inflation and growth forecasts, as line charts with intervals",
     description:
       "The forecast fan as two ordinary line charts, one per measure through a chart-local filter. Each draws the central path and four supplied percentile ranges as Interval notes; the bounds widen the y axis, and the Notes list says how many rows each ribbon reads.",
-    dataset: { rows: "104 quarter-measures", fields: 13, source: "Synthetic" },
-    shows: [
-      "Supplied intervals",
-      "Chart-local filters",
-      "Bounds in the domain",
-    ],
+    dataset: { rows: "104 quarter-measures", source: "Synthetic" },
     icon: AreaChart,
     data: "/datasets/inflation-fan.csv",
     savedData: fanLineDashboard,
@@ -1438,8 +1241,7 @@ export const examples: ExampleData[] = [
     title: "Six years of messages, as a heatmap",
     description:
       "Twelve correspondents by month, 2019 to 2024, in an ordinary heatmap that bins the Date column by month: all 72 months show, a quiet month stays an empty cell, and color follows the square root of each count so light months still read. Click a cell for that month's messages.",
-    dataset: { rows: "10,376 messages", fields: 5, source: "Synthetic" },
-    shows: ["Monthly date bins", "Square-root color", "Date-range selection"],
+    dataset: { rows: "10,376 messages", source: "Synthetic" },
     icon: LayoutTemplate,
     data: "/datasets/message-log.csv",
     savedData: messageHeatmapDashboard,
@@ -1450,8 +1252,7 @@ export const examples: ExampleData[] = [
     title: "Measles before and after the vaccine, as a heatmap",
     description:
       "All 51 states and 85 years in an ordinary heatmap, states in the publisher's order and years in sequence. Color runs on fixed ends with a square root, so a state-year keeps its color through filters; years a state did not report read as cells without a valid value.",
-    dataset: { rows: "4,335 state-years", fields: 6, source: "Real" },
-    shows: ["51 × 85 cells", "Data order", "Fixed color ends"],
+    dataset: { rows: "4,335 state-years", source: "Real" },
     icon: Grid3x3,
     data: "/datasets/measles.csv",
     savedData: measlesHeatmapDashboard,
@@ -1462,8 +1263,7 @@ export const examples: ExampleData[] = [
     title: "How each state voted, as a heatmap",
     description:
       "Fifty-one states by eleven elections, colored by the Democratic margin on a fixed signed scale from −40 to +40, so a margin keeps its color when you filter to a region or a winner. The tile map stays in the composed version.",
-    dataset: { rows: "561 state-elections", fields: 8, source: "Real" },
-    shows: ["Diverging fixed scale", "Average margin", "51 × 11 cells"],
+    dataset: { rows: "561 state-elections", source: "Real" },
     icon: Vote,
     data: "/datasets/elections.csv",
     savedData: electionsHeatmapDashboard,
@@ -1474,8 +1274,7 @@ export const examples: ExampleData[] = [
     title: "Which filter emptied the order book?",
     description:
       "A Home selection in one chart and an Outdoors workspace filter rule each other out, so no orders remain. Recover rows shows the exact orders each removal brings back before you apply it.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Recover rows", "Workspace filters", "Click to filter"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: ShoppingCart,
     data: "/datasets/shop-operations.csv",
     savedData: emptySelectionDashboard,
@@ -1485,8 +1284,7 @@ export const examples: ExampleData[] = [
     title: "Which Rows filter emptied the table?",
     description:
       "Outdoors orders in Rows, filtered to the Store channel and searched for Wholesale. The filter and the search rule each other out. Recover rows shows what clearing each one brings back.",
-    dataset: { rows: "500 orders", fields: 15, source: "Synthetic" },
-    shows: ["Recover rows", "Rows search", "Rows filters"],
+    dataset: { rows: "500 orders", source: "Synthetic" },
     icon: ShoppingCart,
     data: "/datasets/shop-operations.csv",
     savedData: emptyRowsDashboard,

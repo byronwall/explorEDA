@@ -12,49 +12,49 @@ const samples = [
   {
     id: "penguins",
     label: "Palmer penguins",
-    detail: "344 rows",
+    detail: "CSV",
     url: "/datasets/palmer-penguins.csv",
   },
   {
     id: "wine",
     label: "Red wine quality",
-    detail: "1,599 rows",
+    detail: "CSV",
     url: "/datasets/wine-quality-red.csv",
   },
   {
     id: "orders",
     label: "Shop orders",
-    detail: "500 rows",
+    detail: "CSV",
     url: "/datasets/shop-operations.csv",
   },
   {
     id: "inventory",
     label: "Store inventory",
-    detail: "240 rows, TSV",
+    detail: "TSV",
     url: "/datasets/store-inventory.tsv",
   },
   {
     id: "events",
     label: "App events",
-    detail: "300 rows, JSON Lines",
+    detail: "JSON Lines",
     url: "/datasets/app-events.ndjson",
   },
   {
     id: "sales",
     label: "Regional sales",
-    detail: "3 sheets, Excel",
+    detail: "Excel",
     url: "/datasets/regional-sales.xlsx",
   },
   {
     id: "trips",
     label: "Bike trips",
-    detail: "5,000 rows, Parquet",
+    detail: "Parquet",
     url: "/datasets/bike-trips.parquet",
   },
   {
     id: "weather",
     label: "Weather stations",
-    detail: "2,016 rows, Feather",
+    detail: "Feather",
     url: "/datasets/weather-stations.feather",
   },
 ];
@@ -96,9 +96,7 @@ export function SampleDataButtons({
 
   return (
     <div className="mt-5">
-      <p className="text-sm text-muted-foreground">
-        No file handy? Open one of these:
-      </p>
+      <p className="text-sm text-muted-foreground">Or open a sample:</p>
       <ul className="mt-1.5 grid gap-x-6 sm:grid-cols-2">
         {samples.map((sample) => (
           <li key={sample.id}>

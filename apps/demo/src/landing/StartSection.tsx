@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, FileJson } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { WORKFLOWS } from "./workflows";
@@ -40,8 +40,7 @@ export function StartSection({
             Open your own data
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Your file stays in this browser. CSV, TSV, JSON, JSON Lines, Excel,
-            Parquet, and Arrow all open the same workspace.
+            Your file stays in this browser.
           </p>
           <div className="mt-5">{upload}</div>
           {samples}
@@ -52,7 +51,6 @@ export function StartSection({
               onClick={() => dialog.current?.showModal()}
               className="inline-flex items-center gap-1 rounded-sm font-medium text-site-accent transition-colors duration-150 hover:text-site-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <FileJson aria-hidden="true" className="size-3.5" />
               Reopen it from JSON
             </button>
           </p>
@@ -77,54 +75,40 @@ export function StartSection({
           >
             Run it where your data lives
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            The same workspace runs on your computer, on a server for your team,
-            and inside your own app.
-          </p>
-          <ul
-            id="workflows"
-            className="mt-5 divide-y divide-border border-y border-border"
-          >
-            {WORKFLOWS.map(
-              ({ title, where, body, command, to, icon: Icon }) => (
-                <li
-                  key={title}
-                  className="group relative grid grid-cols-[1.25rem_minmax(0,1fr)_1rem] gap-x-3 rounded-sm py-3.5 text-site-ink transition-colors duration-150 hover:text-site-accent has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
-                >
-                  <Icon aria-hidden="true" className="mt-0.5 size-5" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <h3 className="font-semibold">
-                        <Link
-                          to={to}
-                          className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-                        >
-                          {title}
-                        </Link>
-                      </h3>
-                      <span className="text-xs text-muted-foreground">
-                        {where}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                      {body}
-                      {command && (
-                        <>
-                          {" "}
-                          <code className="whitespace-nowrap rounded bg-muted px-1 py-px font-mono text-xs text-foreground">
-                            {command}
-                          </code>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="mt-1 size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  />
-                </li>
-              )
-            )}
+          <ul id="workflows" className="mt-1.5 divide-y divide-border">
+            {WORKFLOWS.map(({ title, body, command, to, icon: Icon }) => (
+              <li
+                key={title}
+                className="group relative grid grid-cols-[1.25rem_minmax(0,1fr)_1rem] gap-x-3 rounded-sm py-3.5 text-site-ink transition-colors duration-150 hover:text-site-accent has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+              >
+                <Icon aria-hidden="true" className="mt-0.5 size-5" />
+                <div className="min-w-0">
+                  <h3 className="font-semibold">
+                    <Link
+                      to={to}
+                      className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+                    >
+                      {title}
+                    </Link>
+                  </h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                    {body}
+                    {command && (
+                      <>
+                        {" "}
+                        <code className="whitespace-nowrap rounded bg-muted px-1 py-px font-mono text-xs text-foreground">
+                          {command}
+                        </code>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="mt-1 size-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                />
+              </li>
+            ))}
           </ul>
         </div>
       </div>

@@ -155,11 +155,6 @@ export function ProjectQueryPanel({
             disabled={readOnly}
           />
         )}
-        <p className="text-xs text-muted-foreground">
-          Rows are {query.frameLabel} ·{" "}
-          {evaluation.counts.output.toLocaleString()}
-          {pending ? " · updating" : ""}
-        </p>
         {canOpen && (
           <ActionTooltip content="Opens an independent copy of this query in a new view, so you can change it without affecting views that use this one.">
             <Button size="sm" variant="outline" onClick={openCopy}>

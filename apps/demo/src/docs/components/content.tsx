@@ -305,7 +305,7 @@ export const mdxComponents: MDXComponents = {
     </div>
   ),
   th: ({ children }) => (
-    <th className="border-b border-border bg-muted/50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-foreground/70">
+    <th className="border-b border-border bg-muted/50 px-3 py-2 text-left text-xs font-semibold text-foreground/70">
       {children}
     </th>
   ),
