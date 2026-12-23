@@ -145,7 +145,7 @@ export function OnThisPage({ entries }: { entries: readonly TocEntry[] }) {
   }
   return (
     <nav aria-label="On this page">
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-foreground/70">
+      <p className="mb-3 text-xs font-semibold text-foreground/70">
         On this page
       </p>
       <TocList entries={entries} active={active} />

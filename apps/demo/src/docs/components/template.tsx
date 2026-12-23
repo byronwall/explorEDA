@@ -12,9 +12,7 @@ import { DocsLink, Heading } from "./content";
 function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 px-4 py-3.5">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-foreground/70">
-        {label}
-      </dt>
+      <dt className="text-xs font-semibold text-foreground/70">{label}</dt>
       <dd className="mt-1.5 text-sm leading-6 text-foreground/85">
         {children}
       </dd>

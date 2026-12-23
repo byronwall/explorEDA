@@ -56,7 +56,7 @@ export function ChartTypeList() {
     <div className="mt-5 space-y-6">
       {groups.map(({ group, pages }) => (
         <section key={group} aria-label={GROUP_LABELS[group]}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-foreground/70">
+          <p className="text-xs font-semibold text-foreground/70">
             {GROUP_LABELS[group]}
           </p>
           <div

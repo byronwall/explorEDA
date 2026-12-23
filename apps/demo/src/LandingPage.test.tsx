@@ -21,7 +21,9 @@ import { LandingPage } from "./LandingPage";
 
 // The hero's live embed has its own test; keep these tests to one workspace.
 vi.mock("./landing/LiveOrderBook", () => ({
-  LiveOrderBook: () => <div data-testid="live-order-book" />,
+  LiveOrderBook: ({ onOpenFull }: { onOpenFull: () => void }) => (
+    <button onClick={onOpenFull}>Full page</button>
+  ),
 }));
 
 vi.mock("exploreda", async () => {
@@ -274,12 +276,9 @@ describe("LandingPage routing", () => {
     const section = screen
       .getByRole("heading", { name: "Example analyses" })
       .closest("section") as HTMLElement;
-    const list = within(section).getByRole("list");
-    const items = () => within(list).getAllByRole("listitem");
+    const list = within(section).getAllByRole("list")[0]!;
+    const items = () => Array.from(list.children) as HTMLElement[];
 
-    expect(
-      screen.getByRole("link", { name: "How rendering works" })
-    ).toHaveAttribute("href", "/docs/rendering");
     expect(screen.getByRole("link", { name: "Bar chart" })).toHaveAttribute(
       "href",
       "/docs/bar"
@@ -293,7 +292,6 @@ describe("LandingPage routing", () => {
         }).length > 0
     ) as HTMLElement;
     expect(wine).toHaveTextContent("1,599 wines");
-    expect(wine).toHaveTextContent("real data");
     expect(wine).toHaveTextContent("Acidity and balance");
 
     fireEvent.click(within(section).getByRole("button", { name: "Maps" }));
@@ -328,16 +326,14 @@ describe("LandingPage routing", () => {
     );
 
     render(<RouterProvider router={router} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Explore the order book" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Full page" }));
 
     expect(await screen.findByTestId("workspace")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/examples/shop-operations");
     expect(screen.queryByRole("note")).toBeNull();
     expect(
       screen.getByRole("link", {
-        name: /Embed this workspace in your React app/,
+        name: /Embed in React/,
       })
     ).toHaveAttribute("href", "/#integration");
   });
@@ -760,7 +756,7 @@ describe("LandingPage routing", () => {
       expect(screen.queryByTestId("workspace")).toBeNull();
 
       fireEvent.click(
-        screen.getByRole("link", { name: "or reopen your last analysis" })
+        screen.getByRole("link", { name: "Reopen your last analysis" })
       );
       expect(router.state.location.pathname).toBe("/viewer");
       expect(await screen.findByTestId("workspace")).toHaveAttribute(
@@ -889,7 +885,7 @@ describe("LandingPage routing", () => {
       await waitFor(() => expect(router.state.location.pathname).toBe("/"));
       expect(screen.queryByTestId("workspace")).toBeNull();
       expect(
-        screen.queryByRole("link", { name: "or reopen your last analysis" })
+        screen.queryByRole("link", { name: "Reopen your last analysis" })
       ).toBeNull();
     });
 

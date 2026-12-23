@@ -230,7 +230,7 @@ const WIDE_COLUMNS =
   "grid grid-cols-[minmax(0,2fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_2.75rem_2.75rem_2.75rem_8.5rem] items-baseline gap-x-3";
 
 const STATE_BADGE =
-  "shrink-0 rounded px-1 text-[9.5px] font-semibold uppercase leading-4 tracking-wide";
+  "shrink-0 rounded px-1 text-[9.5px] font-semibold leading-4";
 
 function StateBadge({ state }: { state: TimelineState }) {
   const note = STATE_NOTES[state];
@@ -592,7 +592,7 @@ function BundleHeader({
               {title}
               <span className="truncate text-muted-foreground">{viewText}</span>
               <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
                   Net
                 </span>
                 {first ? (
@@ -629,9 +629,7 @@ function BundleHeader({
               </span>
               <span className="flex items-baseline gap-2 pl-5 text-[11px] leading-4 text-muted-foreground">
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide">
-                    Net
-                  </span>
+                  <span className="mr-1 text-[10px] font-semibold">Net</span>
                   <span className="font-mono">{netDetail}</span>
                 </span>
                 <span className="max-w-[45%] shrink-0 truncate">
@@ -670,7 +668,7 @@ function DayHeading({
         previewing={false}
         station="none"
       />
-      <span className="py-1 pl-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="py-1 pl-1 text-[10px] font-semibold text-muted-foreground">
         {label}
       </span>
     </li>
@@ -683,7 +681,7 @@ function WideHeader({ laneCount }: { laneCount: number }) {
       aria-hidden="true"
       className={cn(
         WIDE_COLUMNS,
-        "sticky top-0 z-[1] border-b border-border bg-popover py-1.5 pr-3 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+        "sticky top-0 z-[1] border-b border-border bg-popover py-1.5 pr-3 text-[10px] font-semibold text-muted-foreground"
       )}
       style={{ paddingLeft: laneX(laneCount - 1) + RAIL_PAD + 4 }}
     >
