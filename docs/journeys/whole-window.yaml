@@ -1,0 +1,1589 @@
+title: explorEDA's whole window, for a normal and a power user
+about: >-
+  What is on screen together in one workspace (the order book example), what each part marks when something is picked,
+  what each gesture does to the same object in each part, and six jobs walked by two people. Every viewport fact was
+  seen in the running app at 1440x900 on 2026-12-22. Odds are estimates.
+verbs: [Click, Drag, Press, Read, Scroll, Hover, Right-click, Choose]
+groups:
+  frame: Frame
+  charts: Charts on the canvas
+  panels: Panels and drawers
+  menus: Menus and dialogs
+
+surfaces:
+  view_tabs:
+    title: View tabs and toolbar
+    group: frame
+    global: true
+    files:
+      [
+        apps/demo/src/SavedViewTabs.tsx,
+        apps/demo/src/SavedViewsWorkspace.tsx,
+        packages/explorEDA/src/components/PlotManager.tsx,
+        packages/explorEDA/src/components/plot/ChartCreationButtons.tsx,
+      ]
+    controls: [Add chart, Undo, Redo, Export analysis]
+  filter_bar:
+    title: Filter bar
+    group: frame
+    global: true
+    files:
+      [
+        packages/explorEDA/src/components/ActiveFilterStatus.tsx,
+        packages/explorEDA/src/components/WorkspaceFilterEditor.tsx,
+        packages/explorEDA/src/components/recovery/RecoverRows.tsx,
+      ]
+    controls: [Recover rows]
+  cards:
+    {
+      title: Metric cards,
+      group: charts,
+      files:
+        [packages/explorEDA/src/components/charts/MetricCard/MetricCard.tsx],
+    }
+  scatter:
+    title: Scatter with its color legend
+    group: charts
+    files:
+      [
+        packages/explorEDA/src/components/charts/ScatterPlot/ScatterPlot.tsx,
+        packages/explorEDA/src/components/charts/ScatterPlot/ScatterSvg.tsx,
+      ]
+  row_charts:
+    {
+      title: Row charts,
+      group: charts,
+      files:
+        [
+          packages/explorEDA/src/components/charts/RowChart/RowChart.tsx,
+          packages/explorEDA/src/components/PlotChartPanel.tsx,
+        ],
+    }
+  bar_charts:
+    {
+      title: Histogram and column chart,
+      group: charts,
+      files:
+        [
+          packages/explorEDA/src/components/charts/BarChart/BarChart.tsx,
+          packages/explorEDA/src/components/charts/BaseChart.tsx,
+        ],
+    }
+  box:
+    {
+      title: Box plot,
+      group: charts,
+      files: [packages/explorEDA/src/components/charts/BoxPlot/BoxPlot.tsx],
+    }
+  heatmap:
+    {
+      title: Heatmap,
+      group: charts,
+      files:
+        [
+          packages/explorEDA/src/components/charts/Heatmap/Heatmap.tsx,
+          packages/explorEDA/src/components/charts/Heatmap/heatmapPlan.ts,
+        ],
+    }
+  sankey:
+    {
+      title: Sankey,
+      group: charts,
+      files:
+        [
+          packages/explorEDA/src/components/charts/Sankey/SankeyChart.tsx,
+          packages/explorEDA/src/components/charts/Sankey/sankeyPlan.ts,
+        ],
+    }
+  orders:
+    {
+      title: Orders table,
+      group: charts,
+      files:
+        [
+          packages/explorEDA/src/components/charts/DataTable/DataTable.tsx,
+          packages/explorEDA/src/components/charts/DataTable/DataTableContextMenu.tsx,
+          packages/explorEDA/src/components/charts/DataTable/DataTableHeader.tsx,
+        ],
+    }
+  sales_view:
+    {
+      title: Sales mix view,
+      group: charts,
+      files: [apps/demo/src/demos/dashboardSettings.ts],
+    }
+  calendar_view:
+    {
+      title: Calendar view,
+      group: charts,
+      files: [apps/demo/src/demos/dashboardSettings.ts],
+    }
+  field_list:
+    {
+      title: Field list,
+      group: panels,
+      files:
+        [
+          packages/explorEDA/src/components/FieldList/FieldList.tsx,
+          packages/explorEDA/src/components/FieldList/FieldListRow.tsx,
+        ],
+    }
+  history_panel:
+    {
+      title: History,
+      group: panels,
+      files: [apps/demo/src/HistoryTimeline.tsx],
+    }
+  rows_drawer:
+    {
+      title: Rows drawer,
+      group: panels,
+      files:
+        [
+          packages/explorEDA/src/components/RowsPeek.tsx,
+          packages/explorEDA/src/components/RowsView.tsx,
+        ],
+    }
+  chart_details:
+    {
+      title: Chart details,
+      group: panels,
+      files:
+        [
+          packages/explorEDA/src/components/PlotChartPanel.tsx,
+          packages/explorEDA/src/components/ChartSettingsContent.tsx,
+        ],
+    }
+  trace:
+    {
+      title: Trace inspector,
+      group: panels,
+      files:
+        [
+          packages/explorEDA/src/components/charts/ChartTraceControl.tsx,
+          packages/explorEDA/src/components/charts/ChartTraceDetails.tsx,
+        ],
+    }
+  mark_menu:
+    {
+      title: Menu on a chart mark,
+      group: menus,
+      files:
+        [packages/explorEDA/src/components/charts/export/ChartImageMenu.tsx],
+      controls: [Copy image, Download image],
+    }
+  cell_menu:
+    {
+      title: Menu on a table cell,
+      group: menus,
+      files:
+        [
+          packages/explorEDA/src/components/charts/DataTable/DataTableContextMenu.tsx,
+        ],
+      controls: [Only rows with this value, Copy value],
+    }
+  add_chart:
+    {
+      title: Add a chart,
+      group: menus,
+      files: [packages/explorEDA/src/components/plot/AddChartDialog.tsx],
+      controls: [Add chart],
+    }
+  delete_dialog:
+    {
+      title: Delete chart question,
+      group: menus,
+      files: [packages/explorEDA/src/components/PlotChartPanel.tsx],
+      controls: [Delete],
+    }
+  filter_editor:
+    {
+      title: Workspace filter editor,
+      group: menus,
+      files:
+        [
+          packages/explorEDA/src/components/WorkspaceFilterEditor.tsx,
+          packages/explorEDA/src/components/charts/DataTable/components/ColumnFilter.tsx,
+        ],
+      controls: [Clear filter],
+    }
+
+transitions:
+  - { from: view_tabs, to: rows_drawer, label: Rows }
+  - { from: view_tabs, to: field_list, label: Fields }
+  - { from: view_tabs, to: history_panel, label: History }
+  - { from: view_tabs, to: add_chart, label: Add chart }
+  - { from: view_tabs, to: sales_view, label: a view tab }
+  - { from: view_tabs, to: calendar_view, label: a view tab }
+  - { from: view_tabs, to: row_charts, label: a view tab }
+  - { from: view_tabs, to: scatter, label: a view tab }
+  - { from: filter_bar, to: filter_editor, label: Filter }
+  - { from: scatter, to: cards, label: a drag across points }
+  - { from: scatter, to: rows_drawer, label: Press R }
+  - { from: row_charts, to: cards, label: a bar }
+  - { from: cards, to: row_charts, label: a bar }
+  - { from: row_charts, to: mark_menu, label: Right-click a bar }
+  - { from: row_charts, to: chart_details, label: "Open details" }
+  - { from: row_charts, to: trace, label: Alt-click a bar }
+  - { from: row_charts, to: delete_dialog, label: Delete chart }
+  - { from: orders, to: cell_menu, label: Right-click a cell }
+  - { from: sankey, to: heatmap, label: a node }
+  - { from: sankey, to: orders, label: a node }
+  - { from: scatter, to: sankey, label: a scroll down }
+  - { from: scatter, to: orders, label: a scroll down }
+
+viewport:
+  window: 1440x900
+  panes:
+    tabs: { title: Tabs and toolbar, at: top }
+    cards: { title: Metric cards, at: main }
+    scatter: { title: Scatter, at: main }
+    rowc: { title: Row charts, at: main }
+    barc: { title: Histogram and columns, at: main }
+    box: { title: Box plot, at: main }
+    view: { title: Another view or the lower charts, at: main }
+    heat: { title: Heatmap, at: main }
+    flow: { title: Sankey, at: main }
+    table: { title: Orders table, at: main }
+    side: { title: Side panel, at: right }
+    bar: { title: Filter bar, at: bottom }
+    over: { title: Drawer or window, at: over }
+    menu: { title: Menu, at: over }
+  states:
+    book:
+      title: Order book
+      shows:
+        {
+          tabs: view_tabs,
+          cards: cards,
+          scatter: scatter,
+          rowc: row_charts,
+          barc: bar_charts,
+          box: box,
+          bar: filter_bar,
+        }
+      pick: null
+      shot: shots/whole-window/book.jpg
+    home:
+      title: Category picked in the row chart
+      from: book
+      pick: Home
+      about:
+        {
+          tabs: null,
+          cards: null,
+          scatter: Home,
+          rowc: Home,
+          barc: null,
+          box: Home,
+          bar: Home,
+        }
+      note: The cards say 168 of 500 rows and not which. Histogram and columns draw the share in front of a pale total.
+      shot: shots/whole-window/home.jpg
+    two_picks:
+      title: Home in the row chart, Outdoors in the legend
+      from: home
+      pick: Outdoors
+      about:
+        {
+          tabs: null,
+          cards: null,
+          scatter: Outdoors,
+          rowc: Home,
+          barc: null,
+          box: null,
+          bar: Home and Outdoors,
+        }
+      note: Each chart keeps its own filter on Category, so no row passes both. The filter bar offers Recover rows.
+      shot: shots/whole-window/two_picks.jpg
+    range:
+      title: Two far orders boxed in the scatter
+      from: book
+      pick: two orders
+      about:
+        {
+          tabs: null,
+          cards: two orders,
+          scatter: two orders,
+          rowc: null,
+          barc: null,
+          box: null,
+          bar: two orders,
+        }
+      note: The filter bar names the pick as a revenue and a margin range.
+      shot: shots/whole-window/range.jpg
+    copied:
+      title: The filtered chart, copied with D
+      from: home
+      note: The copy has the same filter. Each of the two row charts now hides the other categories in the other one.
+      shot: shots/whole-window/copied.jpg
+    low:
+      title: Order book, scrolled down
+      from: book
+      shows:
+        {
+          cards: null,
+          scatter: null,
+          rowc: null,
+          box: null,
+          heat: heatmap,
+          flow: sankey,
+          table: orders,
+        }
+      shot: shots/whole-window/book_low.jpg
+    home_low:
+      title: Category picked, scrolled down
+      from: low
+      pick: Home
+      about:
+        {
+          tabs: null,
+          barc: null,
+          heat: Home,
+          flow: Home,
+          table: Home,
+          bar: Home,
+        }
+      shot: shots/whole-window/home_low.jpg
+    sales:
+      title: Sales mix, after a pick in Order book
+      from: book
+      shows:
+        {
+          cards: null,
+          scatter: null,
+          rowc: null,
+          barc: null,
+          box: null,
+          view: sales_view,
+        }
+      note: The pick stays with Order book. Nothing here says that Order book is filtered.
+      shot: shots/whole-window/sales.jpg
+    calendar:
+      title: Calendar, after a pick in Order book
+      from: book
+      shows:
+        {
+          cards: null,
+          scatter: null,
+          rowc: null,
+          barc: null,
+          box: null,
+          view: calendar_view,
+        }
+      shot: shots/whole-window/calendar.jpg
+    fields:
+      title: Field list open
+      from: home
+      shows: { side: field_list }
+      about: { side: Home }
+      note: The panel covers the right 440 px, with the Sales channels chart and two of the four view tabs.
+      shot: shots/whole-window/fields.jpg
+    history:
+      title: History open
+      from: home
+      shows: { side: history_panel }
+      about: { side: Home }
+      shot: shots/whole-window/history.jpg
+    preview:
+      title: An older step on show
+      from: book
+      note: A banner says the charts are read-only and offers Return to present.
+      shot: shots/whole-window/preview.jpg
+    rows:
+      title: Rows drawer over a pick
+      from: home
+      shows: { over: rows_drawer }
+      about: { over: Home }
+      shot: shots/whole-window/rows.jpg
+    rows_only:
+      title: Rows drawer with its own filter
+      from: book
+      shows: { over: rows_drawer }
+      pick: Home
+      about:
+        {
+          tabs: null,
+          cards: null,
+          scatter: null,
+          rowc: null,
+          barc: null,
+          box: null,
+          bar: null,
+          over: Home,
+        }
+      note: The drawer says 168 rows and, beside it, Showing 500 of 500 rows. No chart changes. The filter bar hides the filter when the drawer closes, and the drawer opens with it again.
+      shot: shots/whole-window/rows_only.jpg
+    rows_menu:
+      title: Menu on a cell of the Rows drawer
+      from: book
+      shows: { over: rows_drawer, menu: cell_menu }
+      shot: shots/whole-window/rows_menu.jpg
+    details:
+      title: Chart details
+      from: home
+      shows: { over: chart_details }
+      about: { over: Home }
+      shot: shots/whole-window/details.jpg
+    mark_menu:
+      title: Menu on a bar
+      from: book
+      shows: { menu: mark_menu }
+      shot: shots/whole-window/mark_menu.jpg
+    cell_menu:
+      title: Menu on a table cell
+      from: low
+      shows: { menu: cell_menu }
+      shot: shots/whole-window/cell_menu.jpg
+    trace:
+      title: Trace of a bar
+      from: book
+      shows: { over: trace }
+      shot: shots/whole-window/trace.jpg
+    add:
+      title: Add a chart
+      from: book
+      shows: { over: add_chart }
+      shot: shots/whole-window/add_chart.jpg
+    workspace_filter:
+      title: Workspace filter editor
+      from: book
+      shows: { over: filter_editor }
+      pick: Home
+      about:
+        {
+          tabs: null,
+          cards: null,
+          scatter: Home,
+          rowc: Home,
+          barc: null,
+          box: Home,
+          bar: Home,
+          over: Home,
+        }
+      note: The editor says "Filters all charts and rows". The other views keep all 500 rows.
+      shot: shots/whole-window/workspace_filter.jpg
+  actions:
+    # A category, wherever it is drawn.
+    - {
+        in: row_charts,
+        when: [book],
+        object: a category,
+        do: click,
+        does: Filters every chart in the view to it,
+        to: home,
+        back: the same click,
+      }
+    - {
+        in: scatter,
+        when: [book],
+        object: a category,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: box,
+        when: [book],
+        object: a category,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: sankey,
+        when: [low],
+        object: a category,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: row_charts,
+        when: [fields],
+        object: a category,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+        note: Seen with the field list open and nothing picked.,
+      }
+    - { in: orders, object: a category, do: click, does: nothing }
+    - { in: field_list, object: a category, do: click, does: nothing }
+    - { in: rows_drawer, object: a category, do: click, does: nothing }
+    - { in: row_charts, object: a category, do: double-click, does: nothing }
+    - { in: scatter, object: a category, do: double-click, does: nothing }
+    - { in: box, object: a category, do: double-click, does: nothing }
+    - { in: sankey, object: a category, do: double-click, does: nothing }
+    - { in: orders, object: a category, do: double-click, does: nothing }
+    - { in: rows_drawer, object: a category, do: double-click, does: nothing }
+    - {
+        in: row_charts,
+        when: [fields],
+        object: a category,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: row_charts,
+        when: [fields],
+        object: a category,
+        do: alt-click,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: row_charts,
+        when: [book],
+        object: a category,
+        do: right-click,
+        does: Opens a menu with image export only,
+        to: mark_menu,
+        back: Esc,
+        hint: false,
+        cite: "packages/explorEDA/src/components/PlotChartPanel.tsx::onPanelContextMenu",
+      }
+    - {
+        in: scatter,
+        when: [book],
+        object: a category,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: box,
+        when: [book],
+        object: a category,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: sankey,
+        when: [low],
+        object: a category,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: orders,
+        when: [low],
+        object: a category,
+        do: right-click,
+        does: "Opens a menu with Only rows with this value, copy and sort",
+        to: cell_menu,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: rows_drawer,
+        to: rows_menu,
+        object: a category,
+        do: right-click,
+        does: "Opens a menu with Only rows with this value, copy and sort",
+        back: Esc,
+        hint: false,
+      }
+    - { in: field_list, object: a category, do: right-click, does: nothing }
+    - {
+        in: row_charts,
+        object: a category,
+        do: alt-click,
+        does: Shows where it comes from,
+        to: trace,
+        back: Esc,
+        hint: false,
+        when: [book],
+      }
+    - {
+        in: scatter,
+        object: a category,
+        do: alt-click,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
+        when: [book],
+      }
+    - {
+        in: box,
+        object: a category,
+        do: alt-click,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
+        when: [book],
+      }
+    - {
+        in: sankey,
+        object: a category,
+        do: alt-click,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
+        when: [low],
+      }
+    - { in: orders, object: a category, do: alt-click, does: nothing }
+    - { in: field_list, object: a category, do: alt-click, does: nothing }
+    - { in: rows_drawer, object: a category, do: alt-click, does: nothing }
+    # A second category, with one picked already in the same chart.
+    - {
+        in: row_charts,
+        when: [home],
+        object: a second category,
+        do: click,
+        does: Adds it to the filter,
+        back: the same click,
+      }
+    - {
+        in: row_charts,
+        when: [home],
+        object: a second category,
+        do: shift-click,
+        does: Adds it to the filter,
+        back: the same click,
+      }
+    - {
+        in: row_charts,
+        when: [home],
+        object: a second category,
+        do: cmd-click,
+        does: Adds it to the filter,
+        back: the same click,
+      }
+    - {
+        in: scatter,
+        when: [home],
+        object: a second category,
+        do: click,
+        does: Leaves no rows,
+        to: two_picks,
+        back: "Cmd-Z, or Recover rows",
+      }
+    - {
+        in: sankey,
+        when: [home_low],
+        object: a second category,
+        do: click,
+        does: Replaces the filter with it,
+        back: Cmd-Z,
+        cite: "packages/explorEDA/src/components/charts/Sankey/sankeyPlan.ts::toggleNodeFilters",
+        note: Seen with Home picked in the Sankey itself.,
+      }
+    - {
+        in: sankey,
+        when: [home_low],
+        object: a second category,
+        do: shift-click,
+        does: Adds it to the filter,
+        back: Cmd-Z,
+        note: Seen with Home picked in the Sankey itself.,
+      }
+    - {
+        in: heatmap,
+        when: [home_low],
+        object: a second category,
+        do: click,
+        does: Replaces the filter with it,
+        back: Cmd-Z,
+        cite: "packages/explorEDA/src/components/charts/Heatmap/heatmapPlan.ts::toggleCellFilters",
+        note: Seen with a cell picked in the heatmap itself.,
+      }
+    - {
+        in: heatmap,
+        when: [home_low],
+        object: a second category,
+        do: shift-click,
+        does: Replaces the filter with it,
+        back: Cmd-Z,
+        note: Seen with a cell picked in the heatmap itself.,
+      }
+    - {
+        in: scatter,
+        when: [home],
+        object: a second category,
+        do: shift-click,
+        does: Leaves no rows,
+        back: "Cmd-Z, or Recover rows",
+      }
+    - {
+        in: scatter,
+        when: [home],
+        object: a second category,
+        do: cmd-click,
+        does: Leaves no rows,
+        back: "Cmd-Z, or Recover rows",
+      }
+    - {
+        in: sankey,
+        when: [home_low],
+        object: a second category,
+        do: cmd-click,
+        does: Adds it to the filter,
+        back: Cmd-Z,
+        note: Seen with Home picked in the Sankey itself.,
+      }
+    - {
+        in: heatmap,
+        when: [home_low],
+        object: a second category,
+        do: cmd-click,
+        does: Replaces the filter with it,
+        back: Cmd-Z,
+        note: Seen with a cell picked in the heatmap itself.,
+      }
+    # The word on the axis. The row chart treats it as the field's name, the others as the category.
+    - { in: row_charts, object: a name on the axis, do: click, does: nothing }
+    - {
+        in: row_charts,
+        when: [book],
+        object: a name on the axis,
+        do: right-click,
+        does: "Opens a menu about the field: inspect, new chart, map categories",
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: bar_charts,
+        when: [book],
+        object: a name on the axis,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: heatmap,
+        when: [low],
+        object: a name on the axis,
+        do: right-click,
+        does: Opens a menu with image export only,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: row_charts,
+        when: [book],
+        object: a name on the axis,
+        do: cmd-click,
+        does: Opens the field inspector,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: bar_charts,
+        when: [book],
+        object: a name on the axis,
+        do: cmd-click,
+        does: Filters every chart in the view to it,
+        back: Cmd-Z,
+      }
+    - {
+        in: heatmap,
+        when: [low],
+        object: a name on the axis,
+        do: cmd-click,
+        does: Filters every chart in the view to it,
+        back: Cmd-Z,
+      }
+    - {
+        in: row_charts,
+        when: [book],
+        object: a name on the axis,
+        do: alt-click,
+        does: nothing,
+      }
+    - {
+        in: bar_charts,
+        when: [book],
+        object: a name on the axis,
+        do: alt-click,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: heatmap,
+        when: [low],
+        object: a name on the axis,
+        do: alt-click,
+        does: Filters every chart in the view to it,
+        back: Cmd-Z,
+        hint: false,
+      }
+    - {
+        in: bar_charts,
+        object: a name on the axis,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: heatmap,
+        object: a name on the axis,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    # A field, by its name.
+    - { in: bar_charts, object: a field name, do: click, does: nothing }
+    - {
+        in: bar_charts,
+        object: a field name,
+        do: double-click,
+        does: Edits the axis title,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: bar_charts,
+        object: a field name,
+        do: right-click,
+        does: "Opens a menu: inspect, new chart, copy name",
+        back: Esc,
+        hint: the pointer turns into a menu pointer,
+      }
+    - {
+        in: bar_charts,
+        object: a field name,
+        do: cmd-click,
+        does: Opens the field inspector,
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: orders,
+        object: a field name,
+        do: click,
+        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
+        back: Esc,
+        results: [Sorts, Opens the field inspector, Opens the filter],
+        tells: the icon that hover puts over the name,
+      }
+    - {
+        in: orders,
+        object: a field name,
+        do: right-click,
+        does: "Opens a menu: filter, sort, move, hide",
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: rows_drawer,
+        object: a field name,
+        do: click,
+        does: Opens the field inspector when it lands on the hover icon,
+        back: Esc,
+      }
+    - {
+        in: rows_drawer,
+        object: a field name,
+        do: right-click,
+        does: "Opens a menu: filter, sort, move, hide",
+        back: Esc,
+        hint: false,
+      }
+    - {
+        in: field_list,
+        object: a field name,
+        do: click,
+        does: Unfolds its values and charts,
+        back: the same click,
+      }
+    - { in: field_list, object: a field name, do: right-click, does: nothing }
+    - {
+        in: field_list,
+        object: a field name,
+        do: double-click,
+        does: nothing,
+        note: The first click unfolds it and the second folds it.,
+      }
+    - {
+        in: field_list,
+        object: a field name,
+        do: cmd-click,
+        does: Unfolds its values and charts,
+        back: the same click,
+        hint: false,
+      }
+    - {
+        in: field_list,
+        when: [fields],
+        object: a field name,
+        do: drag,
+        does: Puts the field on the axis it is dropped on,
+        back: Cmd-Z,
+        hint: false,
+        cite: "packages/explorEDA/src/components/FieldList/FieldDragContext.tsx::useFieldDrag",
+      }
+    - { in: orders, object: a field name, do: double-click, does: nothing }
+    - {
+        in: orders,
+        object: a field name,
+        do: cmd-click,
+        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
+        back: Esc,
+        hint: the icons on hover,
+        results: [Sorts, Opens the field inspector, Opens the filter],
+        tells: the icon that hover puts over the name,
+      }
+    - { in: rows_drawer, object: a field name, do: double-click, does: nothing }
+    - {
+        in: rows_drawer,
+        object: a field name,
+        do: cmd-click,
+        does: Opens the field inspector when it lands on the hover icon,
+        back: Esc,
+        hint: the icon on hover,
+      }
+    # The small chart in a column header.
+    - {
+        in: orders,
+        object: a bar in the column header,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: Cmd-Z,
+      }
+    - {
+        in: rows_drawer,
+        object: a bar in the column header,
+        do: click,
+        does: Filters only the drawer to it,
+        to: rows_only,
+        when: [rows_only],
+        back: Cmd-Z,
+      }
+    - {
+        in: cell_menu,
+        when: [rows_menu],
+        object: a category,
+        do: click Only rows with this value,
+        does: Filters only the drawer to it,
+        to: rows_only,
+        back: Cmd-Z,
+      }
+    - {
+        in: cell_menu,
+        when: [cell_menu],
+        object: a category,
+        do: click Only rows with this value,
+        does: Filters every chart in the view to it,
+        to: home_low,
+        back: Cmd-Z,
+      }
+    # An order.
+    - {
+        in: scatter,
+        when: [book],
+        object: an order,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: Esc,
+      }
+    - {
+        in: scatter,
+        when: [book],
+        object: some orders,
+        do: drag,
+        does: Filters every chart in the view to them,
+        to: range,
+        back: Esc,
+        hint: the pointer turns into a cross,
+      }
+    - { in: orders, object: an order, do: click, does: nothing }
+    - {
+        in: scatter,
+        when: [book],
+        object: an order,
+        do: double-click,
+        does: nothing,
+      }
+    - { in: orders, object: an order, do: double-click, does: nothing }
+    # A chart.
+    - {
+        in: row_charts,
+        when: [book, home],
+        object: a chart,
+        do: key S,
+        does: Opens its settings,
+        back: Esc,
+        hint: the button's tooltip,
+      }
+    - {
+        in: row_charts,
+        when: [home],
+        object: a chart,
+        do: key D,
+        does: Copies it with its filter,
+        to: copied,
+        back: Cmd-Z,
+        hint: the button's tooltip,
+      }
+    - {
+        in: row_charts,
+        when: [book, home],
+        object: a chart,
+        do: key X,
+        does: Asks to delete it,
+        back: "Esc, or Cmd-Z after the delete",
+        hint: the button's tooltip,
+      }
+    - {
+        in: row_charts,
+        when: [book, home],
+        object: a chart,
+        do: key V,
+        does: Shows its data,
+        back: Esc,
+        hint: the button's tooltip,
+      }
+    - {
+        in: row_charts,
+        when: [home],
+        object: a chart,
+        do: key C,
+        does: Clears its filter,
+        to: book,
+        back: Cmd-Z,
+        hint: the keys dialog,
+      }
+    - {
+        in: row_charts,
+        when: [home],
+        object: a chart,
+        do: click Open details,
+        does: Opens it large beside its settings,
+        to: details,
+        back: Esc,
+      }
+    # Esc after a pick.
+    - {
+        in: scatter,
+        when: [range],
+        do: key Esc,
+        does: Clears the pick,
+        to: book,
+        back: Cmd-Z,
+        hint: false,
+      }
+    - { in: row_charts, when: [home], do: key Esc, does: nothing }
+    # The frame.
+    - {
+        in: view_tabs,
+        when: [home],
+        object: another view,
+        do: click,
+        does: Shows that view with its own filters,
+        to: sales,
+        back: a click on Order book,
+        hint: the New view tooltip says each view keeps its own filters,
+      }
+    - {
+        in: view_tabs,
+        when: [home],
+        object: Calendar,
+        do: click,
+        does: Shows that view with its own filters,
+        to: calendar,
+        back: a click on Order book,
+      }
+    - { in: view_tabs, object: another view, do: right-click, does: nothing }
+    - {
+        in: view_tabs,
+        object: another view,
+        do: double-click,
+        does: Opens it and edits its name,
+        back: Esc,
+        hint: false,
+        when: [book, home],
+      }
+    - {
+        do: key Cmd-Z,
+        when: [home],
+        does: Takes back the last change,
+        to: book,
+        back: Shift-Cmd-Z,
+        hint: the Undo tooltip,
+      }
+    - {
+        do: key Cmd-Z,
+        when: [sales],
+        does: Takes back the last change in a view that is not on screen,
+        back: Shift-Cmd-Z,
+        hint: the Undo tooltip names the chart and not the view,
+        note: Only the Undo button changes.,
+      }
+    - { do: key Cmd-K, does: nothing }
+    - {
+        do: key R,
+        when: [home],
+        does: Opens the rows drawer,
+        to: rows,
+        back: Esc,
+        hint: the Rows tooltip,
+      }
+    - {
+        do: key Shift-F,
+        when: [home],
+        does: Opens every field's chart in a full window,
+        back: "Esc, twice",
+        hint: the Fields tooltip,
+      }
+    - {
+        do: key F,
+        when: [home],
+        does: Opens the field list,
+        to: fields,
+        back: Esc,
+        hint: the Fields tooltip,
+      }
+    - {
+        do: key F,
+        when: [fields],
+        does: Types f in the search box,
+        back: Esc,
+        hint: "the keys dialog says F opens or closes the list",
+      }
+    - {
+        do: key F,
+        when: [details],
+        does: Opens the field list behind the details window,
+        back: "Esc, twice",
+        hint: the keys dialog,
+      }
+    - {
+        do: key H,
+        when: [home],
+        does: Opens History,
+        to: history,
+        back: Esc,
+        hint: the History tooltip,
+      }
+    - {
+        do: key Shift-Z,
+        when: [home, two_picks, range, copied],
+        does: Clears every filter in the view,
+        to: book,
+        back: Cmd-Z,
+        hint: the Clear all filters tooltip,
+      }
+    - {
+        in: history_panel,
+        object: an older step,
+        do: click,
+        does: Shows it read-only,
+        to: preview,
+        back: Return to present,
+        meant: { pick-lost: An older step shows what was picked then. },
+      }
+    - {
+        in: view_tabs,
+        when: [book],
+        do: click Add chart,
+        does: Opens Add a chart,
+        to: add,
+        back: Esc,
+      }
+    - {
+        in: filter_bar,
+        when: [book],
+        do: click Filter,
+        does: Opens the workspace filter editor,
+        to: workspace_filter,
+        back: "Esc, then Cmd-Z",
+      }
+    - {
+        in: filter_bar,
+        when: [home],
+        object: a filter chip,
+        do: click,
+        does: Rings the chart that set it,
+        back: any click,
+        hint: its tooltip,
+      }
+    - {
+        in: filter_bar,
+        when: [home],
+        object: a filter chip,
+        do: right-click,
+        does: nothing,
+      }
+
+scenarios:
+  - id: driver
+    title: Find what drives the high average order value
+    who: An analyst who knows the order data and sees 368.50 as the average, far above a usual order
+    question: Which orders pull the average up?
+    expect:
+      - {
+          value: "Two Camp Chair orders by Web, 26,950.81 and 10,268.47",
+          where: "Rows drawer, or Orders table",
+        }
+    paths:
+      - name: Box the far points, then scroll to the table
+        kind: click
+        steps:
+          - {
+              at: scatter,
+              verbs: [Read],
+              do: the two points far from the rest,
+              p: 0.85,
+              why: Interpret a chart; the two points stand alone.,
+            }
+          - {
+              at: cards,
+              verbs: [Drag],
+              do: across the two points,
+              see: Matching orders says 2,
+              p: 0.4,
+              why: "A drag never shown; the pointer turns into a cross but nothing names it.",
+              hidden: drag,
+              told: false,
+            }
+          - {
+              at: orders,
+              via: [scatter],
+              verbs: [Scroll],
+              do: down to Orders in this selection,
+              see: Two rows,
+              p: 0.85,
+              why: The table is below the fold.,
+            }
+      - name: Box, then R
+        kind: click
+        user: power
+        steps:
+          - {
+              at: scatter,
+              verbs: [Read],
+              do: the two points far from the rest,
+              p: 0.85,
+              why: Interpret a chart.,
+            }
+          - {
+              at: cards,
+              verbs: [Drag],
+              do: across the two points,
+              p: 0.9,
+              why: They know the gesture.,
+              hidden: drag,
+              told: true,
+            }
+          - {
+              at: rows_drawer,
+              via: [scatter],
+              verbs: [Press],
+              do: R,
+              see: Two rows with all 25 columns,
+              p: 0.9,
+              why: A shortcut they know.,
+              hidden: shortcut,
+              told: the Rows button's tooltip,
+            }
+  - id: returns
+    title: See what returned orders have in common
+    who: An operations lead who has to explain 25 returned orders
+    question: Which channel, category and size of order come back?
+    expect:
+      - {
+          value: "25 orders, average 1,750.73 against 368.50 for all",
+          where: "Average order value card, with Returned Yes picked in the Sankey",
+        }
+    paths:
+      - name: Pick Yes in the Sankey, then scroll up
+        kind: click
+        steps:
+          - {
+              at: sankey,
+              via: [scatter],
+              verbs: [Scroll],
+              do: down to the Sankey,
+              p: 0.85,
+              why: Below the fold.,
+            }
+          - {
+              at: heatmap,
+              verbs: [Click],
+              do: the Yes bar,
+              see: The filter bar says Returned true and 25 of 500 rows,
+              p: 0.7,
+              why: The bar is 15 px high and its label sits on the links.,
+            }
+          - {
+              at: cards,
+              via: [view_tabs, scatter],
+              verbs: [Scroll, Read],
+              do: up to the cards,
+              p: 0.85,
+              why: The cards are above the fold line and out of sight.,
+            }
+      - name: The same, no shortcut helps
+        kind: click
+        user: power
+        steps:
+          - {
+              at: sankey,
+              via: [scatter],
+              verbs: [Scroll],
+              do: down to the Sankey,
+              p: 0.95,
+              why: They know where it is.,
+            }
+          - {
+              at: heatmap,
+              verbs: [Click],
+              do: the Yes bar,
+              p: 0.85,
+              why: The same small target.,
+            }
+          - {
+              at: cards,
+              via: [view_tabs, scatter],
+              verbs: [Scroll, Read],
+              do: up to the cards,
+              p: 0.95,
+              why: They know where they are.,
+            }
+  - id: compare
+    title: Compare the average order of two channels
+    who: A sales manager who asks if Web orders are larger than Wholesale orders
+    question: What is the average order for Web, and for Wholesale?
+    expect:
+      - {
+          value: "614.91 for Web, 209.77 for Wholesale",
+          where: Average order value card,
+        }
+    paths:
+      - name: Pick one, unpick it, pick the other
+        kind: click
+        steps:
+          - {
+              at: cards,
+              via: [row_charts],
+              verbs: [Click, Read],
+              do: "the Web bar, then read the card",
+              see: "614.91",
+              p: 0.95,
+              why: A visible mark in their own words.,
+            }
+          - {
+              at: row_charts,
+              verbs: [Click],
+              do: the Web bar again to unpick it,
+              p: 0.5,
+              why: "A click on Wholesale adds it, so the card shows both together. Nothing says to unpick first.",
+            }
+          - {
+              at: cards,
+              verbs: [Click, Read],
+              do: "the Wholesale bar, then read the card",
+              see: "209.77",
+              p: 0.95,
+              why: The same control as step 1.,
+            }
+      - name: No gesture swaps the pick
+        kind: click
+        user: power
+        steps:
+          - {
+              at: cards,
+              via: [row_charts],
+              verbs: [Click, Read],
+              do: "the Web bar, then read the card",
+              p: 0.97,
+              why: Habit.,
+            }
+          - {
+              at: row_charts,
+              verbs: [Press],
+              do: C over the chart,
+              p: 0.9,
+              why: A shortcut they know.,
+              hidden: shortcut,
+              told: the keys dialog,
+            }
+          - {
+              at: cards,
+              verbs: [Click, Read],
+              do: "the Wholesale bar, then read the card",
+              p: 0.97,
+              why: Habit.,
+            }
+  - id: follow
+    title: Follow Web orders into the calendar
+    who: The same sales manager, who wants to see on which days Web sells
+    question: On which days did Web orders bring the most revenue?
+    expect:
+      - {
+          value: Calendar with 167 of 500 rows,
+          where: Filter bar in the Calendar view,
+        }
+    paths:
+      - name: Pick Web, open Calendar, pick Web again
+        kind: click
+        steps:
+          - {
+              at: cards,
+              via: [row_charts],
+              verbs: [Click],
+              do: the Web bar,
+              p: 0.95,
+              why: A visible mark in their own words.,
+            }
+          - {
+              at: calendar_view,
+              via: [view_tabs],
+              verbs: [Click],
+              do: the Calendar tab,
+              p: 0.95,
+              why: A visible tab.,
+            }
+          - {
+              at: calendar_view,
+              verbs: [Read, Click],
+              do: "see that all 500 rows are back, and pick Web again in Sales channels",
+              p: 0.4,
+              why: "Only the small line at the bottom says 500 of 500. A person who misses it reads the whole business as Web.",
+              outcome: friction,
+            }
+      - name: The same
+        kind: click
+        user: power
+        steps:
+          - {
+              at: cards,
+              via: [row_charts],
+              verbs: [Click],
+              do: the Web bar,
+              p: 0.97,
+              why: Habit.,
+            }
+          - {
+              at: calendar_view,
+              via: [view_tabs],
+              verbs: [Click],
+              do: the Calendar tab,
+              p: 0.97,
+              why: Habit.,
+            }
+          - {
+              at: calendar_view,
+              verbs: [Click],
+              do: Web again in Sales channels,
+              p: 0.9,
+              why: They know that a view keeps its own filters.,
+            }
+  - id: undo
+    title: Take back a wrong step after moving on
+    who: Someone who deleted the wrong chart in Order book and saw it only in Sales mix
+    question: How do I get the chart back?
+    expect:
+      - {
+          value: Orders by category is back in Order book,
+          where: Order book view,
+        }
+    paths:
+      - name: The Undo button
+        kind: click
+        steps:
+          - {
+              at: row_charts,
+              via: [view_tabs],
+              verbs: [Click],
+              do: the Undo button in the toolbar,
+              see: "Nothing changes in Sales mix, but the button turns grey",
+              p: 0.6,
+              why: The tooltip names the chart and not the view. A second click takes back one more step.,
+              outcome: friction,
+            }
+          - {
+              at: row_charts,
+              verbs: [Read],
+              do: "Orders by category, back in Order book",
+              p: 0.85,
+              why: They must go and look.,
+            }
+      - name: Cmd-Z
+        kind: click
+        user: power
+        steps:
+          - {
+              at: row_charts,
+              via: [view_tabs],
+              verbs: [Press],
+              do: Cmd-Z,
+              p: 0.6,
+              why: "They know the key, but nothing on screen answers it, so they press it again.",
+              hidden: shortcut,
+              told: the Undo tooltip,
+              outcome: friction,
+            }
+          - {
+              at: row_charts,
+              verbs: [Read],
+              do: "Orders by category, back in Order book",
+              p: 0.85,
+              why: They must go and look.,
+            }
+  - id: share
+    title: Send the filtered view to a colleague
+    who: An analyst who wants a colleague to open the same charts with the same filter
+    question: Can the colleague open what I see?
+    expect:
+      - {
+          value: 12 charts with Category Home picked,
+          where: The colleague's browser,
+        }
+    paths:
+      - name: Export the file and open it
+        kind: click
+        steps:
+          - {
+              at: view_tabs,
+              verbs: [Click],
+              do: Export analysis,
+              see: Order-book.exploreda.json is saved,
+              p: 0.85,
+              why: A tool button with a tooltip.,
+            }
+          - {
+              at: view_tabs,
+              verbs: [Click],
+              do: Open a file on the colleague's home page,
+              see: "A new analysis with a summary table: no charts, no filter, no calculated fields",
+              p: 0.9,
+              why: The home page's main button.,
+              outcome: wrong-result,
+              cite: "apps/demo/src/tableImport.ts::readImportFile",
+            }
+      - name: Paste the file's text
+        kind: click
+        user: power
+        steps:
+          - {
+              at: view_tabs,
+              verbs: [Click],
+              do: Export analysis,
+              p: 0.95,
+              why: Habit.,
+            }
+          - {
+              at: view_tabs,
+              verbs: [Click],
+              do: "Workspace actions, then Open full analysis JSON, and paste the whole file",
+              see: All 12 charts with Home picked,
+              p: 0.6,
+              why: The menu item sounds like a file picker and is a paste box.,
+            }
+gaps:
+  - A saved analysis file opens without its charts
+  - Undo acts on a view that is not on screen
+  - A filter stops at its view and nothing says so
+  - Two charts filter one field apart
+  - No gesture swaps one pick for another
