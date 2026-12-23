@@ -146,6 +146,20 @@ describe("a saved selection over new rows", () => {
     view.unmount();
   });
 
+  it("moves a brush when another selection stays in place", async () => {
+    const first: Filter = { type: "value", field: "__ID", values: [0] };
+    const saved = { ...workspaceOnly(), workspaceFilters: [first, brush] };
+    const view = mount(rows, saved);
+    view.replace([rows[0]!, ...rows.slice(1).reverse()]);
+    await waitFor(() =>
+      expect(snapshot.filters).toEqual([
+        first,
+        { type: "range", field: "__ID", min: 7.5, max: 10.5 },
+      ])
+    );
+    view.unmount();
+  });
+
   it("drops a brush when only one of its twin rows is left", async () => {
     const twins = rows.map((row, index) => (index === 3 ? rows[2]! : row));
     const view = mount(twins, brushed());
