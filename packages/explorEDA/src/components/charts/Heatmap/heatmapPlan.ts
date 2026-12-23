@@ -648,7 +648,7 @@ function periodSelection(
   );
   if (!range) return undefined;
   const min = range.min ? dateBound(range.min) : -Infinity;
-  const max = range.max ? dateBound(range.max) : Infinity;
+  const max = range.max ? dateBound(range.max, true) : Infinity;
   return {
     type: "value",
     field: settings.columnField,

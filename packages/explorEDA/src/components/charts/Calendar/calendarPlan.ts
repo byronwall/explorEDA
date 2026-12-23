@@ -2,6 +2,7 @@ import { aggregationLabel, type AggregateContributor } from "@/lib/aggregates";
 import { DAY_MS, rollupByDay, utcDay } from "@/lib/dailyRollup";
 import type { datum } from "@/types/ChartTypes";
 import type { DateRangeFilter } from "@/types/FilterTypes";
+import { dateBound } from "@/lib/valueParsing";
 import { heatFill, heatText, planHeatScale } from "../heatScale";
 import type { CalendarSettings } from "./definition";
 
@@ -77,6 +78,7 @@ export interface CalendarPlan {
   hasInvalid: boolean;
   /** Rows the chart leaves out: unreadable dates, and dates in other years. */
   omitted: { invalidDates: number; otherYears: number };
+  /** The first and last selected days, as `YYYY-MM-DD`. */
   selection?: { min?: string; max?: string };
   scopeNote: string;
 }
@@ -270,9 +272,14 @@ export function planCalendar({
     (item): item is DateRangeFilter =>
       item.type === "date-range" && item.field === settings.field
   );
-  const inFilter = (day: string) =>
-    (!filter?.min || day >= filter.min.slice(0, 10)) &&
-    (!filter?.max || day <= filter.max.slice(0, 10));
+  // The row filter's own bounds: "2024-06" reaches the end of June.
+  const from = filter?.min === undefined ? -Infinity : dateBound(filter.min);
+  const to = filter?.max === undefined ? Infinity : dateBound(filter.max, true);
+  const inFilter = (start: number) => start + DAY_MS > from && start <= to;
+  const boundDay = (time: number) =>
+    Number.isFinite(time)
+      ? new Date(time).toISOString().slice(0, 10)
+      : undefined;
 
   const days: CalendarDay[] = shown.map((start) => {
     const index = (start - yearStart) / DAY_MS;
@@ -312,7 +319,7 @@ export function planCalendar({
       position,
       fill,
       textFill: state === "value" ? heatText(position) : "currentColor",
-      selected: filter ? inFilter(day) : undefined,
+      selected: filter ? inFilter(start) : undefined,
     };
   });
 
@@ -379,7 +386,7 @@ export function planCalendar({
     hasEmpty: days.some((day) => day.state === "empty"),
     hasInvalid: days.some((day) => day.state === "invalid"),
     omitted: { invalidDates: rollup.invalidDateIds.length, otherYears },
-    selection: filter ? { min: filter.min, max: filter.max } : undefined,
+    selection: filter ? { min: boundDay(from), max: boundDay(to) } : undefined,
     scopeNote:
       "Days in UTC. Rows after other filters; this chart's selected day is outlined",
   };
@@ -422,12 +429,10 @@ export function extendDayFilter(
   if (!current?.min || !current.max) {
     return toggleDayFilter(settings, plan, day);
   }
-  const min = current.min.slice(0, 10);
-  const max = current.max.slice(0, 10);
   return selectDayRange(
     settings,
-    day.day < min ? day.day : min,
-    day.day > max ? day.day : max
+    day.day < current.min ? day.day : current.min,
+    day.day > current.max ? day.day : current.max
   );
 }
 

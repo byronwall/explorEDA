@@ -248,4 +248,34 @@ describe("planHeatmap", () => {
       toggleAxisFilters({ ...base, filters }, selected, "column", web)
     ).toEqual([{ type: "value", field: "Channel", values: ["Web"] }]);
   });
+
+  it("marks every weekly column up to the end of a month typed as the last bound", () => {
+    const days: datum[] = ["2024-06-03", "2024-06-24", "2024-07-01"];
+    const ids = days.map((_, id) => id);
+    const column = (values: datum[]) =>
+      Object.fromEntries(values.map((value, id) => [id, value]));
+    const result = planHeatmap({
+      settings: settings({
+        columnField: "Day",
+        columnInterval: "week",
+        filters: [{ type: "date-range", field: "Day", max: "2024-06" }],
+      }),
+      width: 480,
+      height: 320,
+      snapshot: {
+        revision: "r1",
+        allIds: ids,
+        liveIds: ids,
+        rowData: column(ids.map(() => "North")),
+        columnData: column(days),
+        measureData: {},
+      },
+      getFieldLabel: (field) => field,
+    });
+    expect(
+      result.cells
+        .filter((item) => item.selected)
+        .map((item) => item.column.value)
+    ).toEqual([3, 10, 17, 24].map((date) => Date.UTC(2024, 5, date)));
+  });
 });
