@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { MoveHorizontal, Palette, Ruler, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { updateScale } from "./compositionEdits";
 import {
   markScaleIds,
   newScaleId,
@@ -90,12 +91,7 @@ export function ScalesSection({
     )
   );
   const update = (id: string, patch: Partial<CompositionScale>) =>
-    onChange({
-      ...definition,
-      scales: definition.scales.map((scale) =>
-        scale.id === id ? ({ ...scale, ...patch } as CompositionScale) : scale
-      ),
-    });
+    onChange(updateScale(definition, id, patch));
   const add = (scale: CompositionScale) => {
     onChange({ ...definition, scales: [...definition.scales, scale] });
     onOpen(scale.id);

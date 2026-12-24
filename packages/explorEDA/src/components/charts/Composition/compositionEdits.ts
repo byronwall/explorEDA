@@ -1,4 +1,5 @@
 import {
+  type CompositionScale,
   ensureNumericScale,
   isEmptyOverride,
   newScaleId,
@@ -91,6 +92,61 @@ export function removeElement(
     elements: definition.elements.filter((element) => element.id !== id),
     // A unit's overrides go with it.
     overrides: definition.overrides.filter((item) => item.unitId !== id),
+  };
+}
+
+/** Labels follow their places when the places change; a new place writes its value. */
+export function labelsAt(
+  values: readonly number[],
+  labels: readonly string[],
+  next: readonly number[]
+) {
+  return next.map((value) => {
+    const at = values.indexOf(value);
+    return (at < 0 ? undefined : labels[at]) ?? String(value);
+  });
+}
+
+/**
+ * Edits a scale. A key's class labels stay with the classes whose two edges
+ * stay; a class with a new edge loses its label, which no longer fits it.
+ */
+export function updateScale(
+  definition: CompositionDefinition,
+  id: string,
+  patch: Partial<CompositionScale>
+): CompositionDefinition {
+  const scale = definition.scales.find((item) => item.id === id);
+  const before = scale?.kind === "value" ? scale.breaks : undefined;
+  const after = "breaks" in patch ? patch.breaks : before;
+  const classes = (edges: readonly number[]) =>
+    [...edges, Infinity].map((edge, at) => `${edges[at - 1]}|${edge}`);
+  return {
+    ...definition,
+    scales: definition.scales.map((item) =>
+      item.id === id ? ({ ...item, ...patch } as CompositionScale) : item
+    ),
+    elements:
+      before !== after
+        ? definition.elements.map((element) => {
+            if (
+              element.kind !== "legend" ||
+              element.scaleId !== id ||
+              !element.labels
+            )
+              return element;
+            const { labels } = element;
+            // A ramp and classes place their labels differently.
+            if (!before || !after) return { ...element, labels: undefined };
+            const old = classes(before);
+            return {
+              ...element,
+              labels: classes(after).map(
+                (range) => labels[old.indexOf(range)] ?? ""
+              ),
+            };
+          })
+        : definition.elements,
   };
 }
 

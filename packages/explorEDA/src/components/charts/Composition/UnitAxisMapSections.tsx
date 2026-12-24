@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { Plus, Trash2 } from "lucide-react";
 import { useId } from "react";
+import { labelsAt } from "./compositionEdits";
 import { stepSize } from "./axisLines";
 import {
   PROJECTIONS,
@@ -320,7 +321,13 @@ function AxisFields({
               onCommit={(text) => {
                 const values = readNumbers(text);
                 if (!values) return false;
-                onChange({ values: values.length ? values : undefined });
+                onChange({
+                  values: values.length ? values : undefined,
+                  labels:
+                    axis.values && axis.labels && values.length
+                      ? labelsAt(axis.values, axis.labels, values)
+                      : axis.labels,
+                });
               }}
             />
             <DraftSetting

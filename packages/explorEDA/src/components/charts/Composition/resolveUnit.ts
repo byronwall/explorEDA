@@ -4349,7 +4349,12 @@ function pointNodes(
     );
     for (const node of nodes) {
       if (node.type === "circle") node.cy += shift.get(node.key) ?? 0;
-      else if (node.type === "text" && node.key.endsWith(":label")) {
+      else if (node.type === "line") {
+        const dy = shift.get(node.key.slice(0, -":drop".length)) ?? 0;
+        node.y1 += dy;
+        // A line to the side stays level; one to an edge still ends there.
+        if (mark.drop === "left" || mark.drop === "right") node.y2 += dy;
+      } else if (node.type === "text" && node.key.endsWith(":label")) {
         const dy = shift.get(node.key.slice(0, -":label".length));
         if (dy)
           node.lines = node.lines.map((line) => ({ ...line, y: line.y + dy }));

@@ -138,9 +138,21 @@ export function rasterItemByKey(node: RasterNode, key: string) {
   return item < 0 ? undefined : rasterItem(node, item);
 }
 
-/** The key of the item that draws a row, or undefined when the layer lacks it. */
+/** The key of the item that draws a row, or undefined when none shows. */
 export function rasterKeyOfRow(node: RasterNode, rowId: number) {
-  return node.rowIds.includes(rowId) ? `${node.key}:${rowId}` : undefined;
+  // Rows with no place on the graphic leave the end of the arrays unused.
+  const item = node.rowIds.subarray(0, node.count).indexOf(rowId);
+  if (item < 0) return undefined;
+  const shown = node.clip ?? node.frame;
+  const reachX = node.cell ? node.cell.width / 2 : node.size[item]!;
+  const reachY = node.cell ? node.cell.height / 2 : node.size[item]!;
+  const [x, y] = [node.x[item]!, node.y[item]!];
+  return x + reachX > shown.x &&
+    x - reachX < shown.x + shown.width &&
+    y + reachY > shown.y &&
+    y - reachY < shown.y + shown.height
+    ? `${node.key}:${rowId}`
+    : undefined;
 }
 
 type Context = CanvasRenderingContext2D;

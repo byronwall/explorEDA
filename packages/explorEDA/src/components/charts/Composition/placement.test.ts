@@ -3,6 +3,7 @@ import { registerAllCharts } from "@/charts/registerAllCharts";
 import { compileDocument } from "@/lib/dsl/compile";
 import { exportDocument } from "@/lib/dsl/export";
 import type { datum } from "@/types/ChartTypes";
+import { labelsAt, updateScale } from "./compositionEdits";
 import type { CompositionDefinition } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
 import { rasterHit, rasterItemByKey, rasterKeyOfRow } from "./raster";
@@ -214,6 +215,25 @@ describe("paths that change along the way", () => {
   });
 });
 
+describe("labels when their places change", () => {
+  it("keeps each label with its own class or tick", () => {
+    const definition = {
+      scales: [{ kind: "value", id: "v", breaks: [10, 20, 30] }],
+      elements: [
+        { kind: "legend", id: "k", scaleId: "v", labels: ["a", "b", "c", "d"] },
+      ],
+    } as unknown as CompositionDefinition;
+    const after = updateScale(definition, "v", { breaks: [10, 15, 20, 30] });
+    // 10 to 20 split in two, so its label fits neither half.
+    expect(after.elements).toMatchObject([{ labels: ["a", "", "", "c", "d"] }]);
+    expect(labelsAt([1, 2, 3], ["a", "b", "c"], [1, 3, 4])).toEqual([
+      "a",
+      "c",
+      "4",
+    ]);
+  });
+});
+
 describe("drop lines", () => {
   const rows: Rows = [1, 2, 3].map((x) => ({ x, y: x }));
   const lines = () =>
@@ -230,6 +250,23 @@ describe("drop lines", () => {
       ),
       "line"
     );
+
+  it("start at each dot after a swarm moves it", () => {
+    const nodes = draw(
+      `
+  scale numeric x nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x radius=5 spread=swarm drop=left
+  }`,
+      [1, 1, 1, 9].map((x) => ({ x }))
+    );
+    const dots = only(nodes, "circle").map((dot) => [dot.cx, dot.cy, dot.cy]);
+    expect(new Set(dots.map(([, y]) => y)).size).toBeGreaterThan(1);
+    expect(
+      only(nodes, "line").map((line) => [line.x1, line.y1, line.y2])
+    ).toEqual(dots);
+  });
 
   it("stop at a fixed limit and stand for their own row", () => {
     expect(lines().map((line) => line.glyph?.rowIds)).toEqual([[0], [1]]);
@@ -267,6 +304,35 @@ describe("cells and rasters", () => {
         ])
       );
     expect(fills("where=v:0,1").get(1)).toBe(fills("").get(1));
+  });
+
+  it("finds no row that the image does not show", () => {
+    const [raster] = only(
+      draw(
+        `
+  scale numeric x min=0 max=2 nice=false
+  scale numeric y min=0 max=2 nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y raster=true radius=2
+  }`,
+        // Off the scale, not a number, and shown.
+        [
+          { x: 9, y: 1 },
+          { x: null, y: 1 },
+          { x: 1, y: 1 },
+        ]
+      ),
+      "raster"
+    );
+    expect([0, 1, 2].map((id) => rasterKeyOfRow(raster!, id))).toEqual([
+      undefined,
+      undefined,
+      `${raster!.key}:2`,
+    ]);
+    // An unused end of the arrays must not read as row zero.
+    const spare = { ...raster!, count: 1, rowIds: Int32Array.of(2, 0) };
+    expect(rasterKeyOfRow(spare, 0)).toBeUndefined();
   });
 
   it("finds the row under the pointer in one image", () => {
