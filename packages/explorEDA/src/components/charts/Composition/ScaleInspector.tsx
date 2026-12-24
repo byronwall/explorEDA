@@ -23,6 +23,8 @@ import {
   FitSetting,
   Segmented,
 } from "./inspectorControls";
+import { DraftSetting, readNumbers } from "./extraSettings";
+import { valueColor } from "./resolveUnit";
 
 const DOMAINS = [
   {
@@ -79,7 +81,12 @@ export function ScalesSection({
   }, [openScaleId]);
   const used = new Set(
     definition.elements.flatMap((element) =>
-      element.kind === "unit" ? element.marks.flatMap(markScaleIds) : []
+      element.kind === "unit"
+        ? [
+            ...element.marks.flatMap(markScaleIds),
+            ...(element.axes ?? []).map((axis) => axis.scaleId),
+          ]
+        : []
     )
   );
   const update = (id: string, patch: Partial<CompositionScale>) =>
@@ -207,7 +214,7 @@ export function ScalesSection({
                       aria-label={`Delete ${scale.name}`}
                       tooltip={
                         used.has(scale.id)
-                          ? "A mark uses this scale. Point the mark at another scale first."
+                          ? "A mark or axis uses this scale. Point it at another scale first."
                           : "Remove this scale"
                       }
                       disabled={used.has(scale.id)}
@@ -312,6 +319,35 @@ const LIMIT_OPTIONS = [
   },
 ];
 
+const REVERSE_OPTIONS = [
+  {
+    value: false,
+    label: "Forward",
+    tooltip: "x runs left to right, y bottom to top",
+  },
+  {
+    value: true,
+    label: "Reversed",
+    tooltip: "x runs right to left, or y top to bottom",
+  },
+];
+
+/** A color per class, sampled along the ramp when the class count changes. */
+function classColors(scale: ValueScale, count: number) {
+  if (count === scale.colors.length) return scale.colors;
+  return Array.from({ length: count }, (_, index) => {
+    const color = valueColor({ ...scale, min: 0 }, index / (count - 1));
+    // The ramp answers in rgb(); color inputs take hex.
+    const channels = color.match(/\d+/g);
+    return color.startsWith("rgb") && channels
+      ? `#${channels
+          .slice(0, 3)
+          .map((part) => Number(part).toString(16).padStart(2, "0"))
+          .join("")}`
+      : color;
+  });
+}
+
 function NumericScaleProperties({
   scale,
   onChange,
@@ -392,6 +428,13 @@ function NumericScaleProperties({
         onChange={(ticks) =>
           onChange({ ticks: ticks === "auto" ? undefined : ticks })
         }
+      />
+      <span className="eda-setting-label">Direction</span>
+      <Segmented
+        label={`${scale.name} direction`}
+        value={Boolean(scale.reverse)}
+        options={REVERSE_OPTIONS}
+        onChange={(reverse) => onChange({ reverse: reverse || undefined })}
       />
       <span className="eda-setting-label">Limits</span>
       <Segmented
@@ -532,24 +575,28 @@ function ValueScaleProperties({
                   })
                 }
               />
-              <NumericInputEnter
-                aria-label={`Ramp stop ${index + 1} position`}
-                value={Math.round(stops[index]! * 100)}
-                min={0}
-                max={100}
-                onChange={(next) =>
-                  Number.isFinite(next) &&
-                  onChange({
-                    stops: stops.map((stop, position) =>
-                      position === index
-                        ? Math.min(1, Math.max(0, next / 100))
-                        : stop
-                    ),
-                  })
-                }
-              />
-              <span aria-hidden="true">%</span>
-              {scale.colors.length > 2 && (
+              {!scale.breaks && (
+                <>
+                  <NumericInputEnter
+                    aria-label={`Ramp stop ${index + 1} position`}
+                    value={Math.round(stops[index]! * 100)}
+                    min={0}
+                    max={100}
+                    onChange={(next) =>
+                      Number.isFinite(next) &&
+                      onChange({
+                        stops: stops.map((stop, position) =>
+                          position === index
+                            ? Math.min(1, Math.max(0, next / 100))
+                            : stop
+                        ),
+                      })
+                    }
+                  />
+                  <span aria-hidden="true">%</span>
+                </>
+              )}
+              {!scale.breaks && scale.colors.length > 2 && (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -575,61 +622,89 @@ function ValueScaleProperties({
             </div>
           );
         })}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 px-2 self-start"
-          tooltip="Add a color stop. Set each stop's position as a percent of the ramp, so a few high values can take the strongest colors."
-          onClick={() => {
-            const stops =
-              scale.stops ??
-              scale.colors.map((_, position) =>
-                scale.colors.length > 1
-                  ? position / (scale.colors.length - 1)
-                  : 0
-              );
-            // The old top color moves halfway toward the end; a copy of it
-            // takes the end, ready to recolor.
-            const last = scale.colors[scale.colors.length - 1]!;
-            const previous = stops[stops.length - 2] ?? 0;
+        {!scale.breaks && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 self-start"
+            tooltip="Add a color stop. Set each stop's position as a percent of the ramp, so a few high values can take the strongest colors."
+            onClick={() => {
+              const stops =
+                scale.stops ??
+                scale.colors.map((_, position) =>
+                  scale.colors.length > 1
+                    ? position / (scale.colors.length - 1)
+                    : 0
+                );
+              // The old top color moves halfway toward the end; a copy of it
+              // takes the end, ready to recolor.
+              const last = scale.colors[scale.colors.length - 1]!;
+              const previous = stops[stops.length - 2] ?? 0;
+              onChange({
+                colors: [...scale.colors, last],
+                stops: [...stops.slice(0, -1), (previous + 1) / 2, 1],
+              });
+            }}
+          >
+            + Stop
+          </Button>
+        )}
+      </div>
+      {/* Flat classes and a middle color exclude each other. */}
+      {scale.center === undefined && (
+        <DraftSetting
+          label="Class edges"
+          placeholder="Ascending, such as 10, 50, 100"
+          value={scale.breaks?.join(", ") ?? ""}
+          onCommit={(text) => {
+            const breaks = readNumbers(text);
+            if (
+              !breaks ||
+              breaks.some((edge, at) => at > 0 && edge <= breaks[at - 1]!)
+            )
+              return false;
+            if (!breaks.length) return onChange({ breaks: undefined });
             onChange({
-              colors: [...scale.colors, last],
-              stops: [...stops.slice(0, -1), (previous + 1) / 2, 1],
+              breaks,
+              colors: classColors(scale, breaks.length + 1),
+              stops: undefined,
             });
           }}
-        >
-          + Stop
-        </Button>
-      </div>
-      <span className="eda-setting-label">Around zero</span>
-      <Segmented
-        label={`${scale.name} direction`}
-        value={scale.center !== undefined}
-        options={[
-          {
-            value: false,
-            label: "One way",
-            tooltip: "Values run from the low color to the high color",
-          },
-          {
-            value: true,
-            label: "Diverging",
-            tooltip:
-              "A middle color stands for no change; decreases run toward the low color and increases toward the high color",
-          },
-        ]}
-        onChange={(diverging) =>
-          onChange({
-            center: diverging ? (scale.center ?? "#d9dde3") : undefined,
-          })
-        }
-      />
-      {scale.center !== undefined && (
-        <ColorSetting
-          label="Middle color"
-          value={scale.center}
-          onChange={(center) => onChange({ center })}
         />
+      )}
+      {!scale.breaks && (
+        <>
+          <span className="eda-setting-label">Around zero</span>
+          <Segmented
+            label={`${scale.name} direction`}
+            value={scale.center !== undefined}
+            options={[
+              {
+                value: false,
+                label: "One way",
+                tooltip: "Values run from the low color to the high color",
+              },
+              {
+                value: true,
+                label: "Diverging",
+                tooltip:
+                  "A middle color stands for no change; decreases run toward the low color and increases toward the high color",
+              },
+            ]}
+            onChange={(diverging) =>
+              onChange({
+                center: diverging ? (scale.center ?? "#d9dde3") : undefined,
+              })
+            }
+          />
+          {scale.center !== undefined && (
+            <ColorSetting
+              label="Middle color"
+              value={scale.center}
+              onChange={(center) => onChange({ center })}
+            />
+          )}
+        </>
       )}
       <span className="eda-setting-label">Domain</span>
       <Segmented
@@ -638,6 +713,18 @@ function ValueScaleProperties({
         options={DOMAINS}
         onChange={(domain) => onChange({ domain })}
       />
+      {scale.center === undefined && (
+        <DraftSetting
+          label="Ramp start"
+          placeholder="Automatic"
+          value={scale.min === undefined ? "" : String(scale.min)}
+          onCommit={(text) => {
+            const min = text ? Number(text) : undefined;
+            if (min !== undefined && !Number.isFinite(min)) return false;
+            onChange({ min });
+          }}
+        />
+      )}
       <Label htmlFor={`${scale.id}-max`}>Ramp end</Label>
       <div className="eda-composition-color">
         <NumericInputEnter
