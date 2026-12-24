@@ -569,8 +569,17 @@ describe("saved view session and history", () => {
 
     // An edit that a view still held when another view opened.
     const late = report();
+    const stored = () =>
+      JSON.parse(localStorage.getItem("exploreda.saved-views.v1")!) as {
+        tabs: unknown;
+        cursor: number;
+        path: number[];
+      };
     fireEvent.click(screen.getByRole("button", { name: "New view" }));
+    const kept = stored();
     act(() => late(withChart, { cause: "edit" }));
+    // Neither view's saved settings change, so a reload shows the same.
+    expect(stored()).toEqual(kept);
     // Each view reads its saved settings again when it opens.
     fireEvent.click(screen.getByRole("tab", { name: "Sales" }));
     expect(chartCount()).toBe("0");
@@ -583,7 +592,10 @@ describe("saved view session and history", () => {
     act(() => {
       fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     });
+    const undone = stored();
     act(() => report()(withChart, { cause: "layout" }));
+    expect(stored().path).toEqual(undone.path);
+    expect(stored().cursor).toBe(undone.cursor);
     act(() => {
       fireEvent.keyDown(document.body, {
         key: "z",
