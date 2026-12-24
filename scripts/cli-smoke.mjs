@@ -27,13 +27,9 @@ if (!tarball.endsWith(".tgz")) {
   process.exit(1);
 }
 
-const windows = process.platform === "win32";
 const cwd = mkdtempSync(path.join(tmpdir(), "exploreda-smoke-"));
-// Windows runs npm and npx through their .cmd shims, which need a shell.
-const run = (command, args, options = {}) =>
-  spawn(command, args, { cwd, shell: windows, ...options });
 const runSync = (command, args) =>
-  spawnSync(command, args, { cwd, shell: windows, encoding: "utf8" });
+  spawnSync(command, args, { cwd, encoding: "utf8" });
 
 // Install first, as npx would, so a slow install and a slow start show apart.
 writeFileSync(path.join(cwd, "package.json"), '{ "private": true }\n');
@@ -46,7 +42,7 @@ if (install.status !== 0) {
   console.error(install.stdout, install.stderr);
   process.exit(1);
 }
-const npx = (args) => run("npx", ["--no-install", ...args]);
+const npx = (args) => spawn("npx", ["--no-install", ...args], { cwd });
 
 function fail(message) {
   console.error(`FAIL: ${message}`);
@@ -79,11 +75,7 @@ async function start(args) {
 }
 
 function stop(server) {
-  if (windows) {
-    spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
-  } else {
-    server.kill("SIGINT");
-  }
+  server.kill("SIGINT");
 }
 
 const started = Date.now();
