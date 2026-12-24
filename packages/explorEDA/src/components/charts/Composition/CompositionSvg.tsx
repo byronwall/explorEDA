@@ -6,7 +6,6 @@ import {
 } from "d3-shape";
 import type { ReactNode } from "react";
 import type { ArtboardView } from "./artboardZoom";
-import { COMPOSITION_FONT } from "./compositionTypes";
 import type {
   AreaNode,
   Bounds,
@@ -81,7 +80,7 @@ export function CompositionSvg({
           ? `${view.x} ${view.y} ${scene.width / view.k} ${scene.height / view.k}`
           : `0 0 ${scene.width} ${scene.height}`
       }
-      fontFamily={COMPOSITION_FONT}
+      fontFamily={scene.fontFamily}
       {...props}
     >
       {(clips.size > 0 || gradients.length > 0 || textured) && (
@@ -196,6 +195,9 @@ function SceneNodeView({ node }: { node: SceneNode }) {
           data-node={node.key}
           fontSize={node.fontSize}
           fontWeight={node.fontWeight}
+          fontFamily={node.fontFamily}
+          fontStyle={node.italic ? "italic" : undefined}
+          letterSpacing={node.tracking}
           fill={node.fill}
           opacity={node.opacity}
           textAnchor={node.anchor}

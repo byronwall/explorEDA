@@ -359,6 +359,7 @@ function stepLines(step: AnalysisStep, previous?: AnalysisStep): string[] {
                   .join(",")}`,
               ]
             : []),
+          ...flag("keep-fields", step.keepFields),
           ...input,
         ].join(" "),
       ];
@@ -801,7 +802,11 @@ function compileStep(
       return { id: explicitId ?? sourceId, kind: "source", sourceId };
     }
     case "append": {
-      checkPairs(declaration, ["field", "from", "match"], report);
+      checkPairs(
+        declaration,
+        ["field", "from", "match", "keep-fields"],
+        report
+      );
       const sourceId = parts[0]?.text;
       if (!sourceId) {
         return fail(
@@ -823,6 +828,7 @@ function compileStep(
         }
         match[base] = own;
       }
+      const keepFields = flagValue(declaration, "keep-fields", parts.slice(1));
       return {
         id: explicitId ?? sourceId,
         kind: "append",
@@ -830,6 +836,7 @@ function compileStep(
         sourceId,
         field: single(declaration, "field") ?? DEFAULT_APPEND_FIELD,
         ...(Object.keys(match).length ? { match } : {}),
+        ...(keepFields === undefined ? {} : { keepFields }),
       };
     }
     case "lookup":

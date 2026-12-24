@@ -1,4 +1,5 @@
 import { timestampOf } from "@/lib/valueParsing";
+import { numericPixel, readNumber } from "./axes";
 import {
   evaluateCalc,
   fillCalcTokens,
@@ -15,20 +16,20 @@ import {
   type LegendPart,
   type MarkDefinition,
   type TextElement,
+  type TextStyle,
   type UnitElement,
   type ValueScale,
+  fontFamily,
   INK,
   MUTED_MARK,
 } from "./compositionTypes";
 import {
   markCategories,
-  numericPixel,
-  readNumber,
+  markRows,
+  rampColor,
   periodKey,
   shadeColor,
-  valueColor,
   valueColorSigned,
-  valueShare,
   periodStart,
   resolveUnit,
   type BandDatum,
@@ -44,7 +45,8 @@ import { pushAll } from "../../../lib/extent";
 export type MeasureText = (
   text: string,
   fontSize: number,
-  fontWeight: number
+  fontWeight: number,
+  style?: Pick<TextStyle, "font" | "italic" | "tracking">
 ) => number;
 
 export interface Bounds {
@@ -79,6 +81,11 @@ export interface TextNode extends NodeBase {
   anchor: "start" | "middle" | "end";
   /** A paper-colored outline that keeps text legible over marks. */
   halo?: string;
+  /** A CSS family, when it differs from the artboard's. */
+  fontFamily?: string;
+  italic?: boolean;
+  /** Extra space between letters, in artboard pixels. */
+  tracking?: number;
   /** Degrees to turn the text about its first line's anchor, such as -90 for a y-axis title. */
   rotate?: number;
 }
@@ -204,6 +211,8 @@ export interface CompositionScene {
   width: number;
   height: number;
   background: string;
+  /** The CSS family text draws in unless a node sets its own. */
+  fontFamily: string;
   nodes: SceneNode[];
   elements: ResolvedElement[];
 }
@@ -220,9 +229,18 @@ export const NO_DATA: CompositionData = {
  */
 export function resolveComposition(
   definition: CompositionDefinition,
-  measureText: MeasureText,
+  measure: MeasureText,
   data: CompositionData = NO_DATA
 ): CompositionScene {
+  // Text without a family of its own measures in the artboard's.
+  const font = definition.artboard.font;
+  const measureText: MeasureText = font
+    ? (text, fontSize, fontWeight, style) =>
+        measure(text, fontSize, fontWeight, {
+          ...style,
+          font: style?.font ?? font,
+        })
+    : measure;
   // Units resolve first, so guides and annotations can find their frames.
   const units = new Map<string, ResolvedUnit>();
   for (const element of definition.elements)
@@ -315,6 +333,7 @@ export function resolveComposition(
     width: definition.artboard.width,
     height: definition.artboard.height,
     background: definition.artboard.background,
+    fontFamily: fontFamily(font),
     // Shaded regions go beneath the marks they sit behind, whatever the
     // element order, so a projection tint never covers a band or a click.
     nodes: [
@@ -329,6 +348,16 @@ export function lineHeight(fontSize: number) {
   return Math.round(fontSize * 1.25);
 }
 
+/** A text node's type settings, from an element's style. */
+function typeOf(style: TextStyle) {
+  return {
+    fontFamily: style.font ? fontFamily(style.font) : undefined,
+    italic: style.italic || undefined,
+    tracking: style.tracking || undefined,
+    anchor: style.align ?? ("start" as const),
+  };
+}
+
 function resolveText(
   element: TextElement,
   measureText: MeasureText,
@@ -340,14 +369,17 @@ function resolveText(
     element.width,
     element.fontSize,
     element.fontWeight,
-    measureText
+    measureText,
+    element
   );
+  // Aligned text sits in the element's width, so a centered title centers in it.
+  const across = { start: 0, middle: 0.5, end: 1 }[element.align ?? "start"];
   const step = lineHeight(element.fontSize);
   return {
     type: "text",
     key: element.id,
     elementId: element.id,
-    x: element.x,
+    x: element.x + across * element.width,
     lines: lines.map((text, index) => ({
       text,
       // The first baseline sits one ascent below the element's top.
@@ -356,7 +388,7 @@ function resolveText(
     fontSize: element.fontSize,
     fontWeight: element.fontWeight,
     fill: element.color,
-    anchor: "start",
+    ...typeOf(element),
   };
 }
 
@@ -375,14 +407,15 @@ export function wrapText(
   width: number,
   fontSize: number,
   fontWeight: number,
-  measureText: MeasureText
+  measureText: MeasureText,
+  style?: TextStyle
 ): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
       const candidate = line ? `${line} ${word}` : word;
-      if (line && measureText(candidate, fontSize, fontWeight) > width) {
+      if (line && measureText(candidate, fontSize, fontWeight, style) > width) {
         lines.push(line);
         line = word;
       } else {
@@ -463,7 +496,8 @@ function resolveLegend(
   if (legend.items?.length)
     return resolveKeyLegend(legend, unit, definition, measureText);
   const mark = unit?.marks.find((item) => item.id === legend.markId);
-  const entries = mark ? markCategories(mark, data) : [];
+  const entries =
+    unit && mark ? markCategories(mark, markRows(unit, mark, data)) : [];
   const nodes: SceneNode[] = [];
   const swatch = Math.round(legend.fontSize * 0.9);
   const gap = 6;
@@ -792,9 +826,16 @@ function resolveRampLegend(
         ? Math.max(Math.abs(shaded[0]), Math.abs(shaded[1]))
         : shaded[1];
   }
+  // A set low end keys the ramp from it, whatever the lowest drawn value.
+  if (scale.min !== undefined && scale.center === undefined) {
+    min = scale.min;
+    if (shaded) shaded = [scale.min, shaded[1]];
+  }
   const format = (value: number) =>
     changes ? `${Math.round(value * 100)}%` : formatCalcValue(value, "number");
   const diverging = scale.center !== undefined;
+  if (scale.breaks)
+    return resolveClassLegend(legend, scale, format, measureText);
   if (scale.stops && !diverging && legend.direction === "row")
     return resolveStopsLegend(legend, scale, max, format, measureText);
   const steps = diverging ? 9 : 7;
@@ -802,6 +843,9 @@ function resolveRampLegend(
   const step = Math.round(legend.fontSize * 1.5);
   const nodes: SceneNode[] = [];
   const row = legend.direction === "row";
+  // A row's swatches share the key's width when it has one.
+  const across =
+    row && legend.width ? Math.max(1, legend.width / steps - 1) : swatch;
   for (let index = 0; index < steps; index += 1) {
     const share = steps > 1 ? index / (steps - 1) : 0;
     const value = diverging
@@ -811,19 +855,19 @@ function resolveRampLegend(
       ? shadeColor(scale, value, shaded)
       : diverging
         ? valueColorSigned(scale, value, max)
-        : valueColor(scale, valueShare(scale, value, max));
+        : rampColor(scale, value, max);
     nodes.push({
       type: "rect",
       key: `${legend.id}:${index}:swatch`,
       elementId: legend.id,
-      x: row ? legend.x + index * (swatch + 1) : legend.x,
+      x: row ? legend.x + index * (across + 1) : legend.x,
       y: row ? legend.y + (step - swatch) / 2 : legend.y + index * (swatch + 1),
-      width: swatch,
+      width: across,
       height: swatch,
       fill,
     });
   }
-  const rampLength = steps * (swatch + 1) - 1;
+  const rampLength = steps * ((row ? across : swatch) + 1) - 1;
   const low = diverging ? `−${format(max)}` : format(min);
   const high = diverging ? `+${format(max)}` : format(max);
   type Label = {
@@ -832,36 +876,65 @@ function resolveRampLegend(
     y: number;
     anchor: "start" | "middle" | "end";
   };
-  const labels: Label[] = row
-    ? [
-        {
-          text: low,
-          x: legend.x,
-          y: legend.y + step + legend.fontSize,
-          anchor: "start",
-        },
-        {
-          text: high,
-          x: legend.x + rampLength,
-          y: legend.y + step + legend.fontSize,
-          anchor: "end",
-        },
-      ]
-    : [
-        {
-          text: low,
-          x: legend.x + swatch + 4,
-          y: legend.y + legend.fontSize * 0.9,
-          anchor: "start",
-        },
-        {
-          text: high,
-          x: legend.x + swatch + 4,
-          y: legend.y + rampLength,
-          anchor: "start",
-        },
-      ];
-  if (diverging)
+  const own = legend.labels;
+  const labels: Label[] = own
+    ? own.flatMap((text, index): Label[] => {
+        const share = own.length > 1 ? index / (own.length - 1) : 0;
+        if (!text.trim()) return [];
+        return [
+          row
+            ? {
+                text,
+                x: legend.x + share * rampLength,
+                y: legend.y + step + legend.fontSize,
+                anchor:
+                  index === 0
+                    ? "start"
+                    : index === own.length - 1
+                      ? "end"
+                      : "middle",
+              }
+            : {
+                text,
+                x: legend.x + swatch + 4,
+                y:
+                  legend.y +
+                  legend.fontSize * 0.9 +
+                  share * (rampLength - legend.fontSize * 0.9),
+                anchor: "start",
+              },
+        ];
+      })
+    : row
+      ? [
+          {
+            text: low,
+            x: legend.x,
+            y: legend.y + step + legend.fontSize,
+            anchor: "start",
+          },
+          {
+            text: high,
+            x: legend.x + rampLength,
+            y: legend.y + step + legend.fontSize,
+            anchor: "end",
+          },
+        ]
+      : [
+          {
+            text: low,
+            x: legend.x + swatch + 4,
+            y: legend.y + legend.fontSize * 0.9,
+            anchor: "start",
+          },
+          {
+            text: high,
+            x: legend.x + swatch + 4,
+            y: legend.y + rampLength,
+            anchor: "start",
+          },
+        ];
+  if (diverging && !own)
     labels.push(
       row
         ? {
@@ -902,6 +975,7 @@ function resolveRampLegend(
     })
   );
   const labelWidth = Math.max(
+    0,
     ...labels.map((label) => measureText(label.text, legend.fontSize, 400))
   );
   return {
@@ -919,6 +993,102 @@ function resolveRampLegend(
           width: swatch + 8 + labelWidth,
           height: rampLength + legend.fontSize + 8,
         },
+  };
+}
+
+/**
+ * A key for a scale of classes: one flat swatch per class, low to high. Each
+ * names its class by its edges, or by the legend's own labels. In a row the
+ * text sits under its swatch, and default labels that would collide are left out.
+ */
+function resolveClassLegend(
+  legend: LegendElement,
+  scale: ValueScale,
+  format: (value: number) => string,
+  measureText: MeasureText
+) {
+  const breaks = scale.breaks!;
+  const row = legend.direction === "row";
+  const size = Math.round(legend.fontSize * 1.1);
+  const across =
+    row && legend.width
+      ? Math.max(1, legend.width / scale.colors.length - 1)
+      : Math.round(legend.fontSize * 1.8);
+  const nodes: SceneNode[] = [];
+  const top = legend.y + 4;
+  const last = scale.colors.length - 1;
+  let right = legend.x;
+  let labelRight = -Infinity;
+  scale.colors.forEach((fill, index) => {
+    const x = row ? legend.x + index * (across + 1) : legend.x;
+    const y = row ? top : top + index * (size + 3);
+    nodes.push({
+      type: "rect",
+      key: `${legend.id}:${index}:swatch`,
+      elementId: legend.id,
+      x,
+      y,
+      width: across,
+      height: size,
+      fill,
+    });
+    right = Math.max(right, x + across);
+    const text = legend.labels
+      ? (legend.labels[index] ?? "")
+      : index === 0
+        ? `< ${format(breaks[0]!)}`
+        : index === last
+          ? `≥ ${format(breaks[last - 1]!)}`
+          : row
+            ? format(breaks[index - 1]!)
+            : `${format(breaks[index - 1]!)}–${format(breaks[index]!)}`;
+    if (!text.trim()) return;
+    const width = measureText(text, legend.fontSize, 400);
+    const left = row ? x + across / 2 - width / 2 : x + across + 5;
+    if (row && !legend.labels && left < labelRight + 4) return;
+    nodes.push({
+      type: "text",
+      key: `${legend.id}:${index}:label`,
+      elementId: legend.id,
+      x: row ? x + across / 2 : left,
+      lines: [
+        {
+          text,
+          y: row
+            ? y + size + legend.fontSize + 2
+            : y + size / 2 + legend.fontSize * 0.35,
+        },
+      ],
+      fontSize: legend.fontSize,
+      fontWeight: 400,
+      fill: legend.color,
+      anchor: row ? "middle" : "start",
+    });
+    labelRight = left + width;
+    right = Math.max(right, labelRight);
+  });
+  nodes.push({
+    type: "text",
+    key: `${legend.id}:title`,
+    elementId: legend.id,
+    x: legend.x,
+    lines: [{ text: scale.name, y: legend.y - 4 }],
+    fontSize: legend.fontSize,
+    fontWeight: 600,
+    fill: legend.color,
+    anchor: "start",
+  });
+  const length = row
+    ? size + legend.fontSize + 6
+    : scale.colors.length * (size + 3);
+  return {
+    nodes,
+    bounds: {
+      x: legend.x,
+      y: legend.y - legend.fontSize - 4,
+      width: right - legend.x,
+      height: legend.fontSize + 8 + length,
+    },
   };
 }
 
@@ -968,9 +1138,11 @@ function resolveStopsLegend(
       height,
       fill: color,
     });
-    const text = format(roundStop(inverse(stop)));
+    const text = legend.labels
+      ? (legend.labels[index] ?? "")
+      : format(roundStop(inverse(stop)));
     const width = measureText(text, legend.fontSize, 400);
-    if (x >= labelRight + 4) {
+    if (text.trim() && x >= labelRight + 4) {
       nodes.push({
         type: "text",
         key: `${legend.id}:${index}:label`,
@@ -1364,10 +1536,14 @@ function resolveAnnotation(
     anchor.kind === "page" ? point.y : point.y + note.y - note.fontSize / 2;
   const lines = text.split("\n");
   const step = lineHeight(note.fontSize);
+  const weight = note.fontWeight ?? 600;
   const width = Math.max(
     8,
-    ...lines.map((line) => measureText(line, note.fontSize, 600))
+    ...lines.map((line) => measureText(line, note.fontSize, weight, note))
   );
+  // Centered or right-set text keeps its x and grows to the other sides.
+  const boxX =
+    textX - { start: 0, middle: 0.5, end: 1 }[note.align ?? "start"] * width;
   if (anchor.kind !== "page") {
     // Ring the anchor so the attachment reads even after a large nudge.
     nodes.push({
@@ -1381,14 +1557,14 @@ function resolveAnnotation(
       stroke: note.color,
     });
     if (note.leader) {
-      const toLeft = textX + width / 2 < point.x;
+      const toLeft = boxX + width / 2 < point.x;
       nodes.push({
         type: "line",
         key: `${note.id}:leader`,
         elementId: note.id,
         x1: point.x + (toLeft ? -5 : 5),
         y1: point.y,
-        x2: toLeft ? textX + width + 3 : textX - 3,
+        x2: toLeft ? boxX + width + 3 : boxX - 3,
         y2: top + step / 2,
         stroke: note.color,
         strokeWidth: 1,
@@ -1405,14 +1581,14 @@ function resolveAnnotation(
       y: top + Math.round(note.fontSize * 0.95) + index * step,
     })),
     fontSize: note.fontSize,
-    fontWeight: 600,
+    fontWeight: weight,
     fill: note.color,
-    anchor: "start",
+    ...typeOf(note),
     halo: paper,
   });
   return {
     nodes,
-    bounds: { x: textX, y: top, width, height: lines.length * step },
+    bounds: { x: boxX, y: top, width, height: lines.length * step },
     anchor: { kind: anchor.kind, point, glyph },
   };
 }

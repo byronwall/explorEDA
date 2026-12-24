@@ -67,6 +67,8 @@ interface Spec {
   refs?: Record<string, Ref>;
   /** Paths that hold lists of plain values. */
   lists?: string[];
+  /** Lists whose values stay text, such as a key's labels. */
+  textLists?: string[];
   /** Paths that hold text even when the text looks like a number. */
   texts?: string[];
   /**
@@ -75,11 +77,19 @@ interface Spec {
    */
   records?: string[];
   /** Two paths written as one word: `at=32,26` or `size=120x180`. */
-  pairs?: Array<{ word: string; paths: [string, string]; separator: string }>;
+  pairs?: PairSpec[];
   /** Nested objects written as child lines, such as a unit's `repeat`. */
   objects?: Record<string, ObjectSpec>;
   /** Lists of parts written as child lines, such as a unit's marks. */
   children?: Record<string, ChildList>;
+}
+
+interface PairSpec {
+  word: string;
+  paths: [string, string];
+  separator: string;
+  /** Both sides are text, such as `where=source:troops`. */
+  text?: boolean;
 }
 
 interface ObjectSpec {
@@ -105,6 +115,13 @@ const ELEMENT_XY = {
   separator: ",",
 };
 
+const WHERE: PairSpec = {
+  word: "where",
+  paths: ["where.field", "where.values"],
+  separator: ":",
+  text: true,
+};
+
 function textSpec(
   keyword: string,
   role: string,
@@ -119,6 +136,7 @@ function textSpec(
     constants: { kind: "text", role },
     positional: "text",
     pairs: [ELEMENT_XY],
+    texts: ["font"],
     defaults: (_part, context) => ({
       name,
       x: 32,
@@ -158,14 +176,23 @@ function markSpec(
 
 const counted = (part: Record_) => (part.measureField ? "sum" : "count");
 
+/** Marks placed by x and y can pick their rows. */
+const ROWS = { pairs: [WHERE] };
+
 const MARK_SPECS: Spec[] = [
-  markSpec("path", () => ({ stroke: INK, strokeWidth: 1.5 }), XY_REFS),
-  markSpec("point", () => ({ fill: INK, radius: 3.5, labelEvery: 0 }), XY_REFS),
-  markSpec("band", () => ({ fill: INK, opacity: 0.25 }), XY_REFS),
+  markSpec("path", () => ({ stroke: INK, strokeWidth: 1.5 }), XY_REFS, ROWS),
+  markSpec(
+    "point",
+    () => ({ fill: INK, radius: 3.5, labelEvery: 0 }),
+    XY_REFS,
+    ROWS
+  ),
+  markSpec("band", () => ({ fill: INK, opacity: 0.25 }), XY_REFS, ROWS),
   markSpec(
     "span",
     () => ({ fill: INK, openEnd: true, labelMinWidth: 40, inset: 1 }),
-    XY_REFS
+    XY_REFS,
+    ROWS
   ),
   markSpec(
     "strip",
@@ -275,6 +302,20 @@ const INSET_SPEC: Spec = {
   },
 };
 
+const AXIS_SPEC: Spec = {
+  keyword: "axis",
+  prefix: "axis",
+  constants: {},
+  // The scale leads the line: `axis Year side=top`.
+  positional: "scaleId",
+  pairs: [WHERE],
+  defaults: () => ({}),
+  refs: { scaleId: { word: "scale", space: "scale" } },
+  lists: ["values", "labels"],
+  textLists: ["labels"],
+  texts: ["title", "labelValues"],
+};
+
 const ITEM_SPEC: Spec = {
   keyword: "item",
   prefix: "",
@@ -292,6 +333,7 @@ const UNIT_SPEC: Spec = {
   pairs: [
     ELEMENT_XY,
     { word: "size", paths: ["frame.width", "frame.height"], separator: "x" },
+    WHERE,
   ],
   defaults: () => ({
     "label.show": true,
@@ -328,6 +370,7 @@ const UNIT_SPEC: Spec = {
     window: { keyword: "window", positional: "field", texts: ["min", "max"] },
   },
   children: {
+    axes: { specs: [AXIS_SPEC] },
     marks: { specs: MARK_SPECS },
     insets: { specs: [INSET_SPEC] },
   },
@@ -350,6 +393,8 @@ const ELEMENT_SPECS: Spec[] = [
       markId: { word: "mark", space: "mark" },
       scaleId: { word: "scale", space: "scale" },
     },
+    lists: ["labels"],
+    textLists: ["labels"],
     children: { items: { specs: [ITEM_SPEC] } },
   },
   {
@@ -375,9 +420,11 @@ const ELEMENT_SPECS: Spec[] = [
     constants: { kind: "annotation" },
     positional: "text",
     pairs: [ELEMENT_XY],
+    texts: ["font"],
     defaults: (part) => ({
       name: part.text,
       fontSize: 11,
+      fontWeight: 600,
       color: INK,
       leader: true,
       "anchor.kind": "page",
@@ -415,7 +462,7 @@ const SCALE_SPECS: Spec[] = [
       transform: "linear",
       colors: ["#e8eef6", "#1f4e8c"],
     }),
-    lists: ["colors", "stops"],
+    lists: ["colors", "stops", "breaks"],
   },
 ];
 
@@ -435,7 +482,8 @@ const MEASURE_SPEC: Spec = {
  * without. A path ending in `.*` allows anything under it. Compile reports
  * any other setting, and leaves out a part that lacks a required one.
  */
-const XY_MARK = ["name", "frameId", "xScaleId", "yScaleId"];
+const XY_MARK = ["name", "frameId", "xScaleId", "yScaleId", "where.field"];
+const TYPE_SETTINGS = ["font", "italic", "tracking", "align"];
 const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
   title: {
     allowed: [
@@ -447,6 +495,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "fontSize",
       "fontWeight",
       "color",
+      ...TYPE_SETTINGS,
     ],
     required: ["text", "x", "y"],
   },
@@ -460,6 +509,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "fontSize",
       "fontWeight",
       "color",
+      ...TYPE_SETTINGS,
     ],
     required: ["text", "x", "y"],
   },
@@ -473,6 +523,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "fontSize",
       "fontWeight",
       "color",
+      ...TYPE_SETTINGS,
     ],
     required: ["text", "x", "y"],
   },
@@ -486,8 +537,33 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "axis",
       "axisTitles.x",
       "axisTitles.y",
+      "where.field",
+      "outline",
+      "background",
     ],
     required: ["x", "y", "frame.width", "frame.height"],
+  },
+  axis: {
+    allowed: [
+      "scaleId",
+      "side",
+      "title",
+      "ticks",
+      "values",
+      "labels",
+      "step",
+      "labelField",
+      "labelValues",
+      "where.field",
+      "rotate",
+      "grid",
+      "gridColor",
+      "color",
+      "fontSize",
+      "offset",
+      "tick",
+    ],
+    required: ["scaleId", "side"],
   },
   legend: {
     allowed: [
@@ -501,6 +577,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "fontSize",
       "color",
       "width",
+      "labels",
     ],
     required: ["x", "y", "unitId", "markId"],
   },
@@ -528,7 +605,9 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "x",
       "y",
       "fontSize",
+      "fontWeight",
       "color",
+      ...TYPE_SETTINGS,
       "leader",
       "on",
       "point",
@@ -784,6 +863,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "max",
       "transform",
       "ticks",
+      "reverse",
     ],
     required: ["field"],
   },
@@ -798,7 +878,9 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "transform",
       "colors",
       "stops",
+      "breaks",
       "center",
+      "min",
       "max",
     ],
   },
@@ -876,6 +958,10 @@ const NUMBERS = [
   "startValue",
   "topN",
   "hole",
+  "tracking",
+  "rotate",
+  "offset",
+  "tick",
 ];
 const BOOLEANS = [
   "axis",
@@ -892,19 +978,31 @@ const BOOLEANS = [
   "zero",
   "nice",
   "show",
+  "italic",
+  "grid",
+  "reverse",
 ];
+const ALIGN = ["start", "middle", "end"] as const;
 const SCALE_DOMAIN = ["shared", "instance"] as const;
 const VALUES: Record<string, Record<string, ValueRule>> = {
-  title: { fontWeight: [400, 600, 700] },
-  subtitle: { fontWeight: [400, 600, 700] },
-  footnote: { fontWeight: [400, 600, 700] },
+  title: { fontWeight: [400, 600, 700], align: ALIGN },
+  subtitle: { fontWeight: [400, 600, 700], align: ALIGN },
+  footnote: { fontWeight: [400, 600, 700], align: ALIGN },
   legend: { direction: ["row", "column"] },
   rule: {
     axis: ["x", "y"],
     shade: ["none", "after", "before"],
     "value.kind": ["constant", "calc"],
   },
-  note: { pick: ["max", "min", "first", "last", "at"] },
+  note: {
+    pick: ["max", "min", "first", "last", "at"],
+    fontWeight: [400, 600, 700],
+    align: ALIGN,
+  },
+  axis: {
+    side: ["top", "bottom", "left", "right"],
+    ticks: ["auto", "none", "data"],
+  },
   item: { part: ["main", "muted", "band", "median", "missing"] },
   path: {
     labels: ["none", "start", "end", "both"],
@@ -1045,6 +1143,7 @@ export function partSettings(keyword: string): string[] {
       ...ELEMENT_SPECS,
       ...MARK_SPECS,
       INSET_SPEC,
+      AXIS_SPEC,
       ITEM_SPEC,
       ...SCALE_SPECS,
     ].find((item) => item.keyword === keyword) ??
@@ -1056,11 +1155,16 @@ export function partSettings(keyword: string): string[] {
   return [...new Set(words)];
 }
 
+/** Every setting word that some part of a composition takes. */
+export function compositionWords(): string[] {
+  return [...new Set(Object.keys(SETTINGS).flatMap(partSettings))];
+}
+
 /** Every kind of part and the settings it takes, required ones first. */
 export function compositionReference(): string[] {
   const groups: Array<[string, string[]]> = [
     ["Text", ["title", "subtitle", "footnote"]],
-    ["Parts", ["unit", "legend", "rule", "note", "inset", "item"]],
+    ["Parts", ["unit", "axis", "legend", "rule", "note", "inset", "item"]],
     ["Inside a unit", ["repeat", "label", "window"]],
     ["Marks", MARK_SPECS.map((spec) => spec.keyword)],
     ["Scales (scale <kind>)", SCALE_SPECS.map((spec) => spec.keyword)],
@@ -1074,6 +1178,7 @@ export function compositionReference(): string[] {
         ...ELEMENT_SPECS,
         ...MARK_SPECS,
         INSET_SPEC,
+        AXIS_SPEC,
         ITEM_SPEC,
         ...SCALE_SPECS,
       ].find((item) => item.keyword === keyword);
@@ -1194,7 +1299,7 @@ function decodeValue(
   if (list) {
     return value.raw === ""
       ? []
-      : value.items.map((item) => decodeItem(item, false, undefined));
+      : value.items.map((item) => decodeItem(item, text, undefined));
   }
   if (value.items.length > 1) {
     return value.raw;
@@ -1302,7 +1407,7 @@ function specFor(specs: Spec[], part: Record_): Spec | undefined {
   );
 }
 
-function refText(scope: LiftScope, space: Space, id: unknown): string {
+function handleIn(scope: LiftScope, space: Space, id: string): string {
   const items =
     space === "unit"
       ? scope.units
@@ -1313,7 +1418,11 @@ function refText(scope: LiftScope, space: Space, id: unknown): string {
           : space === "mark"
             ? scope.marks
             : scope.insets;
-  return encodeValue(handleFor(items, String(id), space));
+  return handleFor(items, id, space);
+}
+
+function refText(scope: LiftScope, space: Space, id: unknown): string {
+  return encodeValue(handleIn(scope, space, String(id)));
 }
 
 /** `unit[key]`, with a side that holds a bracket of its own quoted. */
@@ -1321,6 +1430,27 @@ function keyedText(scope: LiftScope, unitId: unknown, key: unknown): string {
   const side = (text: string) =>
     /[[\]]/.test(text) ? quote(text) : encodeScalar(text);
   return `${side(handleFor(scope.units, String(unitId), "unit"))}[${side(String(key))}]`;
+}
+
+/** One side of a text pair: plain unless it needs quotes to read back. */
+function sideText(value: unknown, separator: string): string {
+  const text = String(value);
+  return text.includes(separator) ? quote(text) : encodeScalar(text);
+}
+
+/** Reads a text pair's two sides, each maybe quoted: `where="Kind":a`. */
+function splitTextPair(
+  raw: string,
+  separator: string
+): [string, string] | undefined {
+  const quoted = /^"(?:[^"\\]|\\.)*"/.exec(raw)?.[0];
+  const at = quoted ? quoted.length : raw.indexOf(separator);
+  if (at < 1 || raw[at] !== separator) return undefined;
+  const read = (text: string) =>
+    text.startsWith('"') ? readQuoted(text) : text;
+  const left = read(raw.slice(0, at));
+  const right = read(raw.slice(at + 1));
+  return left && right ? [left, right] : undefined;
 }
 
 /** One part's head tokens, without its children. */
@@ -1334,7 +1464,11 @@ function liftTokens(
   const defaults = spec.defaults(part, scope.context);
   const tokens: string[] = [];
   if (spec.positional && flat[spec.positional] !== undefined) {
-    tokens.push(encodePositional(flat[spec.positional]));
+    const ref = spec.refs?.[spec.positional];
+    const value = flat[spec.positional];
+    tokens.push(
+      encodePositional(ref ? handleIn(scope, ref.space, String(value)) : value)
+    );
   }
   const used = new Set<string>([
     ...Object.keys(spec.constants),
@@ -1353,7 +1487,11 @@ function liftTokens(
     ) {
       continue;
     }
-    tokens.push(`${pair.word}=${flat[a]}${pair.separator}${flat[b]}`);
+    tokens.push(
+      pair.text
+        ? `${pair.word}=${sideText(flat[a], pair.separator)}${pair.separator}${sideText(flat[b], pair.separator)}`
+        : `${pair.word}=${flat[a]}${pair.separator}${flat[b]}`
+    );
   }
   for (const [path, value] of Object.entries(flat)) {
     if (
@@ -1559,6 +1697,7 @@ export function liftComposition(definition: CompositionDefinition): {
   if (artboard.background !== PAPER) {
     head.push(`background=${encodeValue(artboard.background)}`);
   }
+  if (artboard.font) head.push(`font=${encodeValue(artboard.font)}`);
   const units = definition.elements.filter(
     (element) => element.kind === "unit"
   ) as unknown as Named[];
@@ -1668,7 +1807,19 @@ function lowerPart(
   }
   const positional = [...declaration.positional];
   if (spec.positional && positional[0]) {
-    setFlat(part, spec.positional, positional.shift()!.value.items[0]!.text);
+    const first = positional.shift()!;
+    const text = first.value.items[0]!.text;
+    const ref = spec.refs?.[spec.positional];
+    if (ref)
+      pending.push({
+        target: part,
+        path: spec.positional,
+        space: ref.space,
+        text,
+        span: first.span,
+        owner: part,
+      });
+    else setFlat(part, spec.positional, text);
   }
   for (const extra of positional) {
     lower.problems.push({
@@ -1770,7 +1921,7 @@ const partSpans = new WeakMap<Record_, { span: DslSpan; spec: Spec }>();
 function lowerPair(
   spec: Pick<
     Spec,
-    "pairs" | "refs" | "lists" | "texts" | "records" | "keyword"
+    "pairs" | "refs" | "lists" | "textLists" | "texts" | "records" | "keyword"
   > & {
     defaults?: Spec["defaults"];
   },
@@ -1814,6 +1965,19 @@ function lowerPair(
     });
     return;
   }
+  if (compound?.text) {
+    const sides = splitTextPair(pair.value.raw, compound.separator);
+    if (!sides) {
+      lower.problems.push({
+        message: `${pair.key}= needs a field and its values, as in ${pair.key}=source${compound.separator}stations.`,
+        span: pair.span,
+      });
+      return;
+    }
+    setFlat(part, compound.paths[0], sides[0]);
+    setFlat(part, compound.paths[1], sides[1]);
+    return;
+  }
   if (compound) {
     const pieces = pair.value.raw.split(compound.separator);
     const numbers = pieces.map(Number);
@@ -1854,7 +2018,8 @@ function lowerPair(
   const value = decodeValue(pair.value, {
     list: (spec.lists ?? []).includes(pair.key),
     text:
-      TEXT_PATHS.includes(pair.key) || (spec.texts ?? []).includes(pair.key),
+      TEXT_PATHS.includes(pair.key) ||
+      [...(spec.texts ?? []), ...(spec.textLists ?? [])].includes(pair.key),
     current,
   });
   const wrong = valueProblem(spec.keyword, pair.key, value);
@@ -1936,7 +2101,7 @@ function assignIds(
  */
 export function lowerComposition(
   declaration: DslDeclaration,
-  head: { width?: number; height?: number; background?: string },
+  head: { width?: number; height?: number; background?: string; font?: string },
   problems: CompositionProblem[]
 ): CompositionDefinition {
   const context: Context = { artboardWidth: head.width ?? 960 };
@@ -1947,6 +2112,7 @@ export function lowerComposition(
       width: head.width ?? 960,
       height: head.height ?? 600,
       background: head.background ?? PAPER,
+      ...(head.font && { font: head.font }),
     },
     elements: [] as Record_[],
     scales: [] as Record_[],
@@ -2046,11 +2212,11 @@ export function lowerComposition(
   for (const unit of definition.elements.filter(
     (part) => part.kind === "unit"
   )) {
-    for (const key of ["marks", "insets"] as const) {
+    for (const key of ["marks", "insets", "axes"] as const) {
       const list = (unit[key] as Record_[] | undefined) ?? [];
       assignIds(
         list,
-        list.map(() => (key === "marks" ? "mark" : "inset")),
+        list.map(() => ({ marks: "mark", insets: "inset", axes: "axis" })[key]),
         list.map(() => ({ line: 0, column: 0, length: 0 })),
         lower
       );
@@ -2131,7 +2297,7 @@ export function lowerComposition(
   };
   for (const element of definition.elements) {
     checkPart(element);
-    for (const key of ["marks", "insets", "items"]) {
+    for (const key of ["marks", "insets", "axes", "items"]) {
       for (const child of (element[key] as Record_[] | undefined) ?? []) {
         checkPart(child);
       }
@@ -2143,7 +2309,7 @@ export function lowerComposition(
       (part) => !broken.has(part)
     );
     for (const element of definition.elements) {
-      for (const key of ["marks", "insets", "items"]) {
+      for (const key of ["marks", "insets", "axes", "items"]) {
         if (Array.isArray(element[key])) {
           element[key] = (element[key] as Record_[]).filter(
             (part) => !broken.has(part)
@@ -2199,6 +2365,11 @@ function keepDrawableParts(
   // A plain check, not a type guard, so a failing definition keeps its type.
   const valid = (value: unknown): boolean => isCompositionDefinition(value);
   if (valid(definition)) return definition;
+  definition = {
+    ...definition,
+    scales: withUsableBreaks(definition, problems),
+  };
+  if (valid(definition)) return definition;
   const base = { ...definition, elements: [] };
   if (!valid(base)) return definition;
   const report = (part: Record_) => {
@@ -2230,6 +2401,34 @@ function keepDrawableParts(
     return [];
   });
   return { ...definition, elements };
+}
+
+/** Drops class edges a value scale can't use, so the scale falls back to its ramp. */
+function withUsableBreaks(
+  definition: CompositionDefinition,
+  problems: CompositionProblem[]
+): CompositionDefinition["scales"] {
+  return definition.scales.map((scale) => {
+    if (scale.kind !== "value" || !scale.breaks) return scale;
+    const { breaks, ...ramp } = scale;
+    const count = breaks.length + 1;
+    const reason =
+      scale.colors.length !== count
+        ? `it needs ${count} colors, one more than its breaks, and has ${scale.colors.length}`
+        : breaks.some((edge, i) => i > 0 && !(edge > breaks[i - 1]!))
+          ? "breaks must go up"
+          : scale.stops || scale.center
+            ? "breaks can't join stops= or center="
+            : undefined;
+    if (!reason) return scale;
+    const where = partSpans.get(scale as unknown as Record_);
+    if (where)
+      problems.push({
+        message: `scale ${partLabel(scale as unknown as Record_)} ignored its breaks: ${reason}.`,
+        span: where.span,
+      });
+    return ramp;
+  });
 }
 
 /** How a diagnostic names a part: its kind and name. */

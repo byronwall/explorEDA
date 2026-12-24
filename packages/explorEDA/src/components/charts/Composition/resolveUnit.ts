@@ -1,5 +1,5 @@
 import { quantileSorted } from "d3-array";
-import { scaleLinear, scaleLog, scaleTime } from "d3-scale";
+import { scaleLinear } from "d3-scale";
 import { finiteNumber, timestampOf } from "@/lib/valueParsing";
 import type { datum } from "@/types/ChartTypes";
 import {
@@ -21,6 +21,12 @@ import {
   type NumericScale,
   type PathMark,
   STACK_COLORS,
+  isXyMark,
+  LIGHT_INK,
+  LIGHT_MUTED_INK,
+  type AxisLine,
+  type CompositionScale,
+  type RowTest,
   type PointMark,
   type PositionScale,
   type StackMark,
@@ -45,6 +51,35 @@ import type {
   SceneNode,
   TextNode,
 } from "./resolveComposition";
+import {
+  BAR_SCALE,
+  compactFormat,
+  DENSITY_SCALE,
+  formatTick,
+  GRID,
+  isDateColumn,
+  isRankScale,
+  MIDDLE_SCALE,
+  numericAxis,
+  numericAxisNodes,
+  numericGridNodes,
+  numericPixel,
+  rankedMarkId,
+  rankScale,
+  readNumber,
+  SHARE_SCALE,
+  tickFormat,
+  TOTAL_SCALE,
+  type NumericAxis,
+} from "./axes";
+import {
+  axisLineNodes,
+  axisLineTicks,
+  axisTitleNode,
+  gridLineNodes,
+  type AxisInk,
+  type AxisLineScale,
+} from "./axisLines";
 import { evaluateCalc, formatCalcValue, type CalcResult } from "./calculations";
 import { dodgePositions } from "./labelDodge";
 import { swarmOffsets } from "./swarm";
@@ -74,34 +109,50 @@ export interface CompositionData {
   rankMax?: Map<string, number>;
 }
 
+/** The rows a test keeps, matched by their value as text. */
+function whereTest(where: RowTest, data: Pick<CompositionData, "column">) {
+  const column = data.column(where.field);
+  const kept = new Set(
+    where.values
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+  return (id: number) => kept.has(categoryKey(column[id]));
+}
+
+/** The data cut to the rows a test keeps; the same data without one. */
+export function rowsWhere(
+  data: CompositionData,
+  where: RowTest | undefined
+): CompositionData {
+  if (!where) return data;
+  const test = whereTest(where, data);
+  return {
+    ...data,
+    allIds: data.allIds.filter(test),
+    liveIds: data.liveIds.filter(test),
+  };
+}
+
+/**
+ * The rows one mark of a unit can draw, across every repeat. Legends read
+ * categories and extents from the same rows as the mark, so the two agree.
+ */
+export function markRows(
+  unit: UnitElement,
+  mark: MarkDefinition,
+  data: CompositionData
+): CompositionData {
+  return rowsWhere(
+    rowsWhere(data, unit.where),
+    isXyMark(mark) ? mark.where : undefined
+  );
+}
+
 export interface PositionBin {
   key: string;
   label: string;
-}
-
-/** A numeric scale as one repeat uses it: its domain and pixel range. */
-export interface NumericAxis {
-  scale: NumericScale;
-  domain: [number, number];
-  range: [number, number];
-  /** The field holds dates, read as timestamps; ticks format as dates. */
-  dates?: boolean;
-}
-
-/** A numeric scale's reading of a value: a number, or a date as its timestamp. */
-export function readNumber(value: datum): number | undefined {
-  return finiteNumber(value) ?? timestampOf(value);
-}
-
-/** True when a column's first readable value is a date rather than a number. */
-export function isDateColumn(column: Record<number, datum>, ids: number[]) {
-  for (const id of ids) {
-    const value = column[id];
-    if (value === null || value === undefined || value === "") continue;
-    if (finiteNumber(value) !== undefined) return false;
-    return timestampOf(value) !== undefined;
-  }
-  return false;
 }
 
 export interface ResolvedInstance {
@@ -280,8 +331,6 @@ export interface ResolvedUnit {
   instances: ResolvedInstance[];
 }
 
-const GRID = "#e6e8eb";
-
 /** Rows of one repeat. */
 interface Subset {
   key: string;
@@ -340,9 +389,16 @@ interface SummaryGroup {
 export function resolveUnit(
   definition: CompositionDefinition,
   unit: UnitElement,
-  data: CompositionData
+  graphic: CompositionData
 ): ResolvedUnit {
-  const subsets = repeatSubsets(unit, data, definition);
+  const ink = inksOn(definition.artboard.background);
+  // Placed axes replace the automatic one.
+  const axisLines = unit.axes ?? [];
+  const autoAxis = unit.axis && !axisLines.length;
+  // The unit draws its own rows. Shared scales and whole-graphic measures
+  // still read every row, so units over one graphic stay aligned.
+  const subsets = repeatSubsets(unit, graphic, definition);
+  let data = rowsWhere(graphic, unit.where);
   const scale = (id: string) =>
     definition.scales.find((item) => item.id === id);
   const marks: ResolvedMark[] = [];
@@ -577,10 +633,13 @@ export function resolveUnit(
       const yColumn = data.column(rankBy!.field);
       const order = ("rank" in mark ? mark.rank : undefined) ?? "desc";
       for (const subset of subsets) {
-        const ids =
+        const rows =
           "population" in mark && mark.population === "composition"
             ? data.liveIds
             : subset.liveIds;
+        const ids = mark.where
+          ? rows.filter(whereTest(mark.where, data))
+          : rows;
         const record = rankRows(ids, xColumn, yColumn, order);
         ranks.set(`${mark.id}|${subset.key}`, record);
         const deepest = Math.max(0, minMax(Object.values(record))[1]);
@@ -621,7 +680,7 @@ export function resolveUnit(
       return positionBins(scale, data.column(scale.field), subset.allIds);
     let bins = sharedBins.get(scale.id);
     if (!bins) {
-      bins = positionBins(scale, data.column(scale.field), data.allIds);
+      bins = positionBins(scale, data.column(scale.field), graphic.allIds);
       sharedBins.set(scale.id, bins);
     }
     return bins;
@@ -649,7 +708,7 @@ export function resolveUnit(
   for (const scale of definition.scales)
     if (
       scale.kind === "numeric" &&
-      isDateColumn(data.column(scale.field), data.allIds)
+      isDateColumn(data.column(scale.field), graphic.allIds)
     )
       dateScales.add(scale.id);
   const axisFor = (
@@ -696,7 +755,7 @@ export function resolveUnit(
       // rows inside the window on every other field.
       const inside = windowTest(window, data);
       const ids = (
-        scale.domain === "instance" ? subset.allIds : data.allIds
+        scale.domain === "instance" ? subset.allIds : graphic.allIds
       ).filter(inside);
       const key = `${scale.id}|${scale.domain === "instance" ? subset.key : ""}|${window.field}|${window.min ?? ""}|${window.max ?? ""}`;
       let domain = windowedDomains.get(key);
@@ -722,7 +781,7 @@ export function resolveUnit(
     if (!domain) {
       domain = bound
         ? numericDomainOf(scale, quartileExtent(scale))
-        : numericDomain(scale, columnsOf(scale), data.allIds);
+        : numericDomain(scale, columnsOf(scale), graphic.allIds);
       sharedDomains.set(scale.id, domain);
     }
     return domain;
@@ -839,6 +898,11 @@ export function resolveUnit(
     })
   );
 
+  // Each x–y mark's rows across the graphic, for its colors and sizes.
+  const rowsOf = new Map(
+    xys.map(({ mark }) => [mark.id, rowsWhere(data, mark.where)])
+  );
+
   const nodes: SceneNode[] = [];
   const instances: ResolvedInstance[] = [];
   const labelSize = unit.label.fontSize;
@@ -846,7 +910,7 @@ export function resolveUnit(
   const labelTop = unit.repeat.arrangement !== "rows" && unit.label.show;
   const labelWidth = labelLeft ? unit.label.width : 0;
   const labelHeight = labelTop ? Math.round(labelSize * 1.6) : 0;
-  const axisHeight = unit.axis ? (unit.axisTitles?.x ? 34 : 16) : 0;
+  const axisHeight = autoAxis ? (unit.axisTitles?.x ? 34 : 16) : 0;
   // Rows share one axis under the last row; columns and grids label each frame.
   const axisPerUnit = unit.repeat.arrangement !== "rows";
   const cellWidth = labelWidth + unit.frame.width;
@@ -878,7 +942,7 @@ export function resolveUnit(
   const sizes = weightCalc
     ? (() => {
         const weights = subsets.map((subset) =>
-          Math.max(0, evaluateCalc(weightCalc, data, subset).value ?? 0)
+          Math.max(0, evaluateCalc(weightCalc, graphic, subset).value ?? 0)
         );
         const total = weights.reduce((sum, weight) => sum + weight, 0);
         const base = unit.frame[weighted] * subsets.length;
@@ -898,6 +962,36 @@ export function resolveUnit(
         unit.repeat.gap;
     });
   }
+
+  const cells: {
+    row: number;
+    column: number;
+    frame: Bounds;
+    subset: Subset;
+  }[] = [];
+  const lineTicks = new Map<string, ReturnType<typeof axisLineTicks>>();
+  /** An axis line's scale as one repeat uses it. */
+  const lineScale = (
+    line: AxisLine,
+    subset: Subset,
+    frame: Bounds
+  ): AxisLineScale | undefined => {
+    const named = scale(line.scaleId);
+    if (named?.kind === "position")
+      return { kind: "position", bins: binsFor(named, subset) };
+    if (named?.kind !== "numeric") return undefined;
+    return {
+      kind: "numeric",
+      axis: axisFor(
+        named,
+        subset,
+        line.side === "top" || line.side === "bottom"
+          ? [frame.x, frame.x + frame.width]
+          : [frame.y + frame.height, frame.y],
+        unit.window
+      ),
+    };
+  };
 
   subsets.forEach((subset, index) => {
     const cell = tiles?.get(subset.key) ?? {
@@ -936,7 +1030,7 @@ export function resolveUnit(
     const labelCalc = definition.calculations.find(
       (calc) => calc.id === unit.label.valueCalcId
     );
-    const labelValue = labelCalc && evaluateCalc(labelCalc, data, subset);
+    const labelValue = labelCalc && evaluateCalc(labelCalc, graphic, subset);
     // A ridge rises from its baseline, so its name sits on that line;
     // other rows center their names.
     const labelRowY = (bounds: Bounds) =>
@@ -997,7 +1091,7 @@ export function resolveUnit(
         ],
         fontSize: labelSize,
         fontWeight: signed.color ? 700 : 400,
-        fill: signed.color ?? MUTED_INK,
+        fill: signed.color ?? ink.text,
         anchor: valueColumn ? "middle" : "end",
       });
     }
@@ -1019,7 +1113,7 @@ export function resolveUnit(
         ],
         fontSize: labelSize,
         fontWeight: override?.emphasize ? 700 : 600,
-        fill: override?.accent ?? INK,
+        fill: override?.accent ?? ink.strong,
         anchor: "start",
       });
     }
@@ -1091,10 +1185,46 @@ export function resolveUnit(
                 ),
               }
             : undefined;
-    const drawAxis = unit.axis && (axisPerUnit || index === subsets.length - 1);
+    const drawAxis = autoAxis && (axisPerUnit || index === subsets.length - 1);
     // Grid lines sit under the marks.
-    if (xy && unit.axis)
-      nodes.push(...numericGridNodes(unit, subset.key, xy, frame));
+    if (xy && autoAxis)
+      nodes.push(...numericGridNodes(unit, subset.key, xy, frame, ink.grid));
+    if (unit.background)
+      nodes.push({
+        type: "rect",
+        key: `${unit.id}:${subset.key}:background`,
+        elementId: unit.id,
+        instanceKey: subset.key,
+        ...frame,
+        fill: unit.background,
+      });
+    cells.push({ row, column, frame, subset });
+    for (const line of axisLines) {
+      const at = lineScale(line, subset, frame);
+      if (!at) continue;
+      const kept = line.where && whereTest(line.where, data);
+      const ticks = axisLineTicks(
+        line,
+        at,
+        frame,
+        kept ? subset.allIds.filter(kept) : subset.allIds,
+        data.column
+      );
+      lineTicks.set(`${line.id}|${subset.key}`, ticks);
+      nodes.push(
+        ...gridLineNodes(
+          line,
+          ticks,
+          frame,
+          {
+            key: `${unit.id}:${subset.key}:${line.id}`,
+            elementId: unit.id,
+            instanceKey: subset.key,
+          },
+          ink
+        )
+      );
+    }
 
     aggregated[index]!.forEach(({ bins, glyphs }, markIndex) => {
       const { mark, value } = strips[markIndex]!;
@@ -1112,7 +1242,14 @@ export function resolveUnit(
             mark: { ...mark, fill: override.accent },
             value: {
               ...value,
-              colors: [value.colors[0]!, override.accent],
+              // Classes keep their edges, so they need as many colors.
+              colors: value.breaks
+                ? value.colors.map((_, step, all) =>
+                    scaleLinear<string>()
+                      .domain([0, all.length - 1])
+                      .range([all[0]!, override.accent!])(step)
+                  )
+                : [value.colors[0]!, override.accent],
               stops: undefined,
             },
           }
@@ -1136,13 +1273,21 @@ export function resolveUnit(
       marksHere: ResolvedXy[]
     ) => {
       const inside = window ? windowTest(window, data) : undefined;
-      const frameData = inside
-        ? { ...data, liveIds: data.liveIds.filter(inside) }
-        : data;
-      const frameSubset = inside
-        ? { ...subset, liveIds: subset.liveIds.filter(inside) }
-        : subset;
       for (const item of marksHere) {
+        const rows = rowsOf.get(item.mark.id)!;
+        const frameData = inside
+          ? { ...rows, liveIds: rows.liveIds.filter(inside) }
+          : rows;
+        const kept = item.mark.where && whereTest(item.mark.where, data);
+        const frameSubset =
+          inside || kept
+            ? {
+                ...subset,
+                liveIds: subset.liveIds.filter(
+                  (id) => (!inside || inside(id)) && (!kept || kept(id))
+                ),
+              }
+            : subset;
         const axes = {
           x: axisFor(
             item.x,
@@ -1168,7 +1313,7 @@ export function resolveUnit(
           shadeScale?.kind === "value" &&
           (item.mark.type === "point" || item.mark.type === "path") &&
           item.mark.valueField
-            ? rowShade(shadeScale, item.mark.valueField, data)
+            ? rowShade(shadeScale, item.mark.valueField, graphic)
             : undefined;
         const drawn =
           item.mark.type === "band"
@@ -1488,9 +1633,13 @@ export function resolveUnit(
       const first = strips[0];
       if (first) {
         const bins = binsFor(first.position, subset);
-        nodes.push(...axisNodes(unit, subset.key, first.position, bins, frame));
+        nodes.push(
+          ...axisNodes(unit, subset.key, first.position, bins, frame, ink.text)
+        );
       } else if (xy) {
-        nodes.push(...numericAxisNodes(unit, subset.key, xy, frame));
+        nodes.push(
+          ...numericAxisNodes(unit, subset.key, xy, frame, 10, ink.text)
+        );
       } else if (stacks[0] && stacks[0].mark.normalize) {
         for (const share of [0, 0.25, 0.5, 0.75, 1])
           nodes.push({
@@ -1578,6 +1727,19 @@ export function resolveUnit(
     });
   });
 
+  nodes.push(...unitAxisNodes(unit, axisLines, cells, lineTicks, scale, ink));
+  if (unit.outline)
+    for (const { frame, subset } of cells)
+      nodes.push({
+        type: "rect",
+        key: `${unit.id}:${subset.key}:outline`,
+        elementId: unit.id,
+        instanceKey: subset.key,
+        ...frame,
+        fill: "none",
+        stroke: unit.outline,
+      });
+
   // Connected stacks join each category's edge from one repeat to the next.
   for (const { mark, x } of stacks) {
     if (!mark.connect || x) continue;
@@ -1598,6 +1760,88 @@ export function resolveUnit(
         ]
       : nodes;
   return { nodes: ordered, bounds: unionBounds(instances, unit), instances };
+}
+
+/**
+ * The labels of a unit's axis lines. A shared scale means the same thing in
+ * every repeat, so its axis draws only where no repeat sits further out on
+ * that side, with one title; a per-repeat scale's axis draws on each.
+ */
+function unitAxisNodes(
+  unit: UnitElement,
+  lines: AxisLine[],
+  cells: { row: number; column: number; frame: Bounds; subset: Subset }[],
+  ticks: Map<string, ReturnType<typeof axisLineTicks>>,
+  scale: (id: string) => CompositionScale | undefined,
+  ink: AxisInk
+): SceneNode[] {
+  return lines.flatMap((line) => {
+    const named = scale(line.scaleId);
+    if (!named) return [];
+    const shared = named.domain === "shared";
+    const outer = cells.filter(
+      (cell) =>
+        !shared ||
+        !cells.some((other) =>
+          line.side === "top" || line.side === "bottom"
+            ? other.column === cell.column &&
+              (line.side === "top"
+                ? other.row < cell.row
+                : other.row > cell.row)
+            : other.row === cell.row &&
+              (line.side === "left"
+                ? other.column < cell.column
+                : other.column > cell.column)
+        )
+    );
+    const nodes: SceneNode[] = [];
+    let depth = 0;
+    const drawn = outer.map((cell) => {
+      const base = {
+        key: `${unit.id}:${cell.subset.key}:${line.id}`,
+        elementId: unit.id,
+        instanceKey: cell.subset.key,
+      };
+      const part = axisLineNodes(
+        line,
+        ticks.get(`${line.id}|${cell.subset.key}`) ?? [],
+        cell.frame,
+        base,
+        ink
+      );
+      pushAll(nodes, part.nodes);
+      depth = Math.max(depth, part.depth);
+      return { base, frame: cell.frame };
+    });
+    if (!drawn.length) return nodes;
+    if (!shared)
+      return [
+        ...nodes,
+        ...drawn.flatMap(({ base, frame }) =>
+          axisTitleNode(line, frame, depth, base, ink)
+        ),
+      ];
+    const left = Math.min(...drawn.map(({ frame }) => frame.x));
+    const top = Math.min(...drawn.map(({ frame }) => frame.y));
+    const span = {
+      x: left,
+      y: top,
+      width:
+        Math.max(...drawn.map(({ frame }) => frame.x + frame.width)) - left,
+      height:
+        Math.max(...drawn.map(({ frame }) => frame.y + frame.height)) - top,
+    };
+    return [
+      ...nodes,
+      ...axisTitleNode(
+        line,
+        span,
+        depth,
+        { key: `${unit.id}:${line.id}`, elementId: unit.id },
+        ink
+      ),
+    ];
+  });
 }
 
 /** A calculation as its sign reads: the magnitude in that sign's text and color. */
@@ -1723,9 +1967,10 @@ export function windowTest(window: FrameWindow, data: CompositionData) {
  */
 export function repeatSubsets(
   unit: UnitElement,
-  data: CompositionData,
+  graphic: CompositionData,
   definition?: CompositionDefinition
 ): Subset[] {
+  const data = rowsWhere(graphic, unit.where);
   const field = unit.repeat.field;
   if (!field)
     return [
@@ -1769,7 +2014,8 @@ export function repeatSubsets(
     const values = new Map(
       subsets.map((subset) => [
         subset.key,
-        evaluateCalc(calc, data, { ...subset, liveIds: subset.allIds }).value,
+        evaluateCalc(calc, graphic, { ...subset, liveIds: subset.allIds })
+          .value,
       ])
     );
     const sign = unit.repeat.direction === "desc" ? -1 : 1;
@@ -2217,8 +2463,8 @@ export function valueColorSigned(
   value: number,
   maxAbs: number
 ) {
+  if (!scale.center) return rampColor(scale, value, maxAbs);
   const share = valueShare(scale, Math.abs(value), maxAbs);
-  if (!scale.center) return valueColor(scale, share);
   const end =
     value < 0 ? scale.colors[0]! : scale.colors[scale.colors.length - 1]!;
   return scaleLinear<string>()
@@ -2562,17 +2808,6 @@ function waffleNodes(
   return nodes;
 }
 
-/** The stand-in x scale of bars: lengths from zero, or about zero when one mirrors. */
-const BAR_SCALE: NumericScale = {
-  id: "bar-length",
-  kind: "numeric",
-  name: "Length",
-  field: "length",
-  domain: "shared",
-  zero: true,
-  nice: false,
-};
-
 interface BarValue {
   category?: string;
   index: number;
@@ -2611,11 +2846,6 @@ function barValues(
   }
   return bars;
 }
-
-const compactFormat = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
 
 /**
  * One repeat's bars from the baseline: the mirrored category takes the
@@ -2837,17 +3067,6 @@ function horizonNodes(
   return nodes;
 }
 
-/** The stand-in y scale of a density: no ticks, the frame's height is the peak. */
-const DENSITY_SCALE: NumericScale = {
-  id: "density-height",
-  kind: "numeric",
-  name: "Density",
-  field: "",
-  domain: "shared",
-  zero: true,
-  nice: false,
-};
-
 interface DensityCurve {
   /** Sample positions along the field, shared by every repeat. */
   xs: number[];
@@ -2959,8 +3178,11 @@ export function shadeColor(
       value,
       Math.max(Math.abs(domain[0]), Math.abs(domain[1]))
     );
-  const span = domain[1] - domain[0];
-  return valueColor(scale, span > 0 ? (value - domain[0]) / span : 0);
+  if (scale.breaks) return classColor(scale, value);
+  const read = scaleTransform(scale);
+  const low = read(domain[0]);
+  const span = read(domain[1]) - low;
+  return valueColor(scale, span > 0 ? (read(value) - low) / span : 0);
 }
 
 /** Colors a row by a numeric field through a value scale. */
@@ -2991,6 +3213,7 @@ function rowShade(
     max = scale.max;
     if (scale.center !== undefined) min = -scale.max;
   }
+  if (scale.min !== undefined && scale.center === undefined) min = scale.min;
   const domain: [number, number] = Number.isFinite(min) ? [min, max] : [0, 1];
   return {
     color: (rowId) => {
@@ -3016,17 +3239,6 @@ const orderFormat = new Intl.NumberFormat("en-US", {
 });
 const formatOrder = (value: number) => orderFormat.format(value);
 
-/** The stand-in y scale of a dot row: every point at the middle line. */
-export const MIDDLE_SCALE: NumericScale = {
-  id: "middle-line",
-  kind: "numeric",
-  name: "Middle",
-  field: "",
-  domain: "shared",
-  zero: false,
-  nice: false,
-};
-
 /** Reads a row's y for an axis: the middle line, or the field's value. */
 function readY(axis: NumericAxis, column: Record<number, datum>, id: number) {
   return axis.scale.id === MIDDLE_SCALE.id ? 0.5 : readNumber(column[id]);
@@ -3042,22 +3254,6 @@ function yColumn(
   if (isRankScale(axis.scale))
     return data.ranks?.get(`${mark.id}|${subset.key}`) ?? {};
   return data.column(axis.scale.field);
-}
-
-/** A mark's stand-in y scale for ranks; the mark's id rides in the scale's. */
-function rankScale(markId: string, by: NumericScale): NumericScale {
-  return {
-    ...MIDDLE_SCALE,
-    id: `rank:${markId}`,
-    name: by.name,
-    field: by.field,
-  };
-}
-function isRankScale(scale: NumericScale) {
-  return scale.id.startsWith("rank:");
-}
-function rankedMarkId(scale: NumericScale) {
-  return scale.id.slice("rank:".length);
 }
 
 /**
@@ -3089,26 +3285,6 @@ export function rankRows(
   }
   return ranks;
 }
-
-/** Stand-in scales for a stacked area's y axis: shares, or totals. */
-const SHARE_SCALE: NumericScale = {
-  id: "stack-share",
-  kind: "numeric",
-  name: "Share",
-  field: "share",
-  domain: "shared",
-  zero: true,
-  nice: false,
-};
-const TOTAL_SCALE: NumericScale = {
-  id: "stack-total",
-  kind: "numeric",
-  name: "Total",
-  field: "total",
-  domain: "shared",
-  zero: true,
-  nice: false,
-};
 
 /**
  * A stack spread across x: rows group by their x value, categories stack
@@ -3335,31 +3511,6 @@ function stackAreaNodes(
     );
   }
   return nodes;
-}
-
-function numericAxis(
-  scale: NumericScale,
-  domain: [number, number],
-  range: [number, number],
-  dates = false
-): NumericAxis {
-  return { scale, domain, range, dates };
-}
-
-/** Maps a value along a numeric axis, in artboard pixels. */
-export function numericPixel(axis: NumericAxis, value: number) {
-  const [d0, d1] = axis.domain;
-  const [r0, r1] = axis.range;
-  if (axis.scale.transform === "log") {
-    // Values under a log span pin to its low end along with those at or below zero.
-    if (value < d0) return r0;
-    // Log spacing needs positive bounds; a value at or below zero pins to the low end.
-    const lo = Math.log(Math.max(d0, Number.MIN_VALUE));
-    const hi = Math.log(Math.max(d1, Number.MIN_VALUE));
-    if (value <= 0 || hi === lo) return r0;
-    return r0 + ((Math.log(value) - lo) / (hi - lo)) * (r1 - r0);
-  }
-  return r0 + ((value - d0) / (d1 - d0)) * (r1 - r0);
 }
 
 /** True when the axis has a fixed limit, so marks outside it must clip. */
@@ -3659,8 +3810,7 @@ function spanNodes(
     const end = readNumber(ends[id]);
     if (end === undefined && !mark.openEnd) continue;
     const x0 = numericPixel(axes.x, start);
-    const x1 =
-      end === undefined ? frame.x + frame.width : numericPixel(axes.x, end);
+    const x1 = end === undefined ? axes.x.range[1] : numericPixel(axes.x, end);
     const left = Math.min(x0, x1);
     const width = Math.max(0.5, Math.abs(x1 - x0));
     const category = colorColumn ? categoryKey(colorColumn[id]) : undefined;
@@ -3980,211 +4130,6 @@ function pickShown(
   return [picked];
 }
 
-/** Faint horizontal rules at the y ticks, under the marks. */
-function numericGridNodes(
-  unit: UnitElement,
-  instanceKey: string,
-  xy: { x: NumericAxis; y: NumericAxis },
-  frame: Bounds
-): SceneNode[] {
-  if (xy.y.scale.id === MIDDLE_SCALE.id || xy.y.scale.id === DENSITY_SCALE.id)
-    return [];
-  return tickValues(xy.y, frame.height, 36).map((value) => {
-    const y = numericPixel(xy.y, value);
-    return {
-      type: "line",
-      key: `${unit.id}:${instanceKey}:grid:${value}`,
-      elementId: unit.id,
-      x1: frame.x,
-      x2: frame.x + frame.width,
-      y1: y,
-      y2: y,
-      stroke: GRID,
-      strokeWidth: 1,
-    };
-  });
-}
-
-/** Tick values along a numeric axis, about one per `spacing` pixels. */
-function tickValues(axis: NumericAxis, length: number, spacing: number) {
-  if (axis.scale.ticks === "none") return [];
-  // Ranks tick at whole numbers, thinned to about one per `spacing`.
-  if (isRankScale(axis.scale)) {
-    const deepest = Math.round(Math.max(...axis.domain) - 0.5);
-    const step = Math.max(
-      1,
-      Math.ceil(deepest / Math.max(1, length / spacing))
-    );
-    const ticks: number[] = [];
-    for (let rank = 1; rank <= deepest; rank += step) ticks.push(rank);
-    return ticks;
-  }
-  if (axis.scale.ticks === "ends")
-    return axis.domain[0] === axis.domain[1]
-      ? [axis.domain[0]]
-      : [axis.domain[0], axis.domain[1]];
-  const count = Math.max(2, Math.floor(length / spacing));
-  if (axis.dates)
-    return scaleTime()
-      .domain(axis.domain.map((value) => new Date(value)))
-      .ticks(count)
-      .map((date) => date.getTime());
-  if (axis.scale.transform === "log") {
-    // Across more than a decade and a half keep the 1, 2, 5 steps; across
-    // more than three decades keep only the powers of ten.
-    const decades = Math.log10(
-      Math.max(axis.domain[1], 1) / Math.max(axis.domain[0], Number.MIN_VALUE)
-    );
-    const keep = decades > 3 ? [1] : decades > 1.5 ? [1, 2, 5] : undefined;
-    return scaleLog()
-      .domain(axis.domain)
-      .ticks(count)
-      .filter((value) => {
-        if (!keep) return true;
-        const mantissa = value / 10 ** Math.floor(Math.log10(value));
-        return keep.includes(Math.round(mantissa * 100) / 100);
-      });
-  }
-  return scaleLinear().domain(axis.domain).ticks(count);
-}
-
-const yearFormat = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  timeZone: "UTC",
-});
-const monthFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const dayFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-/** A date tick: the year across years, the month within a few, else the day. */
-function formatDateTick(axis: NumericAxis, value: number) {
-  const span = axis.domain[1] - axis.domain[0];
-  const year = 365.25 * 86_400_000;
-  if (span > 4 * year) return yearFormat.format(new Date(value));
-  if (span > 90 * 86_400_000) return monthFormat.format(new Date(value));
-  return dayFormat.format(new Date(value));
-}
-
-const tickFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const smallTickFormat = new Intl.NumberFormat("en-US", {
-  maximumSignificantDigits: 2,
-});
-const plainTickFormat = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 2,
-  useGrouping: false,
-});
-
-/** Years read as "2016", not "2,016"; other numbers keep their separators. */
-function formatTick(axis: NumericAxis, value: number) {
-  if (axis.scale.id === SHARE_SCALE.id) return `${Math.round(value * 100)}%`;
-  if (axis.scale.id === BAR_SCALE.id)
-    return compactFormat.format(Math.abs(value));
-  // A log span can reach well below one; those ticks keep their leading digit.
-  if (axis.scale.transform === "log" && value > 0 && value < 1)
-    return smallTickFormat.format(value);
-  if (axis.dates) return formatDateTick(axis, value);
-  return /year|\byr\b/i.test(axis.scale.field) || /year/i.test(axis.scale.name)
-    ? plainTickFormat.format(value)
-    : tickFormat.format(value);
-}
-
-/** Tick labels under and beside a numeric frame. */
-function numericAxisNodes(
-  unit: UnitElement,
-  instanceKey: string,
-  xy: { x: NumericAxis; y: NumericAxis },
-  frame: Bounds,
-  fontSize = 10
-): SceneNode[] {
-  const label = (
-    text: string,
-    x: number,
-    y: number,
-    anchor: "start" | "middle" | "end",
-    key: string
-  ): TextNode => ({
-    type: "text",
-    key: `${unit.id}:${instanceKey}:axis:${key}`,
-    elementId: unit.id,
-    x,
-    lines: [{ text, y }],
-    fontSize,
-    fontWeight: 400,
-    fill: MUTED_INK,
-    anchor,
-  });
-  const nodes = tickValues(xy.x, frame.width, 72).map((value) => {
-    const x = numericPixel(xy.x, value);
-    // Ticks on the frame's ends align inward so they stay inside the artboard.
-    const anchor =
-      x <= frame.x + 0.5
-        ? "start"
-        : x >= frame.x + frame.width - 0.5
-          ? "end"
-          : "middle";
-    return label(
-      formatTick(xy.x, value),
-      x,
-      frame.y + frame.height + 14,
-      anchor,
-      `x:${value}`
-    );
-  });
-  const titles = unit.axisTitles;
-  if (titles?.x?.trim())
-    nodes.push({
-      ...label(
-        titles.x.trim(),
-        frame.x + frame.width / 2,
-        frame.y + frame.height + 32,
-        "middle",
-        "title:x"
-      ),
-      fontSize: fontSize + 1,
-      fontWeight: 600,
-    });
-  // A dot row has no y to label, and a density's height is relative.
-  if (xy.y.scale.id === MIDDLE_SCALE.id || xy.y.scale.id === DENSITY_SCALE.id)
-    return nodes;
-  let widest = 0;
-  for (const value of tickValues(xy.y, frame.height, 36)) {
-    const text = formatTick(xy.y, value);
-    widest = Math.max(widest, text.length);
-    nodes.push(
-      label(
-        text,
-        frame.x - 6,
-        numericPixel(xy.y, value) + 3.5,
-        "end",
-        `y:${value}`
-      )
-    );
-  }
-  if (titles?.y?.trim()) {
-    // Clear of the widest tick label, turned to read bottom to top.
-    nodes.push({
-      ...label(
-        titles.y.trim(),
-        frame.x - 14 - widest * fontSize * 0.6,
-        frame.y + frame.height / 2,
-        "middle",
-        "title:y"
-      ),
-      fontSize: fontSize + 1,
-      fontWeight: 600,
-      rotate: -90,
-    });
-  }
-  return nodes;
-}
-
 /** The relative luminance of a hex or rgb() color, from 0 for black to 1 for white. */
 function luminance(color: string): number | undefined {
   const text = color.trim();
@@ -4207,6 +4152,14 @@ function luminance(color: string): number | undefined {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
+/** Default inks for text and rules over an artboard: light ones when it is dark. */
+export function inksOn(background: string): AxisInk & { strong: string } {
+  const light = luminance(background);
+  return light !== undefined && light < 0.18
+    ? { strong: LIGHT_INK, text: LIGHT_MUTED_INK, grid: "#33383f" }
+    : { strong: INK, text: MUTED_INK, grid: GRID };
+}
+
 /**
  * Text color for a label drawn on a fill: dark ink or white, whichever
  * contrasts more. A fill that is not a hex color keeps ink on a white halo.
@@ -4220,16 +4173,44 @@ export function inkOn(fill: string): { fill: string; halo?: string } {
   return { fill: onInk >= onWhite ? INK : "#ffffff" };
 }
 
-/** Maps a value to 0–1 along a value scale with this maximum. */
+/** A value scale's spacing. Square root and log read values below zero as zero. */
+function scaleTransform(scale: ValueScale): (value: number) => number {
+  if (scale.transform === "sqrt")
+    return (value) => Math.sqrt(Math.max(0, value));
+  if (scale.transform === "log")
+    return (value) => Math.log1p(Math.max(0, value));
+  return (value) => value;
+}
+
+/** Maps a value to 0–1 along a value scale, from its low end to this maximum. */
 export function valueShare(scale: ValueScale, value: number, max: number) {
-  if (max <= 0 || value <= 0) return 0;
-  const transform =
-    scale.transform === "sqrt"
-      ? Math.sqrt
-      : scale.transform === "log"
-        ? Math.log1p
-        : (input: number) => input;
-  return Math.min(1, transform(value) / transform(max));
+  const min = scale.center === undefined ? (scale.min ?? 0) : 0;
+  if (max <= min || value <= min) return 0;
+  const read = scaleTransform(scale);
+  return Math.min(1, (read(value) - read(min)) / (read(max) - read(min)));
+}
+
+/** The class a value falls in, from zero; an edge belongs to the class above. */
+export function classIndex(breaks: number[], value: number) {
+  let index = 0;
+  while (index < breaks.length && value >= breaks[index]!) index += 1;
+  return index;
+}
+
+function classColor(scale: ValueScale, value: number) {
+  return scale.colors[classIndex(scale.breaks!, value)]!;
+}
+
+/** A value's color on a scale that does not diverge: its class, or its place on the ramp. */
+export function rampColor(scale: ValueScale, value: number, max: number) {
+  return scale.breaks
+    ? classColor(scale, value)
+    : valueColor(scale, valueShare(scale, magnitude(scale, value), max));
+}
+
+/** How far a value reaches along its scale: its size, or itself from a set low end. */
+function magnitude(scale: ValueScale, value: number) {
+  return scale.min === undefined ? Math.abs(value) : value;
 }
 
 export function valueColor(scale: ValueScale, share: number) {
@@ -4240,8 +4221,9 @@ export function valueColor(scale: ValueScale, share: number) {
           scale.colors.length > 1 ? index / (scale.colors.length - 1) : 0
         );
   // Even the smallest value stays visible against the paper on a plain ramp;
-  // a placed multistop ramp maps shares exactly.
-  const position = scale.stops ? share : 0.1 + 0.9 * share;
+  // a ramp with placed stops or a set low end maps shares exactly.
+  const exact = scale.stops || scale.min !== undefined;
+  const position = exact ? share : 0.1 + 0.9 * share;
   return scaleLinear<string>().domain(stops).range(scale.colors).clamp(true)(
     position
   );
@@ -4266,14 +4248,14 @@ function glyphNodes(
     // A diverging scale reads the sign; other scales read the magnitude.
     const share = glyph.missing
       ? 0
-      : valueShare(scale, Math.abs(glyph.value), max);
+      : valueShare(scale, magnitude(scale, glyph.value), max);
     const left = frame.x + position * band;
     const fill = glyph.missing
       ? (mark.missing ?? mark.fill)
       : mark.encoding === "color"
         ? scale.center
           ? valueColorSigned(scale, glyph.value, max)
-          : valueColor(scale, share)
+          : rampColor(scale, glyph.value, max)
         : mark.fill;
     // A missing cell draws as a full, neutral cell whatever the encoding.
     const encoding = glyph.missing ? "color" : mark.encoding;
@@ -4381,7 +4363,8 @@ function axisNodes(
   instanceKey: string,
   scale: PositionScale,
   bins: PositionBin[],
-  frame: Bounds
+  frame: Bounds,
+  fill: string
 ): SceneNode[] {
   if (!bins.length) return [];
   const band = frame.width / bins.length;
@@ -4399,7 +4382,7 @@ function axisNodes(
     lines: [{ text, y }],
     fontSize: 10,
     fontWeight: 400,
-    fill: MUTED_INK,
+    fill,
     anchor,
   });
   // Months across years label each January with its year.

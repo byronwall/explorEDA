@@ -9,11 +9,8 @@ import {
 } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
 import { resolveComposition, type CircleNode } from "./resolveComposition";
-import {
-  numericDomain,
-  numericPixel,
-  type CompositionData,
-} from "./resolveUnit";
+import { numericDomain, type CompositionData } from "./resolveUnit";
+import { numericPixel } from "./axes";
 import { isCompositionDefinition } from "./validateComposition";
 
 // Four economies spanning two orders of magnitude in income.

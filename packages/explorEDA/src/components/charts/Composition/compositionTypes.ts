@@ -62,6 +62,32 @@ export interface CompositionArtboard {
   height: number;
   /** The paper color. Report graphics keep it in either app theme. */
   background: string;
+  /** The type family for the whole graphic: a named stack or a CSS family. */
+  font?: string;
+}
+
+/** How a line of text is set, beyond its size, weight, and color. */
+export interface TextStyle {
+  /** A named stack or a CSS family; the artboard's unless set. */
+  font?: string;
+  italic?: boolean;
+  /** Extra space between letters, in artboard pixels. */
+  tracking?: number;
+  /** Text sits from its x, around it, or before it. Page text aligns in its width. */
+  align?: TextAlign;
+}
+
+export type TextAlign = "start" | "middle" | "end";
+
+/**
+ * Picks rows by one field's values, such as the stations in a table that
+ * also holds trips. It chooses what draws; it is not a filter, so a shared
+ * scale still spans every row.
+ */
+export interface RowTest {
+  field: string;
+  /** Kept values, separated by commas. */
+  values: string;
 }
 
 export type CompositionElement =
@@ -85,8 +111,17 @@ export interface LegendElement extends ElementBase {
   direction: "row" | "column";
   fontSize: number;
   color: string;
-  /** A row wraps to the next line past this width; the artboard's edge unless set. */
+  /**
+   * A row wraps to the next line past this width; the artboard's edge unless
+   * set. A value scale's swatches share this width between them.
+   */
   width?: number;
+  /**
+   * Text for a value scale's key, in order: one per swatch for classes and
+   * placed stops, or spread evenly along a ramp. An empty entry leaves its
+   * place bare.
+   */
+  labels?: string[];
   /**
    * A key of chosen marks instead of categories or a ramp: each entry draws
    * a mark's glyph, such as a band's fill or a muted path, beside its label.
@@ -118,7 +153,7 @@ interface ElementBase {
 
 export type TextRole = "title" | "subtitle" | "note";
 
-export interface TextElement extends ElementBase {
+export interface TextElement extends ElementBase, TextStyle {
   kind: "text";
   role: TextRole;
   text: string;
@@ -171,6 +206,17 @@ export interface ValueScale {
    */
   max?: number;
   /**
+   * A fixed start for the ramp, in the value's units: values at or below it
+   * take the first color. Zero, or a shaded field's lowest value, unless set.
+   */
+  min?: number;
+  /**
+   * Class edges in the value's units, ascending. Each value takes the flat
+   * color of its class; an edge belongs to the class above it. `colors`
+   * holds one more entry than this.
+   */
+  breaks?: number[];
+  /**
    * Fit this extent to the rows the filters leave. Absent, it reads every
    * row, so filtering keeps lengths and colors on one scale.
    */
@@ -200,6 +246,8 @@ export interface NumericScale {
   transform?: "linear" | "log";
   /** Which ticks to label: tidy steps, only the two ends, or none. */
   ticks?: NumericTicks;
+  /** Run the other way: x from right to left, or y from the top down. */
+  reverse?: boolean;
 }
 
 export type NumericTicks = "auto" | "ends" | "none";
@@ -251,6 +299,8 @@ export interface PointMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Without a y scale, points sit on the frame's middle line: a dot row. */
   yScaleId?: string;
@@ -311,6 +361,8 @@ export interface PathMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Without a y scale, the path runs along the frame's middle line. */
   yScaleId?: string;
@@ -364,6 +416,8 @@ export interface SpanMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Spans fill the frame's height and ignore y; the field exists so the mark fits the x–y family. */
   yScaleId?: string;
@@ -417,6 +471,8 @@ export interface BandMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   yScaleId: string;
   orderField: string;
@@ -795,6 +851,11 @@ export function markHasCategories(mark: MarkDefinition): boolean {
 
 /** The fields a mark reads, beyond its scales. */
 export function markFields(mark: MarkDefinition): string[] {
+  const fields = drawnFields(mark);
+  return isXyMark(mark) && mark.where ? [...fields, mark.where.field] : fields;
+}
+
+function drawnFields(mark: MarkDefinition): string[] {
   switch (mark.type) {
     case "strip":
       return mark.measureField ? [mark.measureField] : [];
@@ -922,10 +983,59 @@ export interface InsetFrame {
   outline?: boolean;
 }
 
+export type AxisSide = "top" | "bottom" | "left" | "right";
+
+/**
+ * One axis beside a frame: a scale, the side it sits on, and what its ticks
+ * say. Several can name one scale, such as a temperature axis over a color
+ * index. A shared scale's axis draws once along the outer repeats; a
+ * per-repeat scale's axis draws on each.
+ */
+export interface AxisLine {
+  id: string;
+  /** A numeric scale, or a position scale on the top or bottom. */
+  scaleId: string;
+  side: AxisSide;
+  title?: string;
+  /**
+   * Tidy steps unless set. `data` puts one tick at each value of the scale's
+   * field, such as a station's distance along its line.
+   */
+  ticks?: "auto" | "none" | "data";
+  /** Ticks at these places, in the scale's units. */
+  values?: number[];
+  /** Text for each tick, in order; a missing one shows its value. */
+  labels?: string[];
+  /**
+   * The space between ticks in the scale's units; on a date scale also
+   * minutes, hours, or days, such as "15m". On a position scale, every nth bin.
+   */
+  step?: number | string;
+  /** The field that names `data` ticks. */
+  labelField?: string;
+  /** Name only the ticks with these labels, separated by commas. */
+  labelValues?: string;
+  /** The rows `data` ticks read. */
+  where?: RowTest;
+  /** Degrees to turn the labels. */
+  rotate?: number;
+  /** Rules across the frame at every tick, under the marks. */
+  grid?: boolean;
+  gridColor?: string;
+  color?: string;
+  fontSize?: number;
+  /** Pixels away from the frame; negative moves the axis inside it. */
+  offset?: number;
+  /** The length of the tick marks; none unless set. */
+  tick?: number;
+}
+
 /** A chart template: a frame, its marks, and the rule that repeats it. */
 export interface UnitElement extends ElementBase {
   kind: "unit";
   frame: { width: number; height: number };
+  /** The rows this unit repeats over and draws; every row unless set. */
+  where?: RowTest;
   /** A display window on the main frame. */
   window?: FrameWindow;
   /** Smaller frames inside each repeat, drawn after the main frame's marks. */
@@ -949,6 +1059,11 @@ export interface UnitElement extends ElementBase {
   };
   /** Draw position labels under the units. */
   axis: boolean;
+  /** Placed axes. Any of these replaces the automatic axis and its grid. */
+  axes?: AxisLine[];
+  /** A line around each frame, and its fill. */
+  outline?: string;
+  background?: string;
   /** Titles naming what each numeric axis measures, under x and beside y. */
   axisTitles?: { x?: string; y?: string };
   marks: MarkDefinition[];
@@ -1062,11 +1177,13 @@ export type AnchorPick = "max" | "min" | "first" | "last" | "at";
  * anchors, x and y are a visual offset from the anchor point, so a nudge
  * keeps the attachment.
  */
-export interface AnnotationElement extends ElementBase {
+export interface AnnotationElement extends ElementBase, TextStyle {
   kind: "annotation";
   text: string;
   anchor: AnnotationAnchor;
   fontSize: number;
+  /** Semibold unless set. */
+  fontWeight?: 400 | 600 | 700;
   color: string;
   /** Draw a line from the anchor point to the text. */
   leader: boolean;
@@ -1075,9 +1192,31 @@ export interface AnnotationElement extends ElementBase {
 export const COMPOSITION_FONT =
   'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
+/**
+ * Type families by the words a definition uses. System fonts only: an
+ * exported PNG draws the artboard as an image, which cannot load web fonts.
+ */
+export const FONT_STACKS: Record<string, string> = {
+  sans: COMPOSITION_FONT,
+  serif: 'Georgia, "Times New Roman", Times, serif',
+  mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  condensed:
+    '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", sans-serif',
+  script:
+    '"Snell Roundhand", "Apple Chancery", "Segoe Script", "URW Chancery L", cursive',
+};
+
+/** The CSS family for a font word; any other text is a CSS family already. */
+export function fontFamily(font: string | undefined) {
+  return font ? (FONT_STACKS[font] ?? font) : COMPOSITION_FONT;
+}
+
 export const INK = "#1f2328";
 export const MUTED_INK = "#5f6368";
 export const PAPER = "#ffffff";
+/** Default inks for text over a dark artboard. */
+export const LIGHT_INK = "#e8eaed";
+export const LIGHT_MUTED_INK = "#a4abb3";
 
 export function createEmptyComposition(): CompositionDefinition {
   return {

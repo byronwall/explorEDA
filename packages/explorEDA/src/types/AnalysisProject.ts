@@ -120,6 +120,11 @@ export interface AppendStep {
    * `ws_bill_customer_sk`. Fields not named here line up by name.
    */
   match?: Record<string, string>;
+  /**
+   * Also keep the fields only the appended source has, such as `cities.city`.
+   * They are blank on every other source's rows.
+   */
+  keepFields?: boolean;
 }
 
 export type AnalysisStep =

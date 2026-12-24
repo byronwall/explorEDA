@@ -9,7 +9,11 @@ import { catalogue } from "./catalogue";
 import { GLANCES } from "./glance";
 import { findDocsErrors, type DocsGateInput } from "./gate";
 import { allTargets } from "./targets";
-import { CHART_SETTING_KEYS, settingWords } from "exploreda/docs-kit";
+import {
+  CHART_SETTING_KEYS,
+  compositionWords,
+  settingWords,
+} from "exploreda/docs-kit";
 import { liveExamples, type LiveExampleSpec } from "./live/examples";
 import {
   CHART_SETTINGS,
@@ -79,7 +83,11 @@ function currentInput(): DocsGateInput {
     settingWords: Object.fromEntries(
       Object.keys(CHART_SETTING_KEYS).map((type) => [
         type,
-        Object.keys(settingWords(type)),
+        [
+          ...Object.keys(settingWords(type)),
+          // A composition's page quotes the settings of its parts too.
+          ...(type === "composition" ? compositionWords() : []),
+        ],
       ])
     ),
     glanceTypes: Object.keys(GLANCES),

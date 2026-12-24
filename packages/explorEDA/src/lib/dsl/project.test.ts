@@ -205,6 +205,61 @@ query @sales glyph=◆ {
     ]);
   });
 
+  it("keeps an appended source's own fields with keep-fields", async () => {
+    const text = `project @campaign
+
+source @troops path=troops.csv
+
+source @cities path=cities.csv
+
+query @march glyph=◆ {
+  source troops
+  append cities keep-fields
+}
+`;
+    const result = compileProjectText(text);
+    expect(result.diagnostics).toEqual([]);
+    expect(exportProjectText(result.project, { paths: result.paths })).toBe(
+      text
+    );
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": text,
+        "troops.csv": "long,survivors\n24,340000\n",
+        "cities.csv": "city,long\nKowno,24\n",
+      })
+    );
+    expect(folder.problems).toEqual([]);
+    const { rows, fields } = evaluateAnalysisQuery(
+      folder.project,
+      folder.tables,
+      "march"
+    );
+    expect(fields.map((field) => field.id)).toEqual([
+      "troops.row_number",
+      "troops.long",
+      "troops.survivors",
+      "source",
+      "cities.city",
+    ]);
+    expect(rows.map((row) => row.values)).toEqual([
+      {
+        "troops.row_number": 1,
+        "troops.long": 24,
+        "troops.survivors": 340000,
+        source: "troops",
+        "cities.city": undefined,
+      },
+      {
+        "troops.row_number": undefined,
+        "troops.long": 24,
+        "troops.survivors": undefined,
+        source: "cities",
+        "cities.city": "Kowno",
+      },
+    ]);
+  });
+
   it("lines up prefixed and matched fields on append, so a later lookup reaches every row", async () => {
     const text = `project @shop
 
