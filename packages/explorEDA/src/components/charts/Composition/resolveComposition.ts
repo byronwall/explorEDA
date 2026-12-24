@@ -1,4 +1,5 @@
 import { timestampOf } from "@/lib/valueParsing";
+import { numericPixel, readNumber } from "./axes";
 import {
   evaluateCalc,
   fillCalcTokens,
@@ -25,9 +26,7 @@ import {
 import {
   markCategories,
   markRows,
-  numericPixel,
   rampColor,
-  readNumber,
   periodKey,
   shadeColor,
   valueColorSigned,

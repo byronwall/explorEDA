@@ -1,3 +1,4 @@
+import { stepSize } from "./axisLines";
 import type { CompositionDefinition } from "./compositionTypes";
 
 type Value = Record<string, unknown>;
@@ -344,6 +345,34 @@ function isInset(value: unknown) {
   );
 }
 
+function isAxisLine(value: unknown) {
+  const texts = (item: unknown) => Array.isArray(item) && item.every(isString);
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.scaleId) &&
+    oneOf(value.side, ["top", "bottom", "left", "right"]) &&
+    optional(value.title, isString) &&
+    optional(value.ticks, (item) => oneOf(item, ["auto", "none", "data"])) &&
+    optional(
+      value.values,
+      (item) => Array.isArray(item) && item.every(isNumber)
+    ) &&
+    optional(value.labels, texts) &&
+    optional(value.step, (item) => stepSize(item as string) !== undefined) &&
+    optional(value.labelField, isString) &&
+    optional(value.labelValues, isString) &&
+    optional(value.where, isRowTest) &&
+    optional(value.rotate, isNumber) &&
+    optional(value.grid, isBoolean) &&
+    optional(value.gridColor, isString) &&
+    optional(value.color, isString) &&
+    optional(value.fontSize, (item) => isNumber(item) && item > 0) &&
+    optional(value.offset, isNumber) &&
+    optional(value.tick, (item) => isNumber(item) && item >= 0)
+  );
+}
+
 function isValueSign(value: unknown) {
   return (
     isRecord(value) &&
@@ -366,6 +395,18 @@ function isUnitElement(value: Value) {
   )
     return false;
   if (!isWindow(value.window) || !optional(value.where, isRowTest))
+    return false;
+  if (
+    !optional(
+      value.axes,
+      (axes) =>
+        Array.isArray(axes) &&
+        axes.every(isAxisLine) &&
+        new Set(axes.map((axis) => axis.id)).size === axes.length
+    ) ||
+    !optional(value.outline, isString) ||
+    !optional(value.background, isString)
+  )
     return false;
   return (
     isRecord(frame) &&
@@ -437,7 +478,8 @@ function isScale(value: unknown) {
       (value.transform === undefined ||
         oneOf(value.transform, ["linear", "log"])) &&
       (value.ticks === undefined ||
-        oneOf(value.ticks, ["auto", "ends", "none"]))
+        oneOf(value.ticks, ["auto", "ends", "none"])) &&
+      optional(value.reverse, isBoolean)
     );
   return (
     value.kind === "value" &&
@@ -666,6 +708,21 @@ export function isCompositionDefinition(
                           kinds.get(mark.valueScaleId) === "value")
         )
     );
+  // An axis names a numeric scale, or a position scale along x.
+  const axesResolve =
+    Array.isArray(elements) &&
+    elements.every(
+      (element) =>
+        !isRecord(element) ||
+        !Array.isArray(element.axes) ||
+        element.axes.every((axis) => {
+          const kind = isRecord(axis) ? kinds.get(axis.scaleId) : undefined;
+          return (
+            kind === "numeric" ||
+            (kind === "position" && oneOf(axis.side, ["top", "bottom"]))
+          );
+        })
+    );
   return (
     Array.isArray(overrides) &&
     overrides.every(isOverride) &&
@@ -676,6 +733,7 @@ export function isCompositionDefinition(
     new Set(scales.map((scale) => (scale as Value).id)).size ===
       scales.length &&
     marksResolve &&
+    axesResolve &&
     isNumber(artboard.width) &&
     artboard.width > 0 &&
     isNumber(artboard.height) &&

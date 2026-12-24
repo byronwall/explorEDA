@@ -246,6 +246,8 @@ export interface NumericScale {
   transform?: "linear" | "log";
   /** Which ticks to label: tidy steps, only the two ends, or none. */
   ticks?: NumericTicks;
+  /** Run the other way: x from right to left, or y from the top down. */
+  reverse?: boolean;
 }
 
 export type NumericTicks = "auto" | "ends" | "none";
@@ -981,6 +983,53 @@ export interface InsetFrame {
   outline?: boolean;
 }
 
+export type AxisSide = "top" | "bottom" | "left" | "right";
+
+/**
+ * One axis beside a frame: a scale, the side it sits on, and what its ticks
+ * say. Several can name one scale, such as a temperature axis over a color
+ * index. A shared scale's axis draws once along the outer repeats; a
+ * per-repeat scale's axis draws on each.
+ */
+export interface AxisLine {
+  id: string;
+  /** A numeric scale, or a position scale on the top or bottom. */
+  scaleId: string;
+  side: AxisSide;
+  title?: string;
+  /**
+   * Tidy steps unless set. `data` puts one tick at each value of the scale's
+   * field, such as a station's distance along its line.
+   */
+  ticks?: "auto" | "none" | "data";
+  /** Ticks at these places, in the scale's units. */
+  values?: number[];
+  /** Text for each tick, in order; a missing one shows its value. */
+  labels?: string[];
+  /**
+   * The space between ticks in the scale's units; on a date scale also
+   * minutes, hours, or days, such as "15m". On a position scale, every nth bin.
+   */
+  step?: number | string;
+  /** The field that names `data` ticks. */
+  labelField?: string;
+  /** Name only the ticks with these labels, separated by commas. */
+  labelValues?: string;
+  /** The rows `data` ticks read. */
+  where?: RowTest;
+  /** Degrees to turn the labels. */
+  rotate?: number;
+  /** Rules across the frame at every tick, under the marks. */
+  grid?: boolean;
+  gridColor?: string;
+  color?: string;
+  fontSize?: number;
+  /** Pixels away from the frame; negative moves the axis inside it. */
+  offset?: number;
+  /** The length of the tick marks; none unless set. */
+  tick?: number;
+}
+
 /** A chart template: a frame, its marks, and the rule that repeats it. */
 export interface UnitElement extends ElementBase {
   kind: "unit";
@@ -1010,6 +1059,11 @@ export interface UnitElement extends ElementBase {
   };
   /** Draw position labels under the units. */
   axis: boolean;
+  /** Placed axes. Any of these replaces the automatic axis and its grid. */
+  axes?: AxisLine[];
+  /** A line around each frame, and its fill. */
+  outline?: string;
+  background?: string;
   /** Titles naming what each numeric axis measures, under x and beside y. */
   axisTitles?: { x?: string; y?: string };
   marks: MarkDefinition[];
@@ -1160,6 +1214,9 @@ export function fontFamily(font: string | undefined) {
 export const INK = "#1f2328";
 export const MUTED_INK = "#5f6368";
 export const PAPER = "#ffffff";
+/** Default inks for text over a dark artboard. */
+export const LIGHT_INK = "#e8eaed";
+export const LIGHT_MUTED_INK = "#a4abb3";
 
 export function createEmptyComposition(): CompositionDefinition {
   return {

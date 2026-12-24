@@ -302,6 +302,20 @@ const INSET_SPEC: Spec = {
   },
 };
 
+const AXIS_SPEC: Spec = {
+  keyword: "axis",
+  prefix: "axis",
+  constants: {},
+  // The scale leads the line: `axis Year side=top`.
+  positional: "scaleId",
+  pairs: [WHERE],
+  defaults: () => ({}),
+  refs: { scaleId: { word: "scale", space: "scale" } },
+  lists: ["values", "labels"],
+  textLists: ["labels"],
+  texts: ["title", "labelValues"],
+};
+
 const ITEM_SPEC: Spec = {
   keyword: "item",
   prefix: "",
@@ -356,6 +370,7 @@ const UNIT_SPEC: Spec = {
     window: { keyword: "window", positional: "field", texts: ["min", "max"] },
   },
   children: {
+    axes: { specs: [AXIS_SPEC] },
     marks: { specs: MARK_SPECS },
     insets: { specs: [INSET_SPEC] },
   },
@@ -523,8 +538,32 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "axisTitles.x",
       "axisTitles.y",
       "where.field",
+      "outline",
+      "background",
     ],
     required: ["x", "y", "frame.width", "frame.height"],
+  },
+  axis: {
+    allowed: [
+      "scaleId",
+      "side",
+      "title",
+      "ticks",
+      "values",
+      "labels",
+      "step",
+      "labelField",
+      "labelValues",
+      "where.field",
+      "rotate",
+      "grid",
+      "gridColor",
+      "color",
+      "fontSize",
+      "offset",
+      "tick",
+    ],
+    required: ["scaleId", "side"],
   },
   legend: {
     allowed: [
@@ -824,6 +863,7 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "max",
       "transform",
       "ticks",
+      "reverse",
     ],
     required: ["field"],
   },
@@ -919,6 +959,9 @@ const NUMBERS = [
   "topN",
   "hole",
   "tracking",
+  "rotate",
+  "offset",
+  "tick",
 ];
 const BOOLEANS = [
   "axis",
@@ -936,6 +979,8 @@ const BOOLEANS = [
   "nice",
   "show",
   "italic",
+  "grid",
+  "reverse",
 ];
 const ALIGN = ["start", "middle", "end"] as const;
 const SCALE_DOMAIN = ["shared", "instance"] as const;
@@ -953,6 +998,10 @@ const VALUES: Record<string, Record<string, ValueRule>> = {
     pick: ["max", "min", "first", "last", "at"],
     fontWeight: [400, 600, 700],
     align: ALIGN,
+  },
+  axis: {
+    side: ["top", "bottom", "left", "right"],
+    ticks: ["auto", "none", "data"],
   },
   item: { part: ["main", "muted", "band", "median", "missing"] },
   path: {
@@ -1094,6 +1143,7 @@ export function partSettings(keyword: string): string[] {
       ...ELEMENT_SPECS,
       ...MARK_SPECS,
       INSET_SPEC,
+      AXIS_SPEC,
       ITEM_SPEC,
       ...SCALE_SPECS,
     ].find((item) => item.keyword === keyword) ??
@@ -1109,7 +1159,7 @@ export function partSettings(keyword: string): string[] {
 export function compositionReference(): string[] {
   const groups: Array<[string, string[]]> = [
     ["Text", ["title", "subtitle", "footnote"]],
-    ["Parts", ["unit", "legend", "rule", "note", "inset", "item"]],
+    ["Parts", ["unit", "axis", "legend", "rule", "note", "inset", "item"]],
     ["Inside a unit", ["repeat", "label", "window"]],
     ["Marks", MARK_SPECS.map((spec) => spec.keyword)],
     ["Scales (scale <kind>)", SCALE_SPECS.map((spec) => spec.keyword)],
@@ -1123,6 +1173,7 @@ export function compositionReference(): string[] {
         ...ELEMENT_SPECS,
         ...MARK_SPECS,
         INSET_SPEC,
+        AXIS_SPEC,
         ITEM_SPEC,
         ...SCALE_SPECS,
       ].find((item) => item.keyword === keyword);
@@ -1351,7 +1402,7 @@ function specFor(specs: Spec[], part: Record_): Spec | undefined {
   );
 }
 
-function refText(scope: LiftScope, space: Space, id: unknown): string {
+function handleIn(scope: LiftScope, space: Space, id: string): string {
   const items =
     space === "unit"
       ? scope.units
@@ -1362,7 +1413,11 @@ function refText(scope: LiftScope, space: Space, id: unknown): string {
           : space === "mark"
             ? scope.marks
             : scope.insets;
-  return encodeValue(handleFor(items, String(id), space));
+  return handleFor(items, id, space);
+}
+
+function refText(scope: LiftScope, space: Space, id: unknown): string {
+  return encodeValue(handleIn(scope, space, String(id)));
 }
 
 /** `unit[key]`, with a side that holds a bracket of its own quoted. */
@@ -1404,7 +1459,11 @@ function liftTokens(
   const defaults = spec.defaults(part, scope.context);
   const tokens: string[] = [];
   if (spec.positional && flat[spec.positional] !== undefined) {
-    tokens.push(encodePositional(flat[spec.positional]));
+    const ref = spec.refs?.[spec.positional];
+    const value = flat[spec.positional];
+    tokens.push(
+      encodePositional(ref ? handleIn(scope, ref.space, String(value)) : value)
+    );
   }
   const used = new Set<string>([
     ...Object.keys(spec.constants),
@@ -1743,7 +1802,19 @@ function lowerPart(
   }
   const positional = [...declaration.positional];
   if (spec.positional && positional[0]) {
-    setFlat(part, spec.positional, positional.shift()!.value.items[0]!.text);
+    const first = positional.shift()!;
+    const text = first.value.items[0]!.text;
+    const ref = spec.refs?.[spec.positional];
+    if (ref)
+      pending.push({
+        target: part,
+        path: spec.positional,
+        space: ref.space,
+        text,
+        span: first.span,
+        owner: part,
+      });
+    else setFlat(part, spec.positional, text);
   }
   for (const extra of positional) {
     lower.problems.push({
@@ -2136,11 +2207,11 @@ export function lowerComposition(
   for (const unit of definition.elements.filter(
     (part) => part.kind === "unit"
   )) {
-    for (const key of ["marks", "insets"] as const) {
+    for (const key of ["marks", "insets", "axes"] as const) {
       const list = (unit[key] as Record_[] | undefined) ?? [];
       assignIds(
         list,
-        list.map(() => (key === "marks" ? "mark" : "inset")),
+        list.map(() => ({ marks: "mark", insets: "inset", axes: "axis" })[key]),
         list.map(() => ({ line: 0, column: 0, length: 0 })),
         lower
       );
@@ -2221,7 +2292,7 @@ export function lowerComposition(
   };
   for (const element of definition.elements) {
     checkPart(element);
-    for (const key of ["marks", "insets", "items"]) {
+    for (const key of ["marks", "insets", "axes", "items"]) {
       for (const child of (element[key] as Record_[] | undefined) ?? []) {
         checkPart(child);
       }
@@ -2233,7 +2304,7 @@ export function lowerComposition(
       (part) => !broken.has(part)
     );
     for (const element of definition.elements) {
-      for (const key of ["marks", "insets", "items"]) {
+      for (const key of ["marks", "insets", "axes", "items"]) {
         if (Array.isArray(element[key])) {
           element[key] = (element[key] as Record_[]).filter(
             (part) => !broken.has(part)
