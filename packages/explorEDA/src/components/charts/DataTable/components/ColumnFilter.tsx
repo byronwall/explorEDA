@@ -395,7 +395,7 @@ export function ColumnFilter({
           <h3 className="font-semibold">Filter {columnLabel}</h3>
           <p className="text-xs text-muted-foreground">
             {local
-              ? "Filters only this table."
+              ? "Filters only Rows, not the charts."
               : "Filters all charts and rows."}{" "}
             Changes apply immediately.
           </p>

@@ -27,7 +27,10 @@ const settings: DataTableSettings = {
 };
 const row = { __ID: 1, region: "North", units: 4 };
 
-const openMenu = (target: { columnId: string; row?: typeof row }) => {
+const openMenu = (
+  target: { columnId: string; row?: typeof row },
+  inRows = false
+) => {
   const onSettingsChange = vi.fn();
   const onOpenFilter = vi.fn();
   render(
@@ -37,6 +40,7 @@ const openMenu = (target: { columnId: string; row?: typeof row }) => {
       settings={settings}
       onSettingsChange={onSettingsChange}
       onOpenFilter={onOpenFilter}
+      inRows={inRows}
     />
   );
   return { onSettingsChange, onOpenFilter };
@@ -101,6 +105,15 @@ describe("DataTableContextMenu", () => {
     expect(onSettingsChange).toHaveBeenCalledWith({
       columns: [...settings.columns, { id: "price", field: "price" }],
     });
+  });
+
+  it("says in the Rows drawer that a filter stays in Rows", () => {
+    openMenu({ columnId: "region", row }, true);
+    expect(
+      screen.getByRole("menuitem", {
+        name: "Only rows with this value, in Rows",
+      })
+    ).toBeVisible();
   });
 
   it("filters from a cell and keeps the other bound of a range", () => {

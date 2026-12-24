@@ -75,12 +75,15 @@ export function DataTableContextMenu({
   settings,
   onSettingsChange,
   onOpenFilter,
+  inRows = false,
 }: {
   target: TableMenuTarget | undefined;
   onClose: () => void;
   settings: DataTableSettings;
   onSettingsChange: (settings: Partial<DataTableSettings>) => void;
   onOpenFilter: (columnId: string) => void;
+  /** The Rows drawer's table, whose filters change no chart. */
+  inRows?: boolean;
 }) {
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const formatFieldValue = useDataLayer((state) => state.formatFieldValue);
@@ -91,6 +94,7 @@ export function DataTableContextMenu({
   const column = columns[index];
   if (!target || !column) return null;
 
+  const scope = inRows ? ", in Rows" : "";
   const field = column.field;
   const name = getFieldLabel ? getFieldLabel(field) : field;
   const dataType = fieldProfiles.find((item) => item.name === field)?.dataType;
@@ -193,6 +197,7 @@ export function DataTableContextMenu({
               {missing
                 ? "Only rows missing a value"
                 : "Only rows with this value"}
+              {scope}
             </DropdownMenuItem>
             {typeof value === "number" && dataType === "numeric" && (
               <>
@@ -203,6 +208,7 @@ export function DataTableContextMenu({
                 >
                   <ArrowUp aria-hidden="true" />
                   Only rows at or above {shown}
+                  {scope}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() =>
@@ -211,6 +217,7 @@ export function DataTableContextMenu({
                 >
                   <ArrowDown aria-hidden="true" />
                   Only rows at or below {shown}
+                  {scope}
                 </DropdownMenuItem>
               </>
             )}
@@ -222,7 +229,7 @@ export function DataTableContextMenu({
         {!row && (
           <DropdownMenuItem onSelect={() => onOpenFilter(column.id)}>
             <FilterIcon aria-hidden="true" />
-            Filter…
+            {inRows ? "Filter, in Rows…" : "Filter…"}
           </DropdownMenuItem>
         )}
         {filter && (

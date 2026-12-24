@@ -256,6 +256,7 @@ export function DataTable({
         settings={settings}
         onSettingsChange={update}
         onOpenFilter={(columnId) => headerApi.current?.openFilter(columnId)}
+        inRows={rows !== undefined}
       />
     </div>
   );
