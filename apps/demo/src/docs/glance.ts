@@ -206,7 +206,6 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
       "An event log: an entity field and a time field. An event field is optional, to choose the entry event and what counts as active.",
     gestures: [
       ["Click a cell", "Select every event of the entities active in it"],
-      ["Shift-click", "Add the entities of another cell"],
       ["Alt-click", "Trace a cell to its cohort, rate, and counted events"],
     ],
   },

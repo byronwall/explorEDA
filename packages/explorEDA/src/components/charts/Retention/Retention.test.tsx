@@ -8,8 +8,6 @@ import { stringifySavedData, validateSavedData } from "@/utils/saveDataUtils";
 import { ChartTraceScope } from "../trace/ChartTraceScope";
 import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { Retention, cohortLabel, cohortsSpanYears } from "./Retention";
-import { rowChartDefinition } from "../RowChart/definition";
-import type { ChartSettings } from "@/types/ChartTypes";
 import { retentionDefinition, type RetentionSettings } from "./definition";
 
 beforeAll(registerAllCharts);
@@ -61,12 +59,9 @@ function Harness() {
   );
 }
 
-function renderRetention(
-  chart: RetentionSettings = settings,
-  ...others: ChartSettings[]
-) {
+function renderRetention(chart: RetentionSettings = settings) {
   return render(
-    <DataLayerProvider charts={[chart, ...others]} data={rows}>
+    <DataLayerProvider charts={[chart]} data={rows}>
       <Harness />
     </DataLayerProvider>
   );
@@ -141,52 +136,6 @@ describe("Retention", () => {
     expect(screen.getByLabelText("Matching IDs")).toHaveTextContent(
       /^0,1,2,3,4,5,6,7,8,9$/
     );
-  });
-
-  it("adds a cell with Shift, and takes it out again by cell", () => {
-    renderRetention();
-    const cell = (name: RegExp) => screen.getByRole("button", { name });
-    const week3 = cell(/^Jan 6 cohort, Week 3/);
-    const week1 = cell(/^Jan 6 cohort, Week 1/);
-    fireEvent.click(week3);
-    const one = screen.getByLabelText("Matching IDs").textContent;
-    // Week 1 holds everyone in the cohort, so week 3 is inside it.
-    fireEvent.click(week1, { shiftKey: true });
-    expect(week3).toHaveAttribute("aria-pressed", "true");
-    expect(week1).toHaveAttribute("aria-pressed", "true");
-    const both = screen.getByLabelText("Matching IDs").textContent;
-    expect(both).not.toBe(one);
-    fireEvent.click(week3, { metaKey: true });
-    expect(week3).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByLabelText("Matching IDs").textContent).toBe(both);
-  });
-
-  it("takes a cell out whole while another chart hides some of its entities", () => {
-    const id = (day: string) => `${day}:1`;
-    const peer = rowChartDefinition.createDefaultSettings(
-      { x: 0, y: 6, w: 6, h: 6 },
-      "user"
-    );
-    renderRetention(
-      {
-        ...settings,
-        filters: [{ type: "value", field: "user", values: ["a", "b", "c"] }],
-        selectedCell: [id("2025-01-06"), id("2025-01-13")],
-      },
-      {
-        ...peer,
-        id: "peer",
-        filters: [{ type: "value", field: "user", values: ["a", "c"] }],
-      }
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /^Jan 6 cohort, Week 1/ }),
-      { shiftKey: true }
-    );
-    expect(
-      JSON.parse(screen.getByLabelText("Saved settings").textContent!).charts[0]
-        .filters
-    ).toEqual([{ type: "value", field: "user", values: ["c"] }]);
   });
 
   it("traces a cell to its cohort, rule, and the partial period", () => {

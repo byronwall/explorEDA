@@ -10,7 +10,6 @@ import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { waterfallDefinition } from "./definition";
 import { Waterfall } from "./Waterfall";
 import type { WaterfallSettings } from "./waterfallTypes";
-import type { Filter } from "@/types/FilterTypes";
 
 beforeAll(registerAllCharts);
 
@@ -135,38 +134,12 @@ describe("Waterfall", () => {
     ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }));
     expect(savedFilters()).toEqual([]);
-    // Shift adds the other state, and both totals read as picked.
+    // Two states can't join, so Shift replaces.
     fireEvent.click(screen.getByRole("button", { name: /^Plan, total/ }));
     fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }), {
       shiftKey: true,
     });
-    expect(screen.getByLabelText("Matching IDs")).toHaveTextContent(
-      /^0,1,2,3,4,5,6,7$/
-    );
-    for (const name of [/^Plan, total/, /^Actual, total/])
-      expect(screen.getByRole("button", { name })).toHaveAttribute(
-        "aria-pressed",
-        "true"
-      );
-  });
-
-  it("replaces a state that the other can't join", () => {
-    const amount = (min?: number, max?: number) =>
-      [{ type: "range", field: "amount", min, max }] as Filter[];
-    renderBridge({
-      ...settings,
-      states: [
-        { label: "Low", filters: amount(-600, -100) },
-        { label: "High", filters: amount(100, 900) },
-      ],
-    });
-    const low = screen.getByRole("button", { name: /^Low, total/ });
-    const high = screen.getByRole("button", { name: /^High, total/ });
-    fireEvent.click(low);
-    fireEvent.click(high, { shiftKey: true });
-    expect(savedFilters()).toEqual(amount(100, 900));
-    expect(high).toHaveAttribute("aria-pressed", "true");
-    expect(low).toHaveAttribute("aria-pressed", "false");
+    expect(savedFilters()).toEqual(settings.states![1]!.filters);
   });
 
   it("traces a step to both states' rows", () => {

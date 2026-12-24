@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { scaleBand } from "d3-scale";
 import { applyFilter } from "@/hooks/applyFilter";
 import { categoryIncludes } from "@/lib/categories";
-import { pickMark, pickMode, sameFilter, type PickMode } from "@/lib/pick";
+import { pickMark } from "@/lib/pick";
 import {
   convertFieldValue,
   formatFieldValue as formatValue,
@@ -52,30 +52,6 @@ function sameFilters(left: Filter[], right: Filter[]) {
   const key = (filter: Filter) => JSON.stringify(filter);
   const keys = new Set(left.map(key));
   return right.every((filter) => keys.has(key(filter)));
-}
-
-/**
- * True when each filter has a partner on its field that is the same, or that
- * holds values the test accepts.
- */
-function alignFilters(
-  held: Filter[],
-  filters: Filter[],
-  accepts: (own: ValueFilter, filter: ValueFilter) => boolean
-) {
-  return (
-    held.length === filters.length &&
-    filters.every((filter) =>
-      held.some(
-        (own) =>
-          own.field === filter.field &&
-          (sameFilter(own, filter) ||
-            (own.type === "value" &&
-              filter.type === "value" &&
-              accepts(own, filter)))
-      )
-    )
-  );
 }
 
 export function Waterfall({
@@ -243,16 +219,10 @@ export function Waterfall({
       filter.type === "value" && filter.field === settings.field
   );
   const selectedValues = valueFilter?.values ?? [];
-  // Both totals can be picked, so a state is picked when the pick covers it.
   const stateSelected = (index: number) => {
+    if (running) return false;
     const filters = states[index]?.filters ?? [];
-    return (
-      !running &&
-      filters.length > 0 &&
-      alignFilters(settings.filters, filters, (own, filter) =>
-        filter.values.every((value) => categoryIncludes(own.values, value))
-      )
-    );
+    return filters.length > 0 && sameFilters(settings.filters, filters);
   };
   const isSelected = (bar: WaterfallBar) => {
     switch (bar.kind) {
@@ -270,7 +240,7 @@ export function Waterfall({
   };
   const hasSelection = settings.filters.length > 0;
 
-  const select = (bar: WaterfallBar, mode: PickMode) => {
+  const select = (bar: WaterfallBar) => {
     if (bar.kind === "step" || bar.kind === "subtotal") {
       const values = bar.kind === "step" ? [bar.value] : (bar.members ?? []);
       updateChart(settings.id, {
@@ -287,18 +257,11 @@ export function Waterfall({
       return;
     }
     // A total selects its state's rows, or every row for a state without
-    // conditions. Two states join only by the values of the same fields. The
-    // union of any other two conditions can't be saved, so there it replaces.
+    // conditions. A state is any set of conditions, so the union of two can't
+    // be saved, and a total replaces with Shift or Command too.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
-      filters:
-        mode === "add" &&
-        filters.length &&
-        alignFilters(settings.filters, filters, () => true)
-          ? pickMark(settings.filters, filters, mode)
-          : sameFilters(settings.filters, filters)
-            ? []
-            : filters.map((filter) => ({ ...filter })),
+      filters: isSelected(bar) ? [] : filters.map((filter) => ({ ...filter })),
     });
   };
 
@@ -676,13 +639,13 @@ export function Waterfall({
                   onBlur={() => setHovered(null)}
                   onClick={(event) => {
                     if (event.altKey) inspect(bar.key);
-                    else select(bar, pickMode(event));
+                    else select(bar);
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       if (event.altKey) inspect(bar.key);
-                      else select(bar, pickMode(event));
+                      else select(bar);
                     }
                   }}
                 />

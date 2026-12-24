@@ -866,9 +866,7 @@ function isChart(value: unknown): boolean {
                 ["string", "number", "boolean"].includes(typeof item)
             ))) &&
         (value.selectedCell === undefined ||
-          typeof value.selectedCell === "string" ||
-          (Array.isArray(value.selectedCell) &&
-            value.selectedCell.every((id) => typeof id === "string")))
+          typeof value.selectedCell === "string")
       );
     case "joint-missingness":
       return (
