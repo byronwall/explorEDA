@@ -36,6 +36,18 @@ A unit is a frame plus its marks. Its repeat rule splits rows by a field and dra
 - **Insets:** a unit can hold smaller frames placed from its main frame's corner. Marks name the frame they draw in.
 - **Display windows:** a frame can show only rows between two bounds on a field. A window is not a filter: calculations, labels, and sibling frames still see every row.
 
+- **Rows:** a unit, or one point or path mark, can draw only the rows whose field holds listed values (`where=source:stations`). It is not a filter: shared scales still span every row, so a table of stations and a table of trips can share one frame.
+- **Look:** a frame can carry an outline and a fill, and its repeat names a color, a weight, and a side.
+
+### Axes
+
+A unit's automatic axis suits most frames. Any `axis` line replaces it. Each one names a scale and a side, and several can name the same scale, such as a temperature axis over a color index.
+
+- Ticks fall at tidy steps, at a given step (`step=15m` on a date scale), at given places with given labels, or at each value of a field.
+- Data ticks read a label field and can name only listed ones, such as the ends of a train line.
+- An axis can draw a grid under the marks, turn its labels, carry a title, and sit away from the frame or inside it.
+- `reverse=true` on a numeric scale runs it the other way: time down the page, or bright magnitudes at the top.
+
 ### Marks
 
 Mark types declare their capabilities through `isXyMark` and `markHasCategories`. `describeMark` in `markSummary.ts` writes each mark's one-line summary in the inspector and the right-click menu.
@@ -55,6 +67,10 @@ Mark types declare their capabilities through `isXyMark` and `markHasCategories`
 | `horizon`   | A measure from a baseline cut into stacked bands, with drops mirrored in a second color.                                                                                                                                                                                                                                                                                               | `stocks-horizon`                                                                      |
 | `waterfall` | A bridge from one state's total to another's, one signed step per category, or a running total over ordered steps. Values share one axis across repeats; steps group under a field with hollow subtotal checkpoints, and start and end draw as a line from zero to a dot. It reuses the Waterfall chart's calculation.                                                                 | `budget-report`                                                                       |
 | `donut`     | Each category's share of the repeat's live rows as a ring, largest first, with the smaller categories pooled into Other. Category colors follow one order across repeats. It reuses the Donut chart's calculation.                                                                                                                                                                     | `budget-report`                                                                       |
+
+Value scales can also take class edges (`breaks=`), which give each value the flat color of its class, and a fixed start (`min=`).
+
+Text takes a type family (`sans`, `serif`, `mono`, `condensed`, `script`), italic, tracking, and an alignment. Families are system fonts only, because an exported PNG cannot load web fonts, so a graphic can look different on another computer.
 
 Numeric scales accept dates, log spacing, a zero baseline, tidy ends, fixed limits that clip to the frame, and tick labels at steps, at the ends, or not at all. A unit can title its numeric axes: the x title sits under the tick labels and the y title turns beside them. A numeric scale spans every field drawn on it, so a band's widest interval sets the frame.
 
@@ -139,6 +155,8 @@ Paths are relative to `packages/explorEDA/src/components/charts/Composition/`.
 - `resolveComposition.ts`, `resolveUnit.ts`, `calculations.ts`, `ordering.ts`, `labelDodge.ts`, `swarm.ts`: the pure scene resolver.
 - `CompositionInspector.tsx`, `UnitInspector.tsx`, `ScaleInspector.tsx`, `AnnotationInspector.tsx`: the editor.
 - `compositionTrace.ts`, `CompositionTraceBody.tsx`: contributors and trace views.
+- `axes.ts`, `axisLines.ts`: numeric axes and placed axis lines.
+
 - `partsMarks.ts`: waterfall and donut marks, built on the chart types' `waterfallPlan.ts` and `donutPlan.ts`.
 - `CompositionQuickMenu.tsx`, `quickActions.ts`, `markSummary.ts`: the right-click menu and mark summaries.
 - `compositionOutput.ts`: PNG copy.

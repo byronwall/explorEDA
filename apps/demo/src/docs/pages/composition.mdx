@@ -21,6 +21,14 @@ Each built-in version filters, traces, and saves like any chart. The composed ve
 - Text and labels can show values computed from the data.
 - A single repeat can carry its own visual changes, kept apart from the template.
 
+## Rows, axes, classes, and type
+
+- **Rows:** `where=field:value,value` picks the rows a unit or mark draws. Shared scales still span every row, so one frame can hold several tables stacked with `append`.
+- **Axes:** an `axis` line inside a unit places one axis on a side of the frame and replaces the automatic one. Two axes can name one scale. `step=15m` spaces ticks on a time scale. `values=` with `labels=` names given places. `ticks=data labelField=station` puts a tick at each value.
+- **Direction:** `reverse=true` on a numeric scale runs it the other way.
+- **Classes:** `breaks=9000,10500,11000` on a value scale gives each value the flat color of its class, with one more color than breaks.
+- **Type:** `font=serif` on the composition or one text line picks a family: `sans`, `serif`, `mono`, `condensed`, or `script`. These are system fonts, so another computer can show a different face.
+
 ## Waterfall and donut marks
 
 A chart unit can draw a waterfall or a donut in each repeat. They compute their values as the [Waterfall](/docs/waterfall) and [Donut](/docs/donut) charts do, so a report page and the workspace show the same numbers.

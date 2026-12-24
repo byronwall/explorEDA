@@ -14,6 +14,7 @@ import type { DatumObject } from "@/providers/DataLayerProvider";
 
 export { CHART_SETTING_KEYS };
 export { settingWords } from "@/lib/dsl/schema";
+export { compositionWords } from "@/lib/dsl/composition";
 
 export type SettingReference = {
   /** The saved setting, which is also its Dashboard text path. */

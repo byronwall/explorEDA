@@ -1,4 +1,4 @@
-import { COMPOSITION_FONT } from "./compositionTypes";
+import { fontFamily } from "./compositionTypes";
 import type { MeasureText } from "./resolveComposition";
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -8,9 +8,13 @@ const cache = new Map<string, number>();
 export const measureCompositionText: MeasureText = (
   text,
   fontSize,
-  fontWeight
+  fontWeight,
+  style
 ) => {
-  const key = `${fontWeight}|${fontSize}|${text}`;
+  const family = fontFamily(style?.font);
+  const slant = style?.italic ? "italic " : "";
+  const spacing = (style?.tracking ?? 0) * text.length;
+  const key = `${slant}${fontWeight}|${fontSize}|${family}|${spacing}|${text}`;
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
   if (context === undefined) {
@@ -25,11 +29,12 @@ export const measureCompositionText: MeasureText = (
   }
   let width: number;
   if (context) {
-    context.font = `${fontWeight} ${fontSize}px ${COMPOSITION_FONT}`;
+    context.font = `${slant}${fontWeight} ${fontSize}px ${family}`;
     width = context.measureText(text).width;
   } else {
     width = estimateTextWidth(text, fontSize, fontWeight);
   }
+  width += spacing;
   if (cache.size > 5000) cache.clear();
   cache.set(key, width);
   return width;

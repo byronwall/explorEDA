@@ -580,7 +580,7 @@ export function appendFieldMatch(
  * The input's rows, then the appended source's rows under them. A field
  * from the input's first source takes the appended row's matching field
  * (see `appendFieldMatch`); `step.field` says which source each row came
- * from.
+ * from. With `keepFields`, fields only the appended source has join too.
  */
 function appendFrame(
   step: AppendStep,
@@ -644,12 +644,33 @@ function appendFrame(
       ? [[field.id, matched[field.origin.fieldId]!] as const]
       : []
   );
+  const used = new Set(Object.values(matched));
+  const extra: Frame["fields"] = step.keepFields
+    ? source.fields
+        .filter((field) => !used.has(field.id))
+        .map((field) => ({
+          id: `${source.id}.${field.id}`,
+          name: field.name,
+          type: field.type,
+          origin: { sourceId: source.id, fieldId: field.id },
+        }))
+    : [];
+  assertNoFieldCollision(
+    step.id,
+    fields,
+    extra.map((field) => field.id)
+  );
+  const allFields = [...fields, ...extra];
+  const kept = extra.map(
+    (field) => [field.id, field.id.slice(source.id.length + 1)] as const
+  );
   const refs = sourceReferences(source, table, step.id, diagnostics);
   const appended = table.map((data, index) => {
     const values: Record<string, AnalysisScalar> = Object.fromEntries(
-      fields.map((field) => [field.id, undefined])
+      allFields.map((field) => [field.id, undefined])
     );
     for (const [id, fieldId] of filled) values[id] = data[fieldId];
+    for (const [id, fieldId] of kept) values[id] = data[fieldId];
     values[step.field] = source.id;
     const ref = refs[index]!;
     return {
@@ -660,7 +681,7 @@ function appendFrame(
       contributors: [ref],
     };
   });
-  return { rows: [...rows, ...appended], fields };
+  return { rows: [...rows, ...appended], fields: allFields };
 }
 
 function calculateFrame(
