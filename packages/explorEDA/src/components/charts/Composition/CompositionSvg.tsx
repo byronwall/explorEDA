@@ -197,7 +197,8 @@ function SceneNodeView({ node }: { node: SceneNode }) {
           data-node={node.key}
           fontSize={node.fontSize}
           fontWeight={node.fontWeight}
-          fontFamily={node.fontFamily}
+          // A style, because a host page's own rules outrank an attribute.
+          style={node.fontFamily ? { fontFamily: node.fontFamily } : undefined}
           fontStyle={node.italic ? "italic" : undefined}
           letterSpacing={node.tracking}
           fill={node.fill}

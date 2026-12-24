@@ -1102,13 +1102,16 @@ export function resolveUnit(
         anchor: valueColumn ? "middle" : "end",
       });
     }
+    // A name against the frame leaves no room for a value between them.
+    const endLabel =
+      labelLeft && unit.label.align === "end" && (!labelValue || valueColumn);
     if (named && subset.label) {
       nodes.push({
         type: "text",
         key: `${unit.id}:${subset.key}:label`,
         elementId: unit.id,
         instanceKey: subset.key,
-        x,
+        x: endLabel ? x + labelWidth - 8 : x,
         lines: [
           {
             text:
@@ -1119,9 +1122,9 @@ export function resolveUnit(
           },
         ],
         fontSize: labelSize,
-        fontWeight: override?.emphasize ? 700 : 600,
-        fill: override?.accent ?? ink.strong,
-        anchor: "start",
+        fontWeight: override?.emphasize ? 700 : (unit.label.fontWeight ?? 600),
+        fill: override?.accent ?? unit.label.color ?? ink.strong,
+        anchor: endLabel ? "end" : "start",
       });
     }
 
@@ -3541,6 +3544,12 @@ function stackAreaNodes(
   return nodes;
 }
 
+const within = (box: Bounds, [x, y]: readonly [number, number]) =>
+  x >= box.x - 0.5 &&
+  x <= box.x + box.width + 0.5 &&
+  y >= box.y - 0.5 &&
+  y <= box.y + box.height + 0.5;
+
 /** True when the axis has a fixed limit, so marks outside it must clip. */
 function fixedLimits(axis: NumericAxis) {
   return axis.scale.min !== undefined || axis.scale.max !== undefined;
@@ -4114,8 +4123,11 @@ function pointNodes(
   const categoryColors = new Map(
     markCategories(mark, data).map((item) => [item.key, item.color])
   );
+  // On a map a dot at the edge stays whole, and one past it is left out.
   const clip =
-    map || fixedLimits(axes.x) || fixedLimits(axes.y) ? frame : undefined;
+    (map && mark.raster) || fixedLimits(axes.x) || fixedLimits(axes.y)
+      ? frame
+      : undefined;
   const middle = axes.y.scale.id === MIDDLE_SCALE.id;
   // A cell takes the space one step of each scale does.
   const cell =
@@ -4189,7 +4201,7 @@ function pointNodes(
     const at = map
       ? map.place(x, y)
       : ([numericPixel(axes.x, x), numericPixel(axes.y, y)] as const);
-    if (!at) continue;
+    if (!at || (map && !mark.raster && !within(frame, at))) continue;
     const [cx, cy] = at;
     const r = radiusOf(row.id);
     const key = `${unit.id}:${subset.key}:${mark.id}:${row.id}`;
@@ -4224,7 +4236,7 @@ function pointNodes(
               ? frame.y + frame.height
               : cy,
         stroke: fill,
-        strokeWidth: 1,
+        strokeWidth: mark.dropWidth ?? 1,
       });
     if (layer) layer.add(cx, cy, r, fill, row.id);
     else if (cell)
@@ -4270,15 +4282,16 @@ function pointNodes(
           key: `${key}:label`,
           elementId: unit.id,
           instanceKey: subset.key,
-          x: cx + r + 3,
-          lines: [{ text, y: cy - r - 1 }],
+          x: cx + r + 3 + (mark.labelDx ?? 0),
+          lines: [{ text, y: cy - r - 1 + (mark.labelDy ?? 0) }],
           fontSize: mark.labelSize ?? 10,
           fontWeight: 400,
           italic: mark.labelItalic || undefined,
-          fill: ink.text,
+          rotate: mark.labelRotate || undefined,
+          fill: mark.labelColor ?? ink.text,
           anchor: "start",
           // A paper outline keeps the label legible where it crosses a path.
-          halo: ink.paper,
+          halo: mark.labelHalo === false ? undefined : ink.paper,
         });
     }
     drawn += 1;

@@ -161,6 +161,12 @@ function dotSprite(color: string, radius: number, glow: number) {
   return canvas;
 }
 
+/**
+ * The nearest whole pixel, with halves a hair above always up. On a regular
+ * grid the same edge reaches two cells through different sums.
+ */
+const snap = (value: number) => Math.round(value + 1e-2);
+
 function drawItems(context: Context, node: RasterNode, box: Bounds) {
   const { x, y, size, color, palette, cell, count } = node;
   context.globalAlpha = node.itemOpacity;
@@ -175,10 +181,10 @@ function drawItems(context: Context, node: RasterNode, box: Bounds) {
         context.fillStyle = palette[last]!;
       }
       // Whole pixels, so neighbors meet without a seam.
-      const left = Math.round((x[item]! - box.x) * DENSITY - width / 2);
-      const top = Math.round((y[item]! - box.y) * DENSITY - height / 2);
-      const right = Math.round((x[item]! - box.x) * DENSITY + width / 2);
-      const bottom = Math.round((y[item]! - box.y) * DENSITY + height / 2);
+      const left = snap((x[item]! - box.x) * DENSITY - width / 2);
+      const top = snap((y[item]! - box.y) * DENSITY - height / 2);
+      const right = snap((x[item]! - box.x) * DENSITY + width / 2);
+      const bottom = snap((y[item]! - box.y) * DENSITY + height / 2);
       context.fillRect(
         left,
         top,

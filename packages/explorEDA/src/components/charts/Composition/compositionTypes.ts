@@ -353,8 +353,18 @@ export interface PointMark {
   opacity?: number;
   /** A thin line from each point to this edge of the frame, in its color. */
   drop?: AxisSide;
+  /** How wide the drop lines draw; 1 unless set. */
+  dropWidth?: number;
   labelSize?: number;
   labelItalic?: boolean;
+  /** Degrees to turn the labels about their points. */
+  labelRotate?: number;
+  labelColor?: string;
+  /** Pixels to move each label right and down from its usual place. */
+  labelDx?: number;
+  labelDy?: number;
+  /** Outline labels in the paper color where they cross marks; on unless set. */
+  labelHalo?: boolean;
   /**
    * Draw every point into one image instead of a shape each, for tens of
    * thousands of rows. Hovering and tracing still find each row.
@@ -1106,6 +1116,10 @@ export interface UnitElement extends ElementBase {
     show: boolean;
     width: number;
     fontSize: number;
+    /** The names' color and weight, and the side of their column they sit on. */
+    color?: string;
+    fontWeight?: number;
+    align?: "start" | "end";
     /** A calculation shown beside each repeat's name. */
     valueCalcId?: string;
     /** Name every nth repeat in order, such as every fifth year; every one unless set. */

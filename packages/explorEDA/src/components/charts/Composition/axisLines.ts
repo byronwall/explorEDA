@@ -295,7 +295,7 @@ export function axisTitleNode(
       fontWeight: 600,
       fill: line.color ?? ink.text,
       anchor: "middle",
-      rotate: across(line) ? undefined : line.side === "left" ? -90 : 90,
+      rotate: across(line) ? undefined : -90,
     },
   ];
 }

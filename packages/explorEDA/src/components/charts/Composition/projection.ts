@@ -39,8 +39,8 @@ const PROJECTIONS: Record<FrameProjection["type"], () => GeoProjection> = {
   orthographic: geoOrthographic,
 };
 
-/** Projections that show a cap around their center rather than the whole globe. */
-const AZIMUTHAL = { stereographic: 175, orthographic: 90 };
+/** How far from its center a round projection reaches before it stops making sense. */
+const AZIMUTHAL = { stereographic: 160, orthographic: 90 };
 
 const SAMPLES = 24;
 
@@ -73,13 +73,9 @@ export function geoFrame(
           settings.type === "mercator" ? 85 : 90
         ),
       ]);
-  if (settings.type === "stereographic" || settings.type === "orthographic") {
-    const center: Position = [-turn, -tilt];
-    const reach = Math.max(...box.map((point) => geoDistance(center, point)));
-    projection.clipAngle(
-      Math.min(AZIMUTHAL[settings.type], (reach * 180) / Math.PI + 1e-6)
-    );
-  }
+  // The scales set the view; the frame's edge cuts what lies past it.
+  if (settings.type === "stereographic" || settings.type === "orthographic")
+    projection.clipAngle(AZIMUTHAL[settings.type]);
   projection.scale(100).translate([0, 0]).precision(0.3);
   const limit = projection.clipAngle();
   const seen = (point: Position) =>
@@ -108,6 +104,10 @@ export function geoFrame(
     .translate([
       frame.x + frame.width / 2 - (fit * (left + right)) / 2,
       frame.y + frame.height / 2 - (fit * (top + bottom)) / 2,
+    ])
+    .clipExtent([
+      [frame.x - 2, frame.y - 2],
+      [frame.x + frame.width + 2, frame.y + frame.height + 2],
     ]);
   const path = geoPath(projection).digits(2);
   const draw = (shape: GeoPermissibleObjects) => path(shape) ?? "";

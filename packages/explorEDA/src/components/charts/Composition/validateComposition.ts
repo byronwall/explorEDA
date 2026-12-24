@@ -85,6 +85,12 @@ function isMark(value: unknown) {
       optional(value.drop, (item) => oneOf(item, SIDES)) &&
       optional(value.labelSize, (item) => isNumber(item) && item > 0) &&
       optional(value.labelItalic, isBoolean) &&
+      optional(value.labelRotate, isNumber) &&
+      optional(value.labelDx, isNumber) &&
+      optional(value.labelDy, isNumber) &&
+      optional(value.labelColor, isString) &&
+      optional(value.labelHalo, isBoolean) &&
+      optional(value.dropWidth, (item) => isNumber(item) && item > 0) &&
       optional(value.raster, isBoolean) &&
       optional(value.blend, (item) => item === "add") &&
       optional(value.glow, (item) => isNumber(item) && item >= 0) &&
@@ -454,6 +460,9 @@ function isUnitElement(value: Value) {
     typeof label.show === "boolean" &&
     isNumber(label.width) &&
     isNumber(label.fontSize) &&
+    optional(label.color, isString) &&
+    optional(label.fontWeight, (item) => oneOf(item, [400, 600, 700])) &&
+    optional(label.align, (item) => oneOf(item, ["start", "end"])) &&
     (label.valueCalcId === undefined || isString(label.valueCalcId)) &&
     (label.every === undefined ||
       (isNumber(label.every) && label.every >= 1)) &&
