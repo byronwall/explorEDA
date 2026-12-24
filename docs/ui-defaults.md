@@ -128,6 +128,7 @@ Keep a confirmation small and centered: a short question, one sentence that name
 - Preview limits must be visible, such as “first 100 shown.”
 - Use a compact Columns trigger. Show selected columns inside a searchable popover, not a shelf of pills.
 - Pick sets of fields with the shared `FieldPicker`. It shows the field list's rows (type, name, distinct, missing, and distribution) with a checkbox, and drops readings in narrow containers.
+- Header actions take their own space beside the name, never on top of it. A click anywhere on the name sorts.
 - Drag a column by its name: sideways to reorder it, or away from the header to hide it. A line marks the drop position and a chip names the column. The column menu offers the same moves for keyboard and touch.
 - Right-click a table header or cell for its menu. A header offers filter, sort, move, hide, and copy name. A cell offers copy, filters built from its value, sort, and hide. Shift+right-click keeps the browser menu.
 

@@ -589,7 +589,7 @@ viewport:
         to: rows_menu,
         object: a category,
         do: right-click,
-        does: "Opens a menu with Only rows with this value, copy and sort",
+        does: "Opens a menu with Only rows with this value, in Rows, copy and sort",
         back: Esc,
         hint: false,
       }
@@ -908,10 +908,8 @@ viewport:
         in: orders,
         object: a field name,
         do: click,
-        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
-        back: Esc,
-        results: [Sorts, Opens the field inspector, Opens the filter],
-        tells: the icon that hover puts over the name,
+        does: Sorts the column,
+        back: Cmd-Z,
       }
     - {
         in: orders,
@@ -925,8 +923,7 @@ viewport:
         in: rows_drawer,
         object: a field name,
         do: click,
-        does: Opens the field inspector when it lands on the hover icon,
-        back: Esc,
+        does: Sorts the column,
       }
     - {
         in: rows_drawer,
@@ -943,7 +940,14 @@ viewport:
         does: Unfolds its values and charts,
         back: the same click,
       }
-    - { in: field_list, object: a field name, do: right-click, does: nothing }
+    - {
+        in: field_list,
+        object: a field name,
+        do: right-click,
+        does: "Opens a menu: inspect, new chart, copy name",
+        back: Esc,
+        hint: false,
+      }
     - {
         in: field_list,
         object: a field name,
@@ -955,8 +959,8 @@ viewport:
         in: field_list,
         object: a field name,
         do: cmd-click,
-        does: Unfolds its values and charts,
-        back: the same click,
+        does: Opens the field inspector,
+        back: Esc,
         hint: false,
       }
     - {
@@ -974,20 +978,15 @@ viewport:
         in: orders,
         object: a field name,
         do: cmd-click,
-        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
-        back: Esc,
-        hint: the icons on hover,
-        results: [Sorts, Opens the field inspector, Opens the filter],
-        tells: the icon that hover puts over the name,
+        does: Sorts the column,
+        back: Cmd-Z,
       }
     - { in: rows_drawer, object: a field name, do: double-click, does: nothing }
     - {
         in: rows_drawer,
         object: a field name,
         do: cmd-click,
-        does: Opens the field inspector when it lands on the hover icon,
-        back: Esc,
-        hint: the icon on hover,
+        does: Sorts the column,
       }
     # The small chart in a column header.
     - {
@@ -1010,7 +1009,7 @@ viewport:
         in: cell_menu,
         when: [rows_menu],
         object: a category,
-        do: click Only rows with this value,
+        do: "click Only rows with this value, in Rows",
         does: Filters only the drawer to it,
         to: rows_only,
         back: Cmd-Z,
