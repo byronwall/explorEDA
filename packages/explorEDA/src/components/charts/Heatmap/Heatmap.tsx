@@ -180,9 +180,7 @@ export function Heatmap({
     if (settings.filters.length) updateChart(settings.id, { filters: [] });
   };
   const select = (cell: HeatmapCell, mode: PickMode) => {
-    // A cell without rows is empty space.
     if (cell.state === "empty") {
-      if (mode === "only") clear();
       return;
     }
     pick(cellPick(settings, cell), mode);
