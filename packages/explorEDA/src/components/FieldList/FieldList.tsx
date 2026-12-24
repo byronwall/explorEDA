@@ -17,6 +17,7 @@ import {
 import { useFieldFilter } from "@/hooks/useFieldFilter";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { FieldDragProvider } from "./FieldDragContext";
+import { useAxisFieldActions } from "@/components/charts/AxisFieldActions";
 import { FieldListRow } from "./FieldListRow";
 import { FieldOverview } from "./FieldOverview";
 
@@ -109,6 +110,7 @@ export function FieldList({
   const data = useDataLayer((state) => state.data);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string>();
+  const fieldActions = useAxisFieldActions();
   const searchRef = useRef<HTMLLabelElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const headingId = useId();
@@ -225,7 +227,11 @@ export function FieldList({
             </span>
             <span className="eda-field-row-spark">Values</span>
           </div>
-          <ul className="eda-field-list-rows" aria-label="Fields">
+          <ul
+            className="eda-field-list-rows"
+            aria-label="Fields"
+            {...fieldActions.handlers}
+          >
             {shown.map((profile) => (
               <FieldListRow
                 key={profile.name}
@@ -240,6 +246,7 @@ export function FieldList({
               />
             ))}
           </ul>
+          {fieldActions.overlay}
         </FieldDragProvider>
       )}
       {overview && (

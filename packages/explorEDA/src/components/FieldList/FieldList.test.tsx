@@ -239,6 +239,23 @@ describe("FieldList", () => {
     expect(screen.getByRole("complementary")).toBeInTheDocument();
   });
 
+  it("opens the field menu and inspector from a field's name", async () => {
+    renderWorkspace([]);
+    const list = openList();
+    const name = list.querySelector<HTMLElement>('[data-field="region"]')!;
+
+    fireEvent.click(name, { metaKey: true });
+    expect(
+      await screen.findByRole("dialog", { name: "Inspect field: region" })
+    ).toBeInTheDocument();
+    expect(name).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.contextMenu(name);
+    expect(
+      await screen.findByRole("menuitem", { name: "Inspect region" })
+    ).toBeInTheDocument();
+  });
+
   it("expands to a card for every field and collapses back", () => {
     const row = {
       ...rowChartDefinition.createDefaultSettings(layout, "region"),

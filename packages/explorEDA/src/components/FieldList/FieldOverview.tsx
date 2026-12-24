@@ -23,6 +23,7 @@ import type {
 import type { FieldProfile } from "@/lib/fieldProfiles";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { datum } from "@/types/ChartTypes";
+import { useAxisFieldActions } from "@/components/charts/AxisFieldActions";
 import { AddChartMenu } from "./FieldListRow";
 
 const TOP_CATEGORIES = 5;
@@ -212,7 +213,7 @@ function FieldCard({
     >
       <header className="eda-overview-card-head">
         <TypeIcon aria-hidden="true" />
-        <h3 id={headingId}>
+        <h3 id={headingId} data-field={profile.name}>
           <span className="sr-only">{typeLabels[profile.dataType]}: </span>
           {label}
         </h3>
@@ -350,6 +351,7 @@ export function FieldOverview({
     [profiles]
   );
   const distributions = useFieldDistributions(fields, true);
+  const fieldActions = useAxisFieldActions();
 
   return (
     <Dialog open onOpenChange={(open) => !open && onCollapse()}>
@@ -421,7 +423,12 @@ export function FieldOverview({
             No fields match “{query.trim()}”.
           </p>
         ) : (
-          <div className="eda-overview-grid" role="list" aria-label="Fields">
+          <div
+            className="eda-overview-grid"
+            role="list"
+            aria-label="Fields"
+            {...fieldActions.handlers}
+          >
             {profiles.map((profile) => (
               <div role="listitem" key={profile.name}>
                 <FieldCard
@@ -434,6 +441,7 @@ export function FieldOverview({
             ))}
           </div>
         )}
+        {fieldActions.overlay}
       </DialogContent>
     </Dialog>
   );
