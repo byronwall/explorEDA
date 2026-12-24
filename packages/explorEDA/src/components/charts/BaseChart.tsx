@@ -287,7 +287,10 @@ export function BaseChart({
       const handled = inspectTarget(event);
       inspectedByBrush.current = handled;
       if (event.altKey || handled) return true;
-      return onSelectPlot?.(point, pickMode(event)) ?? false;
+      // A mark picks itself on the click that follows, from these filters.
+      return onSelectPlot
+        ? onSelectPlot(point, pickMode(event))
+        : !isEmptyPlotTarget(event.target);
     },
     defaultExtent: extent,
     // A histogram's selection spans the plot's height, so a click inside it
