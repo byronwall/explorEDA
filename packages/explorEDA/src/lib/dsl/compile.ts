@@ -5,7 +5,7 @@ import { CalculationManager } from "@/lib/calculations/CalculationState";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
 import { isNumberInput, NUMBER_INPUT_IDS } from "@/lib/numericInput";
 import type { DataType } from "@/components/SummaryTable/utils/dataTypeDetection";
-import { buildFieldProfiles } from "@/lib/fieldProfiles";
+import { rowsFieldTypes } from "@/lib/fieldProfiles";
 import {
   applyFieldSettings,
   getFieldSettingsError,
@@ -148,12 +148,10 @@ export function rowFieldTypes(
       declared[name] = type;
     }
   }
-  return Object.fromEntries(
-    buildFieldProfiles(
-      rows,
-      declared,
-      fields.map((field) => field.name)
-    ).map((profile) => [profile.name, profile.dataType])
+  return rowsFieldTypes(
+    rows,
+    declared,
+    fields.map((field) => field.name)
   );
 }
 

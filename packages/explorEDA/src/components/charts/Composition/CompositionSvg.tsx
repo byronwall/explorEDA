@@ -4,9 +4,9 @@ import {
   curveMonotoneX,
   line as shapeLine,
 } from "d3-shape";
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ArtboardView } from "./artboardZoom";
-import { rasterBounds, rasterImage } from "./raster";
+import { rasterBounds, showRaster } from "./raster";
 import type {
   AreaNode,
   Bounds,
@@ -414,17 +414,21 @@ function RasterView({
   node: RasterNode;
   clipPath?: string;
 }) {
-  const href = useMemo(() => rasterImage(node), [node]);
-  return href ? (
+  const ref = useRef<SVGImageElement>(null);
+  useLayoutEffect(
+    () => (ref.current ? showRaster(ref.current, node) : undefined),
+    [node]
+  );
+  return (
     <image
+      ref={ref}
       data-node={node.key}
-      href={href}
       {...rasterBounds(node)}
       preserveAspectRatio="none"
       opacity={node.opacity}
       clipPath={clipPath}
     />
-  ) : null;
+  );
 }
 
 /** A stable, URL-safe ID for an area's gradient. */

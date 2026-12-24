@@ -1,3 +1,4 @@
+import { embedRasters } from "@/components/charts/Composition/raster";
 import { embeddedFontFaces } from "./embedFonts";
 
 /** A chart drawn to a PNG, with its size in image pixels. */
@@ -305,6 +306,7 @@ function clonePanel(panel: HTMLElement, fontCss: string, fullExtent: boolean) {
     height = measuredHeight(clone, width);
     clone.style.height = `${height}px`;
   }
+  embedRasters(clone);
   const markup = new XMLSerializer().serializeToString(clone);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +

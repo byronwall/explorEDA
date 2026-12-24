@@ -8,8 +8,8 @@ import {
   estimateTextWidth,
   rasterBounds,
   rasterHit,
-  rasterImage,
   rasterKeyOfRow,
+  rasterPixels,
   resolveComposition,
   traceIdOf,
   type RasterNode,
@@ -69,33 +69,49 @@ function scenes({ dir, text, query }: (typeof pieces)[number]) {
 }
 
 /**
- * What a cell raster's painter draws: the item on top at each canvas pixel,
- * and the items with at least one pixel on the canvas.
+ * The cell on top at each pixel of a raster's picture, read from the real
+ * painter by giving each cell its own color.
  */
 function paintedItems(node: RasterNode) {
-  const box = rasterBounds(node);
-  const width = Math.round(box.width * 2);
-  const height = Math.round(box.height * 2);
-  const shown = new Set<number>();
-  const top = new Int32Array(width * height).fill(-1);
-  let item = 0;
   const context = {
-    fillRect(x: number, y: number, w: number, h: number) {
-      const right = Math.max(0, Math.min(width, x + w));
-      for (let row = Math.max(0, y); row < Math.min(height, y + h); row += 1)
-        top.fill(item, row * width + Math.max(0, x), row * width + right);
-      if (right > 0 && x < width && y + h > 0 && y < height) shown.add(item);
-      item += 1;
+    fillStyle: "",
+    clearRect() {},
+    fillRect() {},
+    getImageData() {
+      const color = Number(context.fillStyle);
+      return { data: [color & 255, (color >> 8) & 255, color >> 16, 255] };
     },
   };
   vi.stubGlobal("document", {
-    createElement: () => ({
-      getContext: () => context,
-      toDataURL: () => "data:,",
-    }),
+    createElement: () => ({ getContext: () => context }),
   });
-  rasterImage(node);
-  return { top, width, box, shown };
+  vi.stubGlobal(
+    "ImageData",
+    class {
+      data;
+      constructor(
+        readonly width: number,
+        readonly height: number
+      ) {
+        this.data = new Uint8ClampedArray(width * height * 4);
+      }
+    }
+  );
+  const { data, width } = rasterPixels({
+    ...node,
+    itemOpacity: 1,
+    blend: undefined,
+    color: Uint32Array.from({ length: node.count }, (_, item) => item),
+    palette: Array.from({ length: node.count }, (_, item) => String(item)),
+  })!;
+  const top = new Int32Array(data.buffer).map((pixel) =>
+    pixel === 0 ? -1 : pixel & 0xffffff
+  );
+  // Cells at one place cover each other, and all of them count as shown.
+  const place = (item: number) => `${node.x[item]},${node.y[item]}`;
+  const places = new Set([...new Set(top)].filter((at) => at >= 0).map(place));
+  const shown = (item: number) => places.has(place(item));
+  return { top, width, box: rasterBounds(node), shown };
 }
 
 describe("what you point at is what is drawn there", () => {
@@ -139,7 +155,7 @@ describe("what you point at is what is drawn there", () => {
             }
             for (let item = 0; item < node.count; item += 1) {
               const row = node.rowIds[item]!;
-              if (shown.has(item) !== Boolean(rasterKeyOfRow(node, row)))
+              if (shown(item) !== Boolean(rasterKeyOfRow(node, row)))
                 wrong.push(`Find row ${row} disagrees with the image`);
             }
           }

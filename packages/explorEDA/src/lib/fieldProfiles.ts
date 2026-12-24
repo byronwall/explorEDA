@@ -87,11 +87,24 @@ function rowFieldNames(
 ): string[] {
   const fields = new Set(fieldNames);
   for (const row of rows) {
-    for (const field of Object.keys(row)) {
-      if (field !== "__ID") fields.add(field);
-    }
+    // Faster than Object.keys, which makes an array for each row.
+    for (const field in row) if (field !== "__ID") fields.add(field);
   }
   return Array.from(fields);
+}
+
+/** Each field's type alone, which costs much less than its profile. */
+export function rowsFieldTypes(
+  rows: Array<Record<string, datum>>,
+  typeOverrides: Record<string, DataType> = {},
+  fieldNames: Iterable<string> = []
+): Record<string, DataType> {
+  return Object.fromEntries(
+    rowFieldNames(rows, fieldNames).map((name) => [
+      name,
+      typeOverrides[name] ?? detectColumnType(rows.map((row) => row[name])),
+    ])
+  );
 }
 
 /** One field's profile, read from the rows. */
@@ -131,17 +144,17 @@ function lazyFieldProfile(name: string, build: () => FieldProfile) {
 }
 
 /**
- * A profile of each field in the rows. With `lazy`, each profile reads its
+ * A profile of each field in the rows. Each profile reads its
  * column only when first used, so fields nothing reads cost no time.
  */
 export function buildFieldProfiles(
   rows: Array<Record<string, datum>>,
   typeOverrides: Record<string, DataType> = {},
-  fieldNames: Iterable<string> = [],
-  lazy = false
+  fieldNames: Iterable<string> = []
 ): FieldProfile[] {
-  return rowFieldNames(rows, fieldNames).map((name) => {
-    const build = () => buildRowsFieldProfile(rows, name, typeOverrides[name]);
-    return lazy ? lazyFieldProfile(name, build) : build();
-  });
+  return rowFieldNames(rows, fieldNames).map((name) =>
+    lazyFieldProfile(name, () =>
+      buildRowsFieldProfile(rows, name, typeOverrides[name])
+    )
+  );
 }

@@ -11,35 +11,24 @@ export type DataType = "numeric" | "categorical" | "datetime" | "boolean";
 export function detectColumnType(columnData: {
   [key: number]: datum;
 }): DataType {
-  // Convert object to array for easier processing
-  const values = Object.values(columnData);
-
-  // Skip missing values (null, undefined, blank strings) for type detection
-  const nonNullValues = values.filter((v) => !isMissingValue(v));
-  if (nonNullValues.length === 0) {
-    return "categorical";
-  }
-
-  // Check if all values are boolean
-  if (nonNullValues.every((v) => parseBoolean(v) !== undefined)) {
-    return "boolean";
-  }
-
+  // Each type stays possible until a value rules it out.
+  let present = false;
+  let isBoolean = true;
   // Numbers, or text that converts without change. "0012" and integers past
   // 2^53 stay text, so identifiers keep their digits.
-  if (nonNullValues.every(isNumericValue)) {
-    return "numeric";
+  let isNumeric = true;
+  let isDate = true;
+  for (const value of Object.values(columnData)) {
+    // Missing values (null, undefined, blank strings) say nothing about type.
+    if (isMissingValue(value)) continue;
+    present = true;
+    isBoolean &&= parseBoolean(value) !== undefined;
+    isNumeric &&= isNumericValue(value);
+    isDate &&= typeof value === "string" && isDateText(value);
+    if (!isBoolean && !isNumeric && !isDate) return "categorical";
   }
-
-  // Check if all values are valid dates
-  if (
-    nonNullValues.every(
-      (value) => typeof value === "string" && isDateText(value)
-    )
-  ) {
-    return "datetime";
-  }
-
-  // Default to categorical if no other type matches
-  return "categorical";
+  if (!present) return "categorical";
+  if (isBoolean) return "boolean";
+  if (isNumeric) return "numeric";
+  return isDate ? "datetime" : "categorical";
 }

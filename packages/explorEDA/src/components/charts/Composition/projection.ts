@@ -1,7 +1,6 @@
 import {
   geoAlbers,
   geoArea,
-  geoDistance,
   geoEqualEarth,
   geoEquirectangular,
   geoGraticule,
@@ -78,9 +77,21 @@ export function geoFrame(
     projection.clipAngle(AZIMUTHAL[settings.type]);
   projection.scale(100).translate([0, 0]).precision(0.3);
   const limit = projection.clipAngle();
-  const seen = (point: Position) =>
+  // A point is in view when its angle from the center is within the limit,
+  // read from the cosine because a dense mark asks once per row.
+  const toRadians = Math.PI / 180;
+  const nearest = limit ? Math.cos(limit * toRadians + 1e-6) : -Infinity;
+  const [sinCenter, cosCenter] = [
+    Math.sin(-tilt * toRadians),
+    Math.cos(-tilt * toRadians),
+  ];
+  const seen = ([longitude, latitude]: Position) =>
     !limit ||
-    geoDistance([-turn, -tilt], point) <= (limit * Math.PI) / 180 + 1e-6;
+    sinCenter * Math.sin(latitude * toRadians) +
+      cosCenter *
+        Math.cos(latitude * toRadians) *
+        Math.cos((longitude + turn) * toRadians) >=
+      nearest;
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const point of box) {
     const at = seen(point) ? projection(point) : null;
