@@ -5,11 +5,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { ChartSettings } from "@/types/ChartTypes";
 import { getChartTitle } from "../chartAccessibility";
+import { MarkMenuItems, type OfferedMark } from "../MarkMenu";
 import { ChartImageMenuSection } from "../export/ChartImageMenu";
 import { hasRoleLabels } from "./chartRoles";
 import { RolePickerPopover } from "./RolePickerPopover";
@@ -18,6 +20,8 @@ import { RolePickerPopover } from "./RolePickerPopover";
 export interface PlotMenuTarget {
   x: number;
   y: number;
+  /** The records under the pointer, for the value items. */
+  offer?: OfferedMark;
   /** Traces the record under the pointer. */
   trace?: () => void;
 }
@@ -86,6 +90,12 @@ export function ChartPlotMenu({
         className="w-56"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
+        {target.offer && (
+          <>
+            <MarkMenuItems settings={settings} offer={target.offer} />
+            <DropdownMenuSeparator />
+          </>
+        )}
         {hasRoleLabels(settings) && (
           <DropdownMenuItem
             onSelect={(event) => {

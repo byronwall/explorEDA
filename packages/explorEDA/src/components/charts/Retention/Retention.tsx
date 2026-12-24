@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useId, useMemo, useRef, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
@@ -239,6 +240,15 @@ export function Retention({
     });
   };
 
+  // The chart keeps the cell beside its people, so it picks the cell itself.
+  const offerCell = (event: React.MouseEvent, cell: RetentionCell) =>
+    cell.active > 0 &&
+    offerMark(
+      event,
+      [{ type: "value", field: entityField, values: [...cell.entities] }],
+      { only: () => selectedId !== cell.id && select(cell) }
+    );
+
   const labelWidth = period === "month" ? 64 : 52;
   const sizeWidth = 44;
   const left = 8 + labelWidth + sizeWidth + 4;
@@ -327,6 +337,7 @@ export function Retention({
             setHovered((id) => (id === cell.id ? null : id))
           }
           onFocus={() => setHovered(cell.id)}
+          onContextMenu={(event) => offerCell(event, cell)}
           onClick={(event) => {
             event.stopPropagation();
             if (event.altKey) inspect(cell.id);

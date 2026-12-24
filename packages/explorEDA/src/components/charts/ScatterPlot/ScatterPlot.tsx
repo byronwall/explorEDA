@@ -1,3 +1,5 @@
+import type { Filter } from "@/types/FilterTypes";
+import { offerMark } from "../MarkMenu";
 import { pickMark, pickRows, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "../chartTypography";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
@@ -474,8 +476,17 @@ function ScatterPoints({
   // Shift keeps the browser's.
   const [plotMenu, setPlotMenu] = useState<PlotMenuTarget>();
   const onPlotContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (event.shiftKey || !hasRoleLabels(settings)) return;
+    if (event.shiftKey) return;
     const target = event.target as Element;
+    const marginal = marginals?.bins.find(
+      (bin) =>
+        bin.id ===
+        target.closest?.("[data-marginal-id]")?.getAttribute("data-marginal-id")
+    );
+    if (marginal)
+      offerMark(event, [
+        marginalRangeFilter(marginal.field, marginal.bounds, marginal.last),
+      ]);
     if (
       target.closest?.(
         "[data-field], [data-axis-edit], [data-axis-hidden], [data-annotation-handle], [data-marginal-id], [data-marginal-band]"
@@ -497,15 +508,30 @@ function ScatterPoints({
       (px < 0 || px > plan.plotWidth || py < 0 || py > plan.plotHeight)
     )
       return;
-    event.preventDefault();
     const point =
-      !fromKeyboard && traceApi && !(surfaceMode && !showSurfacePoints)
+      !fromKeyboard && !(surfaceMode && !showSurfacePoints)
         ? pointAt(px, py)
         : undefined;
+    const markId = target
+      .closest?.("[data-mark-id]")
+      ?.getAttribute("data-mark-id");
+    const rows =
+      hex?.bins.find((bin) => bin.id === markId)?.sourceIds ??
+      (point && [point.id]);
+    const mark: Filter[] = rows
+      ? [{ type: "value", field: "__ID", values: rows }]
+      : [];
+    const only = () => updateChart(settings.id, { filters: mark });
+    if (!hasRoleLabels(settings)) {
+      offerMark(event, mark, { only });
+      return;
+    }
+    event.preventDefault();
     setPlotMenu({
       x: clientX,
       y: clientY,
-      trace: point ? () => choose("point", point.id) : undefined,
+      offer: rows && { mark, only },
+      trace: point && traceApi ? () => choose("point", point.id) : undefined,
     });
   };
 

@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useId, useMemo, useState } from "react";
 import { arc as shapeArc, pie as shapePie } from "d3-shape";
 import { useColorScales } from "@/hooks/useColorScales";
@@ -10,7 +11,7 @@ import {
 import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
-import type { ValueFilter } from "@/types/FilterTypes";
+import type { Filter, ValueFilter } from "@/types/FilterTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
 import { ChartReadout } from "../ChartReadout";
 import { isEmptyPlotTarget } from "../emptyPlotClick";
@@ -171,11 +172,12 @@ export function Donut({
     memberValues(slice).every((value) =>
       categoryIncludes(selectedValues, value)
     );
+  const markOf = (slice: DonutSlice): Filter[] => [
+    { type: "value", field: settings.field, values: memberValues(slice) },
+  ];
   const select = (slice: DonutSlice) =>
     updateChart(settings.id, {
-      filters: pickMark(settings.filters, [
-        { type: "value", field: settings.field, values: memberValues(slice) },
-      ]),
+      filters: pickMark(settings.filters, markOf(slice)),
     });
   const clear = () => {
     if (settings.filters.length) updateChart(settings.id, { filters: [] });
@@ -269,6 +271,7 @@ export function Donut({
     onPointerLeave: () => setHovered(null),
     onFocus: () => setHovered(slice.key),
     onBlur: () => setHovered(null),
+    onContextMenu: (event: React.MouseEvent) => offerMark(event, markOf(slice)),
     onClick: (event: React.MouseEvent) => {
       event.stopPropagation();
       if (event.altKey) inspect(slice.key);

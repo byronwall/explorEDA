@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { isClearClick } from "../emptyPlotClick";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { Button } from "@/components/ui/button";
@@ -453,6 +454,17 @@ export function CalendarHeatmap({
                     onFocus={() => setFocused(day.id)}
                     onBlur={() =>
                       setHovered((id) => (id === day.id ? null : id))
+                    }
+                    onContextMenu={(event) =>
+                      day.state !== "empty" &&
+                      offerMark(event, [
+                        {
+                          type: "date-range",
+                          field: settings.field,
+                          min: day.day,
+                          max: day.day,
+                        },
+                      ])
                     }
                     onClick={(event) => {
                       if (event.altKey) {

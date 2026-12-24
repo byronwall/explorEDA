@@ -1,3 +1,8 @@
+import {
+  MarkMenuItems,
+  offeredMark,
+  type OfferedMark,
+} from "./charts/MarkMenu";
 import { CalculatedFieldBadge } from "./calculations/CalculatedFieldBadge";
 import { isActiveFilter } from "./ActiveFilterStatus";
 import {
@@ -712,8 +717,13 @@ export function PlotChartPanel({
     chartTitle
   );
   // A right-click that no axis, title, table, or composition menu answers
-  // offers the chart's image. Shift keeps the browser's own menu in reach.
-  const [imageMenu, setImageMenu] = useState<{ x: number; y: number }>();
+  // offers the mark's values and the chart's image. Shift keeps the browser's
+  // own menu in reach.
+  const [imageMenu, setImageMenu] = useState<{
+    x: number;
+    y: number;
+    offer?: OfferedMark;
+  }>();
   const onPanelContextMenu = (event: React.MouseEvent) => {
     axisFieldActions.handlers.onContextMenu(event);
     if (event.defaultPrevented || event.shiftKey) {
@@ -734,6 +744,7 @@ export function PlotChartPanel({
     setImageMenu({
       x: fromKeyboard ? box.left + 16 : event.clientX,
       y: fromKeyboard ? box.top + 32 : event.clientY,
+      offer: offeredMark(event),
     });
   };
 
@@ -1226,7 +1237,11 @@ export function PlotChartPanel({
           at={imageMenu}
           onClose={() => setImageMenu(undefined)}
           {...imageExport}
-        />
+        >
+          {imageMenu.offer && (
+            <MarkMenuItems settings={settings} offer={imageMenu.offer} />
+          )}
+        </ChartImageContextMenu>
       )}
     </div>
   );

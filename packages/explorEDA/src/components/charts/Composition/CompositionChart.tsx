@@ -1,3 +1,4 @@
+import { useMarkActions } from "../MarkMenu";
 import { useChartImageActions } from "../export/chartImageContext";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { pickMark } from "@/lib/pick";
@@ -90,6 +91,7 @@ export function CompositionChart({
     [settings.composition]
   );
   const updateChart = useDataLayer((state) => state.updateChart);
+  const markActions = useMarkActions(settings);
   const openDetails = useChartDetailsStore((state) => state.open);
   const { mode, selection } = useCompositionEditor(settings.id);
   const select = useCompositionEditorStore((state) => state.select);
@@ -393,16 +395,13 @@ export function CompositionChart({
     toggleRepeatFilter(field, node.instanceKey);
   };
 
+  const repeatMark = (field: string, key: string): Filter[] => [
+    { type: "value", field, values: [filterValue(key, rows.column(field))] },
+  ];
   /** Adds a repeat to this composition's value filter, or takes it out. */
   const toggleRepeatFilter = (field: string, key: string) =>
     updateChart(settings.id, {
-      filters: pickMark(settings.filters, [
-        {
-          type: "value",
-          field,
-          values: [filterValue(key, rows.column(field))],
-        },
-      ]),
+      filters: pickMark(settings.filters, repeatMark(field, key)),
     });
 
   // Right-click: a menu of what is under the pointer and where to edit it.
@@ -448,7 +447,6 @@ export function CompositionChart({
       reveal(settings.id, { scaleId });
     },
     trace: (id) => traceApi?.inspect(owner, "composition", id),
-    filterRepeat: toggleRepeatFilter,
     clearFilters: () => updateChart(settings.id, { filters: [] }),
     remove: (elementId) => {
       select(settings.id, undefined);
@@ -457,6 +455,12 @@ export function CompositionChart({
   };
   const menuElement = menu && elementOfNode(definition, menu.node);
   const menuMark = menu && markOfNode(menuElement, menu.node);
+  const menuRepeat =
+    menuElement?.kind === "unit" &&
+    menuElement.repeat.field &&
+    menu?.node?.instanceKey !== undefined
+      ? repeatMark(menuElement.repeat.field, menu.node.instanceKey)
+      : undefined;
   const menuHeading = menu
     ? [
         menuElement?.name ?? "Artboard",
@@ -592,6 +596,7 @@ export function CompositionChart({
             mode,
             node: menu.node,
             hasFilters: settings.filters.length > 0,
+            valueActions: menuRepeat ? markActions({ mark: menuRepeat }) : [],
           })}
           container={svgRef.current?.closest<HTMLElement>("[role='dialog']")}
           image={imageActions}

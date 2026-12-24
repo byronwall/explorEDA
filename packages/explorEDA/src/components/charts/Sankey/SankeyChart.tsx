@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useDisplayColorScale } from "@/hooks/useDisplayColorScales";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
@@ -497,6 +498,7 @@ export function SankeyChart({
                     onBlur={() =>
                       setHovered((id) => (id === link.id ? null : id))
                     }
+                    onContextMenu={(event) => offerMark(event, linkPick(link))}
                     onClick={(event) => {
                       if (event.altKey) {
                         event.preventDefault();
@@ -596,6 +598,7 @@ export function SankeyChart({
                     onBlur={() =>
                       setHovered((id) => (id === node.id ? null : id))
                     }
+                    onContextMenu={(event) => offerMark(event, nodePick(node))}
                     onClick={(event) => {
                       if (event.altKey) {
                         event.preventDefault();
@@ -615,6 +618,9 @@ export function SankeyChart({
                       onPointerEnter={() => setHovered(node.id)}
                       onPointerLeave={() =>
                         setHovered((id) => (id === node.id ? null : id))
+                      }
+                      onContextMenu={(event) =>
+                        offerMark(event, nodePick(node))
                       }
                       onClick={(event) => {
                         if (event.altKey) {

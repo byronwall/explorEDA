@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { datum, Filter } from "@/types/FilterTypes";
 import { applyFilter } from "@/hooks/applyFilter";
-import { pickMark, pickRows } from "./pick";
+import { excludeMark, onlyMark, pickMark, pickRows } from "./pick";
 
 const value = (field: string, ...values: datum[]): Filter => ({
   type: "value",
@@ -209,5 +209,43 @@ describe("pickMark", () => {
     const two = pickRows([value("__ID", 7)], [9], "add");
     expect(two).toEqual([value("__ID", 7, 9)]);
     expect(pickRows(two, [7], "add")).toEqual([value("__ID", 9)]);
+  });
+});
+
+describe("a mark's menu", () => {
+  const typed: Filter = {
+    type: "text",
+    field: "category",
+    operator: "contains",
+    value: "o",
+  };
+  const column = ["Home", "Outdoors", "Kitchen", "Home", "", null];
+  const exclude = (filters: Filter[], ...values: datum[]) =>
+    excludeMark(filters, { type: "value", field: "category", values }, column);
+
+  it("keeps a picked mark with `only`, beside other fields and typed text", () => {
+    const home = value("category", "Home");
+    const others = [value("region", "East"), typed];
+    expect(onlyMark([home, ...others], [home])).toEqual([...others, home]);
+  });
+
+  it("excludes a value from the pick, or else from the whole field", () => {
+    expect(exclude([value("category", "Home", "Kitchen")], "Home")).toEqual([
+      value("category", "Kitchen"),
+    ]);
+    const rest = [value("category", "Outdoors", "Kitchen", null)];
+    expect(exclude([], "Home")).toEqual(rest);
+    expect(exclude([value("category", "Home")], "Home")).toEqual(rest);
+    expect(exclude([typed], "Home")).toEqual([typed, ...rest]);
+  });
+
+  it("excludes a blank and a null as one missing value", () => {
+    const rest = [value("category", "Home", "Outdoors", "Kitchen")];
+    expect(exclude([], null)).toEqual(rest);
+    expect(exclude([], "")).toEqual(rest);
+  });
+
+  it("offers nothing when no value is left", () => {
+    expect(exclude([], "Home", "Outdoors", "Kitchen", null)).toBeUndefined();
   });
 });

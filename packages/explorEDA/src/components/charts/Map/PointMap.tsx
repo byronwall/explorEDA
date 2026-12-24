@@ -1,3 +1,5 @@
+import type { Filter } from "@/types/FilterTypes";
+import { offerMark } from "../MarkMenu";
 import { pickMode, pickRows, type PickMode } from "@/lib/pick";
 import { MapToolbar } from "./MapToolbar";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -234,6 +236,13 @@ export function PointMap({
       : updateChart(settings.id, {
           filters: pickRows(settings.filters, ids, mode),
         });
+  const offerRows = (event: React.MouseEvent, ids: number[]) => {
+    if (onSettingsChange) return;
+    const mark: Filter[] = [{ type: "value", field: "__ID", values: ids }];
+    offerMark(event, mark, {
+      only: () => updateChart(settings.id, { filters: mark }),
+    });
+  };
   // Arrow keys walk points, then groups; one of them holds the tab stop.
   const order = [
     ...[...drawnPoints]
@@ -347,6 +356,7 @@ export function PointMap({
                 setActiveId(point.sourceId);
                 setFocusKey(`p:${point.sourceId}`);
               }}
+              onContextMenu={(event) => offerRows(event, [point.sourceId])}
               onClick={(event) => {
                 event.stopPropagation();
                 if (suppressClick.current) return;
@@ -401,6 +411,7 @@ export function PointMap({
                   setFocusKey(key);
                 }}
                 onBlur={() => setActiveCluster(undefined)}
+                onContextMenu={(event) => offerRows(event, cluster.sourceIds)}
                 onClick={(event) => {
                   event.stopPropagation();
                   if (suppressClick.current) return;

@@ -443,7 +443,7 @@ function isNodeSelected(
 }
 
 /** One value filter per level down to the node: exactly its branch. */
-function branchFilters(node: HierarchyNode, levels: string[]): Filter[] {
+export function branchFilters(node: HierarchyNode, levels: string[]): Filter[] {
   return valuesByLevel(node).map((values, index) => ({
     type: "value",
     field: levels[index]!,

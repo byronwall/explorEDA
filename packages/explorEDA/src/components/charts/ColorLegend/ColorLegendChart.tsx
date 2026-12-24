@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { categoryKey, categoryLabel, categoryValue } from "@/lib/categories";
 import { hasFieldDisplayFormat } from "@/lib/fieldSettings";
 import { useEffect, useMemo } from "react";
@@ -145,6 +146,9 @@ export function ColorLegendChart({
                 hasFieldDisplayFormat(fieldSettings[field])
                   ? formatFieldValue(field, value)
                   : categoryLabel(value)
+              }
+              onOffer={(event, value) =>
+                offerMark(event, [{ type: "value", field, values: [value] }])
               }
               onToggle={
                 selections

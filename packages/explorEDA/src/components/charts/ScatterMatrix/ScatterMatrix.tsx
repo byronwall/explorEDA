@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
 } from "react";
 import {
@@ -347,7 +349,7 @@ export function ScatterMatrix({
       ? "(missing)"
       : formatFieldValue(field, value);
 
-  const local = (event: PointerEvent<SVGRectElement>) => {
+  const local = (event: MouseEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const clamp = (value: number) => Math.max(0, Math.min(size, value));
     return [
@@ -498,6 +500,17 @@ export function ScatterMatrix({
     const index = nearestRow(plan, cell, x, y);
     setHovered(index === undefined ? null : { cell: cell.id, index });
   };
+  const pickFields = [...settings.fields, "__ID"];
+  const markAt = (
+    cell: MatrixCell,
+    [x, y]: [number, number]
+  ): Filter[] | undefined => {
+    const index =
+      cell.kind === "points" ? nearestRow(plan, cell, x, y) : undefined;
+    return index === undefined
+      ? markFilters(plan, cell, x, y)
+      : [{ type: "value", field: "__ID", values: [plan.liveIds[index]!] }];
+  };
   const endDrag = (cell: MatrixCell, mode: PickMode) => {
     if (drag?.cell !== cell.id) {
       return;
@@ -513,22 +526,15 @@ export function ScatterMatrix({
       return;
     }
     // A click selects the mark under it, or clears the selection on empty space.
-    const [x, y] = drag.start;
-    const index =
-      cell.kind === "points" ? nearestRow(plan, cell, x, y) : undefined;
-    const mark: Filter[] | undefined =
-      index === undefined
-        ? markFilters(plan, cell, x, y)
-        : [{ type: "value", field: "__ID", values: [plan.liveIds[index]!] }];
+    const mark = markAt(cell, drag.start);
     if (mark) {
       // A box or a category bar is one value, so a second one joins it.
       const oneValue =
-        index === undefined && mark.length === 1 && mark[0]!.type === "value";
+        mark.length === 1 &&
+        mark[0]!.type === "value" &&
+        mark[0]!.field !== "__ID";
       apply(
-        pickMark(settings.filters, mark, oneValue ? "add" : mode, [
-          ...settings.fields,
-          "__ID",
-        ])
+        pickMark(settings.filters, mark, oneValue ? "add" : mode, pickFields)
       );
       return;
     }
@@ -866,6 +872,11 @@ export function ScatterMatrix({
                   }`}
                   strokeWidth={2}
                   data-cell={cell.id}
+                  onContextMenu={(event) =>
+                    offerMark(event, markAt(cell, local(event)) ?? [], {
+                      fields: pickFields,
+                    })
+                  }
                   onPointerDown={(event) => startDrag(event, cell)}
                   onPointerMove={(event) => moveDrag(event, cell)}
                   onPointerUp={(event) => endDrag(cell, pickMode(event))}

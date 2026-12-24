@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useId, useMemo, useState } from "react";
 import { scaleBand } from "d3-scale";
 import { applyFilter } from "@/hooks/applyFilter";
@@ -240,14 +241,34 @@ export function Waterfall({
   };
   const hasSelection = settings.filters.length > 0;
 
-  const select = (bar: WaterfallBar) => {
-    if (bar.kind === "step" || bar.kind === "subtotal") {
-      const values = bar.kind === "step" ? [bar.value] : (bar.members ?? []);
-      updateChart(settings.id, {
-        filters: pickMark(settings.filters, [
-          { type: "value", field: settings.field, values },
-        ]),
+  const stepMark = (bar: WaterfallBar): Filter[] | undefined =>
+    bar.kind === "step" || bar.kind === "subtotal"
+      ? [
+          {
+            type: "value",
+            field: settings.field,
+            values: bar.kind === "step" ? [bar.value] : (bar.members ?? []),
+          },
+        ]
+      : undefined;
+  // A total's filters are its state's, so they replace every other filter.
+  const offerBar = (event: React.MouseEvent, bar: WaterfallBar) => {
+    const mark = stepMark(bar);
+    if (mark) offerMark(event, mark);
+    else if (!running) {
+      const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
+      offerMark(event, filters, {
+        only: () =>
+          updateChart(settings.id, {
+            filters: filters.map((filter) => ({ ...filter })),
+          }),
       });
+    }
+  };
+  const select = (bar: WaterfallBar) => {
+    const mark = stepMark(bar);
+    if (mark) {
+      updateChart(settings.id, { filters: pickMark(settings.filters, mark) });
       return;
     }
     // A running total's start is a constant with no rows, and its end
@@ -647,6 +668,7 @@ export function Waterfall({
                   onPointerLeave={() => setHovered(null)}
                   onFocus={() => setHovered(bar.key)}
                   onBlur={() => setHovered(null)}
+                  onContextMenu={(event) => offerBar(event, bar)}
                   onClick={(event) => {
                     if (event.altKey) inspect(bar.key);
                     else select(bar);

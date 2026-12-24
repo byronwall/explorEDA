@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { isClearClick } from "../emptyPlotClick";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
@@ -295,6 +296,14 @@ export function JointMissingness({
     .reduce((sum, pattern) => sum + pattern.ids.length, 0);
 
   const rowAction = (pattern: MissingPattern) => ({
+    onContextMenu: (event: React.MouseEvent) =>
+      offerMark(event, [
+        {
+          type: "missingness-pattern",
+          field: "__ID",
+          patterns: [canonicalPattern(pattern.missing)],
+        },
+      ]),
     onClick: (event: React.MouseEvent) => {
       event.stopPropagation();
       if (event.altKey) inspect(pattern.key);

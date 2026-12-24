@@ -1,6 +1,13 @@
 import { pickMode, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "./chartTypography";
-import { ReactNode, useId, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent as ReactMouseEvent,
+  ReactNode,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ScaleBand, ScaleLinear, scaleLinear } from "d3-scale";
 import { formatTick } from "./Axis/Axis";
 import {
@@ -46,6 +53,8 @@ interface BaseChartProps {
   onInspectGuide?: (id: string) => void;
   /** Receives the planned id under the pointer, or null, and the Alt state. */
   onHoverTarget?: (id: string | null, altKey: boolean) => void;
+  /** A right-click on a mark that the drawn range covers. */
+  onCoveredMenu?: (event: ReactMouseEvent, id: string) => void;
   onInspectPlot?: (point: [number, number], anchor: DOMRect) => boolean;
   /**
    * Receives a plain click in the plot, in plot coordinates. Returning true
@@ -93,6 +102,7 @@ export function BaseChart({
   yTickFormatter,
   onInspectGuide,
   onHoverTarget,
+  onCoveredMenu,
   onInspectPlot,
   onSelectPlot,
   onClearPlot,
@@ -425,6 +435,13 @@ export function BaseChart({
         <g
           clipPath={`url(#${chartId}-plot)`}
           style={{ pointerEvents: altPointer ? "none" : undefined }}
+          onContextMenu={(event) => {
+            const id = document
+              .elementsFromPoint(event.clientX, event.clientY)
+              .map(planIdFromTarget)
+              .find(Boolean);
+            if (id) onCoveredMenu?.(event, id);
+          }}
         >
           {brush.renderBrush}
         </g>

@@ -4,9 +4,10 @@ import type {
   DateRangeFilter,
   Filter,
   RangeFilter,
+  ValueFilter,
 } from "@/types/FilterTypes";
 import { categoryKey } from "./categories";
-import { dateBound } from "./valueParsing";
+import { dateBound, isMissingValue } from "./valueParsing";
 
 /**
  * How a mark joins its chart's pick. `only` makes the mark the whole pick,
@@ -59,6 +60,9 @@ export function sameFilter(left: Filter, right: Filter) {
     );
   return isEqual(left, right);
 }
+
+/** A blank cell and a null are one missing value to a filter. */
+const blankAsNull = (value: datum) => (isMissingValue(value) ? null : value);
 
 /** True for two texts of one moment: a last bound of 2024-02 is 2024-02-29. */
 const sameBound = (left?: string, right?: string, end = false) =>
@@ -139,6 +143,50 @@ function without(own: Filter, mark: Filter): Filter | undefined {
   return values.length ? { ...own, values } : undefined;
 }
 
+/** The filters that a pick on these fields leaves alone. */
+const besidePick = (filters: readonly Filter[], fields: readonly string[]) =>
+  filters.filter(
+    (filter) => !fields.includes(filter.field) || filter.type === "text"
+  );
+
+/** The filters with this mark as the whole pick, whatever was picked. */
+export const onlyMark = (
+  filters: readonly Filter[],
+  mark: readonly Filter[],
+  fields: readonly string[] = mark.map((filter) => filter.field)
+): Filter[] => [...besidePick(filters, fields), ...mark];
+
+/**
+ * The filters without this mark's values. It leaves the other picked values,
+ * or every other value of the field (`column`) when no others are picked.
+ * Undefined when no value is left.
+ */
+export function excludeMark(
+  filters: readonly Filter[],
+  mark: ValueFilter,
+  column: readonly datum[],
+  fields?: readonly string[]
+): Filter[] | undefined {
+  const gone = new Set(keysOf(mark.values.map(blankAsNull)));
+  const others = (values: readonly datum[]) =>
+    [
+      ...new Map(
+        values.map(blankAsNull).map((value) => [categoryKey(value), value])
+      ),
+    ]
+      .filter(([key]) => !gone.has(key))
+      .map(([, value]) => value);
+  const held = filters.find(
+    (filter): filter is ValueFilter =>
+      filter.type === "value" && filter.field === mark.field
+  );
+  let values = held ? others(held.values) : [];
+  if (!values.length) values = others(column);
+  return values.length
+    ? onlyMark(filters, [{ ...mark, values }], fields)
+    : undefined;
+}
+
 /**
  * A chart's filters after a click on one mark. `mark` is what the mark stands
  * for, with one filter for each of its fields: a bar has one, a Sankey link
@@ -159,10 +207,8 @@ export function pickMark(
   mode: PickMode = "add",
   fields: readonly string[] = mark.map((filter) => filter.field)
 ): Filter[] {
-  const isPick = (filter: Filter) =>
-    fields.includes(filter.field) && filter.type !== "text";
-  const rest = filters.filter((filter) => !isPick(filter));
-  const own = filters.filter(isPick);
+  const rest = besidePick(filters, fields);
+  const own = filters.filter((filter) => !rest.includes(filter));
   const pairs = mark.map((filter) => ({
     mark: filter,
     own: own.find((item) => item.field === filter.field),

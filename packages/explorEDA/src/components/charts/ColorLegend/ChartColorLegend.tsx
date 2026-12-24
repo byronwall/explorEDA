@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import {
   categoryIncludes,
   categoryKey,
@@ -287,6 +288,9 @@ function ChartColorLegendBody({
       countWidth={countWidth}
       selected={selected}
       formatValue={labelFor}
+      onOffer={(event, value) =>
+        offerMark(event, [{ type: "value", field, values: [value] }])
+      }
       onToggle={
         selections
           ? (value) => {

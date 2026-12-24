@@ -170,8 +170,18 @@ surfaces:
       title: Menu on a chart mark,
       group: menus,
       files:
-        [packages/explorEDA/src/components/charts/export/ChartImageMenu.tsx],
-      controls: [Copy image, Download image],
+        [
+          packages/explorEDA/src/components/charts/MarkMenu.tsx,
+          packages/explorEDA/src/components/charts/export/ChartImageMenu.tsx,
+        ],
+      controls:
+        [
+          Copy value,
+          Only rows with this value,
+          Exclude this value,
+          Copy image,
+          Download image,
+        ],
     }
   cell_menu:
     {
@@ -523,7 +533,7 @@ viewport:
         when: [fields],
         object: a category,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu: copy its value, keep only its rows, exclude it, then image export",
         back: Esc,
         hint: false,
       }
@@ -541,7 +551,7 @@ viewport:
         when: [book],
         object: a category,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu: copy its value, keep only its rows, exclude it, then image export",
         to: mark_menu,
         back: Esc,
         hint: false,
@@ -552,7 +562,7 @@ viewport:
         when: [book],
         object: a category,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu: copy its value, keep only its rows, exclude it, then image export",
         back: Esc,
         hint: false,
       }
@@ -561,7 +571,7 @@ viewport:
         when: [book],
         object: a category,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu: copy its value, keep only its rows, exclude it, then image export",
         back: Esc,
         hint: false,
       }
@@ -570,7 +580,7 @@ viewport:
         when: [low],
         object: a category,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu: copy its value, keep only its rows, exclude it, then image export",
         back: Esc,
         hint: false,
       }

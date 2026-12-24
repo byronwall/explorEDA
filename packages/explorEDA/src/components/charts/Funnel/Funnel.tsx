@@ -1,3 +1,5 @@
+import type { Filter } from "@/types/FilterTypes";
+import { offerMark } from "../MarkMenu";
 import { useId, useMemo, useRef, useState } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { categoryKey, categoryValue } from "@/lib/categories";
@@ -183,11 +185,12 @@ export function Funnel({
   );
   const isSelected = (step: FunnelStep) => selectedKeys.has(step.key);
   const hasSelection = Boolean(selection);
+  const markOf = (step: FunnelStep): Filter[] => [
+    { type: "value", field, values: [step.value] },
+  ];
   const select = (step: FunnelStep) =>
     updateChart(settings.id, {
-      filters: pickMark(settings.filters, [
-        { type: "value", field, values: [step.value] },
-      ]),
+      filters: pickMark(settings.filters, markOf(step)),
     });
 
   const top = 6;
@@ -364,6 +367,9 @@ export function Funnel({
                 onBlur={() =>
                   setHovered((index) => (index === step.index ? null : index))
                 }
+                onContextMenu={(event) =>
+                  offerMark(event, markOf(step), { entities: true })
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.altKey) inspect(step.index);
@@ -393,6 +399,9 @@ export function Funnel({
                 className="eda-axis-name"
                 aria-hidden="true"
                 onPointerEnter={() => setHovered(step.index)}
+                onContextMenu={(event) =>
+                  offerMark(event, markOf(step), { entities: true })
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.altKey) inspect(step.index);

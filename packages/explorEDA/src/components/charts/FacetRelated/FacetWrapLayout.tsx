@@ -1,3 +1,5 @@
+import { categoryValue } from "@/lib/categories";
+import { offerMark } from "../MarkMenu";
 import { ChartSettings, datum } from "@/types/ChartTypes";
 import { Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -97,6 +99,15 @@ export function FacetWrapLayout({
                 onKeyDown={traceOnAltEnter(
                   onTraceFacet && (() => onTraceFacet("panel", [facet], layout))
                 )}
+                onContextMenu={(event) =>
+                  offerMark(event, [
+                    {
+                      type: "value",
+                      field: rowVariable,
+                      values: [categoryValue(facet.rowRawValue)],
+                    },
+                  ])
+                }
                 onClick={(event) => {
                   if (event.altKey && onTraceFacet)
                     onTraceFacet("panel", [facet], layout);

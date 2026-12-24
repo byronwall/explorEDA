@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { annotationSlot, scaleFrame } from "../annotations/ChartAnnotations";
 import {
   finiteNumber,
@@ -584,6 +585,16 @@ export function BoxPlot({
                   onPointerEnter={() => setHoveredGroup(label)}
                   onFocus={() => setHoveredGroup(label)}
                   onBlur={() => setHoveredGroup(null)}
+                  onContextMenu={(event) =>
+                    settings.colorField &&
+                    offerMark(event, [
+                      {
+                        type: "value",
+                        field: settings.colorField,
+                        values: [group],
+                      },
+                    ])
+                  }
                   onClick={(event) =>
                     event.altKey || !settings.colorField
                       ? inspect(categoryKey(group))

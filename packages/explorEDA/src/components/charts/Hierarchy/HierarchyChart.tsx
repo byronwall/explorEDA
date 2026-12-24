@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { pickMode } from "@/lib/pick";
 import {
   useDisplayColorScale,
@@ -42,6 +43,7 @@ import {
   planHierarchy,
   resolveFocus,
   shareOf,
+  branchFilters,
   toggleBranch,
   type HierarchyNode,
   type HierarchyPlan,
@@ -528,6 +530,8 @@ export function HierarchyChart({
       onPointerLeave: () => setHovered((id) => (id === node.id ? null : id)),
       onFocus: () => setFocused(node.id),
       onBlur: () => setHovered((id) => (id === node.id ? null : id)),
+      onContextMenu: (event: MouseEvent) =>
+        offerMark(event, branchFilters(node, levels), { fields: levels }),
       onClick: (event: MouseEvent) => onMarkClick(event, node),
       onKeyDown: (event: KeyboardEvent) => handleKey(event, node),
     };

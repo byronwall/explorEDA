@@ -1,3 +1,5 @@
+import { categoryValue } from "@/lib/categories";
+import { offerMark } from "../MarkMenu";
 import { ChartSettings, datum } from "@/types/ChartTypes";
 import { Maximize2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -165,6 +167,15 @@ export function FacetGridLayout({
                             layout
                           ))
                     )}
+                    onContextMenu={(event) =>
+                      offerMark(event, [
+                        {
+                          type: "value",
+                          field: columnVariable,
+                          values: [categoryValue(column.value)],
+                        },
+                      ])
+                    }
                     onClick={(event) => {
                       if (event.altKey && onTraceFacet)
                         onTraceFacet(
@@ -202,6 +213,15 @@ export function FacetGridLayout({
                             layout
                           ))
                     )}
+                    onContextMenu={(event) =>
+                      offerMark(event, [
+                        {
+                          type: "value",
+                          field: rowVariable,
+                          values: [categoryValue(row.value)],
+                        },
+                      ])
+                    }
                     onClick={(event) => {
                       if (event.altKey && onTraceFacet)
                         onTraceFacet(
