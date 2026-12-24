@@ -5,8 +5,7 @@ import { sankeyDefinition, type SankeySettings } from "./definition";
 import {
   bandPath,
   planSankey,
-  toggleLinkFilters,
-  toggleNodeFilters,
+  nodePick,
   type SankeySnapshot,
 } from "./sankeyPlan";
 import { findSankeyTraceRow, resolveSankeyTrace } from "./sankeyTrace";
@@ -188,7 +187,7 @@ describe("planSankey", () => {
     const other = result.nodes.find((node) => node.kind === "other")!;
     expect(other.label).toBe("Other (4)");
     expect(other.members).toHaveLength(4);
-    expect(toggleNodeFilters([], other)).toEqual([
+    expect(nodePick(other)).toEqual([
       { type: "value", field: "via", values: other.members },
     ]);
   });
@@ -227,36 +226,5 @@ describe("planSankey", () => {
       )!.id,
     });
     expect(bandPath(0, 0, 10, 5, 2)).toMatch(/^M0,0C5,0 5,5 10,5L10,7/);
-  });
-});
-
-describe("selection helpers", () => {
-  const result = plan();
-  const north = result.nodes.find((node) => node.label === "North")!;
-  const south = result.nodes.find((node) => node.label === "South")!;
-  const link = result.links.find(
-    (item) => item.source.label === "North" && item.target.label === "B"
-  )!;
-
-  it("selects, adds, and clears nodes on one stage", () => {
-    const one = toggleNodeFilters([], north);
-    expect(one).toEqual([{ type: "value", field: "from", values: ["North"] }]);
-    const both = toggleNodeFilters(one, south, true);
-    expect(both).toEqual([
-      { type: "value", field: "from", values: ["North", "South"] },
-    ]);
-    expect(toggleNodeFilters(both, south, true)).toEqual(one);
-    expect(toggleNodeFilters(one, north)).toEqual([]);
-  });
-
-  it("selects one link as two value filters and keeps other stages' filters", () => {
-    const keep: Filter = { type: "value", field: "to", values: ["Done"] };
-    const selected = toggleLinkFilters([keep], link);
-    expect(selected).toEqual([
-      keep,
-      { type: "value", field: "from", values: ["North"] },
-      { type: "value", field: "via", values: ["B"] },
-    ]);
-    expect(toggleLinkFilters(selected, link)).toEqual([keep]);
   });
 });
