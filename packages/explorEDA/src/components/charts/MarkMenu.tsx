@@ -19,6 +19,8 @@ export interface OfferedMark {
   fields?: readonly string[];
   /** Picks the mark alone, for a mark that `pickMark` does not join. */
   only?: () => void;
+  /** The mark picks whole people or things, so its other values overlap it. */
+  entities?: boolean;
 }
 
 const offers = new WeakMap<Event, OfferedMark>();
@@ -66,7 +68,7 @@ interface MarkAction {
 export function useMarkActions(settings: ChartSettings) {
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const updateChart = useDataLayer((state) => state.updateChart);
-  return ({ mark, fields, only }: OfferedMark): MarkAction[] => {
+  return ({ mark, fields, only, entities }: OfferedMark): MarkAction[] => {
     const save = (filters: Filter[]) => updateChart(settings.id, { filters });
     const text = only ? undefined : valueText(mark);
     const [first] = mark;
@@ -82,6 +84,7 @@ export function useMarkActions(settings: ChartSettings) {
     const missing = one && isMissingValue(value.values[0]);
     const rest =
       value &&
+      !entities &&
       excludeMark(
         settings.filters,
         value,
@@ -104,7 +107,7 @@ export function useMarkActions(settings: ChartSettings) {
       id: "only",
       label: missing
         ? "Only rows missing a value"
-        : one
+        : one && !entities
           ? "Only rows with this value"
           : "Only these rows",
       icon: FilterIcon,

@@ -425,6 +425,18 @@ function SingleBarChart({
         );
     return { type: "range" as const, field: settings.field, ...range };
   };
+  const offerBar = (event: React.MouseEvent, bar: BarMark) => {
+    const mark = selectable
+      ? {
+          type: "value" as const,
+          field: selectField,
+          values: [bar.groupValue],
+        }
+      : plan.mode === "bin"
+        ? binMark(bar)
+        : undefined;
+    if (mark) offerMark(event, [mark]);
+  };
   const selectBin = (bar: BarMark, mode: PickMode) => {
     const mark = binMark(bar);
     if (!mark) return;
@@ -637,6 +649,10 @@ function SingleBarChart({
         onBrushChange={handleBrushChange}
         settings={settings}
         onInspectGuide={(id) => inspect("guide", id)}
+        onCoveredMenu={(event, id) => {
+          const bar = plan.bars.find((item) => item.id === id);
+          if (bar) offerBar(event, bar);
+        }}
         onHoverTarget={(id, altKey) => {
           // A category's name reads out its bar, except to trace the tick.
           const bar =
@@ -779,18 +795,7 @@ function SingleBarChart({
                     selectBin(bar, pickMode(event));
                   }
                 }}
-                onContextMenu={(event) => {
-                  const mark = selectable
-                    ? {
-                        type: "value" as const,
-                        field: selectField,
-                        values: [bar.groupValue],
-                      }
-                    : plan.mode === "bin"
-                      ? binMark(bar)
-                      : undefined;
-                  if (mark) offerMark(event, [mark]);
-                }}
+                onContextMenu={(event) => offerBar(event, bar)}
                 onClick={(event) => {
                   if (event.altKey) {
                     event.preventDefault();

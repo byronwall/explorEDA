@@ -367,7 +367,9 @@ export function Funnel({
                 onBlur={() =>
                   setHovered((index) => (index === step.index ? null : index))
                 }
-                onContextMenu={(event) => offerMark(event, markOf(step))}
+                onContextMenu={(event) =>
+                  offerMark(event, markOf(step), { entities: true })
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.altKey) inspect(step.index);
@@ -397,7 +399,9 @@ export function Funnel({
                 className="eda-axis-name"
                 aria-hidden="true"
                 onPointerEnter={() => setHovered(step.index)}
-                onContextMenu={(event) => offerMark(event, markOf(step))}
+                onContextMenu={(event) =>
+                  offerMark(event, markOf(step), { entities: true })
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.altKey) inspect(step.index);
