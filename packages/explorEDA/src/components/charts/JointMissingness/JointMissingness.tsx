@@ -1,3 +1,4 @@
+import { isClearClick } from "../emptyPlotClick";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useNotebookKeep } from "@/components/notebook/NotebookKeep";
@@ -455,6 +456,10 @@ export function JointMissingness({
       )}
       <div
         className="min-h-0 flex-1 overflow-auto px-3"
+        onClick={(event) => {
+          if (settings.filters.length && isClearClick(event))
+            updateChart(settings.id, { filters: [] });
+        }}
         style={{ marginBottom: 6 }}
       >
         <table className="eda-missingness-table">

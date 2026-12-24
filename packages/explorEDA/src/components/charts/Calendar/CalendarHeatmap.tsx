@@ -1,3 +1,4 @@
+import { isClearClick } from "../emptyPlotClick";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { Button } from "@/components/ui/button";
 import { useDataLayer } from "@/providers/DataLayerProvider";
@@ -174,10 +175,13 @@ export function CalendarHeatmap({
         mode
       ),
     });
-  // An empty day can end a run, but it can't be the whole selection.
+  const clear = () => {
+    if (settings.filters.length) updateChart(settings.id, { filters: [] });
+  };
+  // An empty day can end a run, but alone it is empty space.
   const select = (day: CalendarDay, mode: PickMode) => {
-    if (day.state === "empty" && mode === "only") return;
-    selectRange(day.day, day.day, mode);
+    if (day.state === "empty" && mode === "only") clear();
+    else selectRange(day.day, day.day, mode);
   };
   const formatLegend = (value: number) =>
     measureField
@@ -310,7 +314,14 @@ export function CalendarHeatmap({
           fitted={settings.scaleTo === "filtered"}
         />
       </div>
-      <svg width={width} height={height} className="block select-none">
+      <svg
+        width={width}
+        height={height}
+        className="block select-none"
+        onClick={(event) => {
+          if (isClearClick(event)) clear();
+        }}
+      >
         <defs>
           <pattern
             id={`${baseId}-hatch`}

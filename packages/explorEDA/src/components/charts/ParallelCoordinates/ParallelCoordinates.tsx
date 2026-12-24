@@ -427,11 +427,7 @@ export function ParallelCoordinates({
       return;
     }
     const { y0, y1 } = brush;
-    if (
-      event.key === "Delete" ||
-      event.key === "Backspace" ||
-      event.key === "Escape"
-    ) {
+    if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       event.stopPropagation();
       commitFilter(axis.field, undefined);

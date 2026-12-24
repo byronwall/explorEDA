@@ -748,6 +748,39 @@ export function PlotChartPanel({
     }
   };
 
+  // Escape closes the top layer. With none open, it clears the pick of the
+  // chart that has focus. Layers are read before they close themselves, and a
+  // tooltip is not one, though it also takes the key.
+  useEffect(() => {
+    let layered = false;
+    const readLayers = (event: KeyboardEvent) => {
+      if (event.key === "Escape") layered = hasNestedLayer(panelRef.current);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.key !== "Escape" ||
+        event.repeat ||
+        layered ||
+        !hasFilter ||
+        !(target instanceof Element) ||
+        !panelRef.current?.contains(target) ||
+        target.closest(
+          "input, textarea, select, [role='combobox'], [contenteditable='true']"
+        )
+      )
+        return;
+      event.preventDefault();
+      clearFilter(settings);
+    };
+    window.addEventListener("keydown", readLayers, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", readLayers, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -816,7 +849,7 @@ export function PlotChartPanel({
   const panel = (
     <div
       ref={panelRef}
-      className={`eda-panel relative bg-card border rounded-lg flex min-w-0 flex-col overflow-hidden ${expanded ? "eda-panel-expanded" : ""}`}
+      className={`eda-panel relative bg-card border rounded-lg flex min-w-0 flex-col overflow-hidden outline-none ${expanded ? "eda-panel-expanded" : ""}`}
       data-eda-theme={theme.id}
       data-headline={theme.headline}
       data-chart-panel={settings.id}
@@ -835,6 +868,8 @@ export function PlotChartPanel({
         margin: expanded ? 0 : 6,
       }}
       role="region"
+      // A click anywhere on the chart gives it focus, so Escape reaches it.
+      tabIndex={-1}
       {...axisFieldActions.handlers}
       {...axisEditing.handlers}
       onContextMenu={onPanelContextMenu}
@@ -1198,6 +1233,9 @@ export function PlotChartPanel({
           )
         )
       ) {
+        // One press closes one layer, so the chart keeps its pick.
+        event.preventDefault();
+        event.stopPropagation();
         setExpandedState(false);
       }
     };

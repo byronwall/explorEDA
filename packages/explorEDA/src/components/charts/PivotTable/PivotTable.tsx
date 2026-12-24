@@ -1,3 +1,4 @@
+import { isClearClick } from "../emptyPlotClick";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { categoryEqual, categoryKey } from "@/lib/categories";
 import { pickMark } from "@/lib/pick";
@@ -458,6 +459,10 @@ export function PivotTable({
       className="w-full min-h-0 overflow-auto"
       style={{ height }}
       tabIndex={0}
+      onClick={(event) => {
+        if (settings.filters?.length && isClearClick(event))
+          updateChart(settings.id, { filters: [] });
+      }}
       aria-label="Pivot table, scroll to see more"
     >
       <table
