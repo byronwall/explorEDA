@@ -24,5 +24,5 @@ composition @cp-gaia-star-colors width=720 height=1080 font=condensed at=0,0,12,
   note "⟵ bluer" at=122,1018 leader=false fontWeight=400 fontSize=16 color=#1f3a93
   note "Gaia BP–RP colour" at=356,1018 leader=false fontWeight=400 fontSize=17 color=#000000 align=middle
   note "redder ⟶" at=590,1018 leader=false fontWeight=400 fontSize=16 color=#c8281e align=end
-  footnote "1.9 million stars within 330 parsecs. Data: ESA/Gaia/DPAC, Gaia DR2. After ESA, 2018." at=122,1052 width=560 fontSize=12
+  footnote "4.3 million stars within 330 parsecs. Data: ESA/Gaia/DPAC, Gaia DR2. After ESA, 2018." at=122,1052 width=560 fontSize=12
 }

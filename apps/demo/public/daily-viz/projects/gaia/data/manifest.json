@@ -3,162 +3,169 @@
   "source": {
     "name": "ESA Gaia archive, gaiadr2.gaia_source",
     "url": "https://gea.esac.esa.int/tap-server/tap/sync",
-    "query": "SELECT floor((bp_rp-(-1))/0.0025) AS ci, floor((phot_g_mean_mag+5*log10(parallax/100)-(-5))/0.005) AS mi, count(*) AS stars FROM gaiadr2.gaia_source WHERE parallax > 3 AND parallax_over_error > 10 AND phot_g_mean_flux_over_error > 50 AND phot_rp_mean_flux_over_error > 20 AND phot_bp_mean_flux_over_error > 20 AND phot_bp_rp_excess_factor < 1.3+0.06*power(bp_rp,2) AND phot_bp_rp_excess_factor > 1.0+0.015*power(bp_rp,2) AND visibility_periods_used > 8 AND astrometric_chi2_al/(astrometric_n_good_obs_al-5) < 1.44*greatest(1,exp(-0.4*(phot_g_mean_mag-19.5))) GROUP BY ci, mi",
+    "query": "SELECT floor((bp_rp-(-1))/0.0125) AS ci, floor((phot_g_mean_mag+5*log10(parallax/100)-(-5))/0.025) AS mi, count(*) AS stars FROM gaiadr2.gaia_source WHERE parallax > 3 AND parallax_over_error > 10 AND phot_g_mean_flux_over_error > 50 AND phot_rp_mean_flux_over_error > 20 AND phot_bp_mean_flux_over_error > 20 AND phot_bp_rp_excess_factor < 1.3+0.06*power(bp_rp,2) AND phot_bp_rp_excess_factor > 1.0+0.015*power(bp_rp,2) AND visibility_periods_used > 8 AND astrometric_chi2_al/(astrometric_n_good_obs_al-5) < 1.44*greatest(1,exp(-0.4*(phot_g_mean_mag-19.5))) GROUP BY ci, mi",
     "slices": [
       {
         "where": "parallax > 3 AND parallax <= 3.05",
-        "sha256": "d5bb44098393fd2353bf6b9e80c75293b4e5926ecd5addfc69da2eef165d371d",
-        "retrieved": "2026-12-24T04:43:34.521Z"
+        "sha256": "224460e49bccd365ca076d2844865df3c3ed4d9ea82cd7961a045a98f026648f",
+        "retrieved": "2026-12-24T05:06:59.337Z"
       },
       {
         "where": "parallax > 3.05 AND parallax <= 3.1",
-        "sha256": "22d1132ec09d894bcad1d6d14738bba89d8370cda2f316c46a80788198d2cb63",
-        "retrieved": "2026-12-24T04:44:40.305Z"
+        "sha256": "92e3cebb806452de9d6279fea3af874de9bb0c5c4f8398e3344e47b82ffdf2e1",
+        "retrieved": "2026-12-24T05:07:37.845Z"
       },
       {
         "where": "parallax > 3.1 AND parallax <= 3.15",
-        "sha256": "d45f5d82527098873fa17a09f07e9c39da4af618378d39b0a8e94423b1c82ed6",
-        "retrieved": "2026-12-24T04:45:24.128Z"
+        "sha256": "beeb63dd299b391b2e368aa8e3c61eff2330b30afcd12ba036cc92bddb741503",
+        "retrieved": "2026-12-24T05:08:32.144Z"
       },
       {
         "where": "parallax > 3.15 AND parallax <= 3.2",
-        "sha256": "d976a55de79761203287570f5cce17eddf6049d4b364400eec4704b08b1464e7",
-        "retrieved": "2026-12-24T04:46:03.180Z"
+        "sha256": "3c0f3405e85c1c2f9690489bbd4fbd98a595a16a5227b729ccd0f7b94073483b",
+        "retrieved": "2026-12-24T05:26:23.290Z"
       },
       {
         "where": "parallax > 3.2 AND parallax <= 3.26",
-        "sha256": "d1c4693f8af1b3fd92b5f1edcc3718241d535f6ac1b4e07d16f75e66f012055a",
-        "retrieved": "2026-12-24T04:46:48.085Z"
+        "sha256": "866fe2ba40d56c152bfb99d882cfa35c31d7d61a516194b675fa6eb5fc8bb40b",
+        "retrieved": "2026-12-24T05:11:04.865Z"
       },
       {
         "where": "parallax > 3.26 AND parallax <= 3.32",
-        "sha256": "f497381139be2d2b5902a69e18737bee38bcc435a2f1b580da5b719a2d4a1bbb",
-        "retrieved": "2026-12-24T04:47:51.850Z"
+        "sha256": "05eecd2e0242f733694cfea5ea2312ee398bf7e58fb8879cb1a6891dc233a1f2",
+        "retrieved": "2026-12-24T05:11:45.290Z"
       },
       {
         "where": "parallax > 3.32 AND parallax <= 3.39",
-        "sha256": "360270d61cbe6664a973e2724336123101dfcfa47cbaaf00e39b40827f67a22e",
-        "retrieved": "2026-12-24T04:48:38.867Z"
+        "sha256": "0b786d0b241814a576d5f2fcc17d60822137c33241075dae68fe89bc27fbf100",
+        "retrieved": "2026-12-24T05:12:39.865Z"
       },
       {
         "where": "parallax > 3.39 AND parallax <= 3.46",
-        "sha256": "0242b8f2be8687505764798b2904eafca4d7f195e406f8ac8a6bf38c7c0f6ada",
-        "retrieved": "2026-12-24T04:49:49.947Z"
+        "sha256": "bc5c84cdf38332a456aced763ae933d76807a5f97267c00e4d30eb5c47a19459",
+        "retrieved": "2026-12-24T05:13:20.434Z"
       },
       {
         "where": "parallax > 3.46 AND parallax <= 3.54",
-        "sha256": "f75c7c2279694814fae8d0ded51c7c9d193fce248d923a3297003d12bc2c56e2",
-        "retrieved": "2026-12-24T04:50:29.522Z"
+        "sha256": "39f5cf901d09fc827fc18c1ae65530aa967416a0b0c0b611a816efad812bbfab",
+        "retrieved": "2026-12-24T05:14:20.052Z"
       },
       {
         "where": "parallax > 3.54 AND parallax <= 3.62",
-        "sha256": "1950ea5a497d29ac811fdb94e5c8708b6e33184e48cdc768eb10d3b6d233669f",
-        "retrieved": "2026-12-24T04:51:09.223Z"
+        "sha256": "2253e67cf2e92a4c33f18b65368b5b92d17b47de4115461f974ac1db0049efed",
+        "retrieved": "2026-12-24T05:15:24.554Z"
       },
       {
         "where": "parallax > 3.62 AND parallax <= 3.71",
-        "sha256": "1c35d49917a55a90f868e375fde458a2de0b35984bbbaf8041947cde2afd9341",
-        "retrieved": "2026-12-24T04:51:48.712Z"
+        "sha256": "c3f1a3e8a9f145be40984afd262190fa8acb3c0503c7b31a4ecc4777b7255076",
+        "retrieved": "2026-12-24T05:16:22.160Z"
       },
       {
         "where": "parallax > 3.71 AND parallax <= 3.8",
-        "sha256": "110dfeb983090ba6b9861da718a39441643a256902283b594e7ae7a739a75336",
-        "retrieved": "2026-12-24T04:52:24.188Z"
+        "sha256": "bbbbc7e68189cbe06814630b4c8bd869dedcfe6eaea275e3b32c2a477d704064",
+        "retrieved": "2026-12-24T05:17:15.571Z"
       },
       {
         "where": "parallax > 3.8 AND parallax <= 3.9",
-        "sha256": "666b25d9ee76206dbbff6b59e0b8ac06dc784b3108cb4e7c2e3de52314e541cd",
-        "retrieved": "2026-12-24T04:53:10.400Z"
+        "sha256": "4bb45a7086289f748b39c06265b50ebe9efe6becb31df40d5c7288be3867aeb9",
+        "retrieved": "2026-12-24T05:17:56.783Z"
       },
       {
         "where": "parallax > 3.9 AND parallax <= 4",
-        "sha256": "911f73c4153f3f65bff0e58cfe206f0368382281757cf8876e99f5bab09fe998",
-        "retrieved": "2026-12-24T04:54:12.181Z"
+        "sha256": "24fc95d686cacb0201f8a678c12cb61e7d60cf0c5744ef85dd0bdb740bc8314e",
+        "retrieved": "2026-12-24T05:18:33.716Z"
       },
       {
         "where": "parallax > 4 AND parallax <= 4.12",
-        "sha256": "61ba323a97023f8fa3bc02b611dca2aa82be4666229b242d6544bd48dc182898",
-        "retrieved": "2026-12-24T04:55:03.391Z"
+        "sha256": "65cd05046f5a4b1ad68217071adcc8493f9dd0ab4fad55ac02b721ff7a690527",
+        "retrieved": "2026-12-24T05:19:34.015Z"
       },
       {
         "where": "parallax > 4.12 AND parallax <= 4.25",
-        "sha256": "b549fb197853c7395cc6e50a645195e633250b06e200c5d32b5ce653f1eb7510",
-        "retrieved": "2026-12-24T04:55:55.956Z"
+        "sha256": "2abb635742af8ec7239bd406ac0f900071004727b5e8eb84e5df8ec75702f6fd",
+        "retrieved": "2026-12-24T05:20:24.758Z"
       },
       {
         "where": "parallax > 4.25 AND parallax <= 4.4",
-        "sha256": "15f1be946c3afe70d0e03794fd193448d925f890cfab74a803bbf3c742eaf06e",
-        "retrieved": "2026-12-24T04:56:52.608Z"
+        "sha256": "3315e46c0342aeb4187d7687d2aa019df6d95bc7d2247cab23f2c5b01067ccb1",
+        "retrieved": "2026-12-24T05:21:30.340Z"
       },
       {
         "where": "parallax > 4.4 AND parallax <= 4.55",
-        "sha256": "73e9c988236e8381f0df98711eaa5f44724b7c51fe459f5d1cc9d8ee46c59665",
-        "retrieved": "2026-12-24T04:57:36.241Z"
+        "sha256": "3183b996c3f02b57a59a8b60a83ada4a3ed8db3fd9fc2db579f4ec6314909ef0",
+        "retrieved": "2026-12-24T05:22:37.847Z"
       },
       {
         "where": "parallax > 4.55 AND parallax <= 4.75",
-        "sha256": "da66927630194323cd12c309bbe066c6d28452bdfb5447f76607d45a0aae05eb",
-        "retrieved": "2026-12-24T04:58:14.061Z"
+        "sha256": "2847de5cc7f4b06352f836b496a78eefa71150b888e75321cd1c18dafa7e2566",
+        "retrieved": "2026-12-24T05:26:52.133Z"
       },
       {
         "where": "parallax > 4.75 AND parallax <= 5",
-        "sha256": "e9064d7a5c23224b6b14df9a31ce9cd23c83688294ee873cef010d33ee02fd18",
-        "retrieved": "2026-12-24T04:58:42.123Z"
+        "sha256": "fa548abf1c1d2f034fe59ca0f1d3091996da8c1a1644c10249f543be418e352b",
+        "retrieved": "2026-12-24T05:26:14.328Z"
       },
       {
         "where": "parallax > 5 AND parallax <= 5.3",
-        "sha256": "c341beda144e19e63012cdb2df82c5bd2f665505f5241d525749935b1f95068d",
-        "retrieved": "2026-12-24T04:59:24.488Z"
+        "sha256": "e42f537f14913494a75692578bf6f67c96e5a6d3540cf2ebcbaad157bced3542",
+        "retrieved": "2026-12-24T05:26:46.139Z"
       },
       {
         "where": "parallax > 5.3 AND parallax <= 5.65",
-        "sha256": "fcc45d780284467bc14678fd9c8928850b3afbac60bfd923ff125b6ee6cd594b",
-        "retrieved": "2026-12-24T05:00:04.931Z"
+        "sha256": "0c1c9d5f3af639b89efbdbaded7cce91756ab0cc423281fe81a3cd54d0f678fe",
+        "retrieved": "2026-12-24T05:28:01.818Z"
       },
       {
         "where": "parallax > 5.65 AND parallax <= 6.1",
-        "sha256": "23699008423bef475637f62e288cb437c70424bd5aae9717dbeb8e1ee77c95ca",
-        "retrieved": "2026-12-24T05:00:56.603Z"
+        "sha256": "c8b985d965b3fd59b721b8c24206409b152261e051a6ef3295539a11ae13f783",
+        "retrieved": "2026-12-24T05:28:37.362Z"
       },
       {
         "where": "parallax > 6.1 AND parallax <= 6.7",
-        "sha256": "2147e4f8630d1c6f8a70825eef2b4bc75f333d3ce6682185b6919f7448dde665",
-        "retrieved": "2026-12-24T05:01:36.109Z"
+        "sha256": "89b705aa337f16033e97d45a3ca82cb8ae347a571ff0a08c842af06950dc89b4",
+        "retrieved": "2026-12-24T05:29:15.823Z"
       },
       {
         "where": "parallax > 6.7 AND parallax <= 7.5",
-        "sha256": "56c35c933084ea8c1f769c7ec083ec579c1ca2a9820c0e7491ccc1d9f6c2596b",
-        "retrieved": "2026-12-24T05:02:34.695Z"
+        "sha256": "40274a8434b5d643caf8a7ff2956fdac43ad15c43c81dd5dbf59e0fc90120ee2",
+        "retrieved": "2026-12-24T05:34:47.113Z"
       },
       {
         "where": "parallax > 7.5 AND parallax <= 9",
-        "sha256": "c63c5bd521f29bdeed3a03bbcf81a8f047be34468e5648c8fd97480b1e1cca25",
-        "retrieved": "2026-12-24T05:03:38.721Z"
+        "sha256": "e5baeb2322e4be5df86baffe34574a17fa663eabfc6fcb8183ddd6ba76418e28",
+        "retrieved": "2026-12-24T05:31:03.055Z"
       },
       {
         "where": "parallax > 9 AND parallax <= 11",
-        "sha256": "0dcc9b7712d2fe323a3add8baf38e1a576d77010108fc1b0ef57cbe6fc97f415",
-        "retrieved": "2026-12-24T05:04:26.771Z"
+        "sha256": "5de163328ec515029e40741c5f9a27889d2311b6ec19625329b1b2ebefff992a",
+        "retrieved": "2026-12-24T05:31:34.691Z"
       },
       {
         "where": "parallax > 11 AND parallax <= 15",
-        "sha256": "fb0d2d7e2b0c37ee571ab9a6390066430adfbe5def23d88ea09688c93260e936",
-        "retrieved": "2026-12-24T05:05:06.345Z"
+        "sha256": "04624632713c3a4223802efae261fc02cd78c49f9bb07141dd9a6c75bb2c1470",
+        "retrieved": "2026-12-24T05:32:05.142Z"
       },
       {
         "where": "parallax > 15 AND parallax <= 30",
-        "sha256": "b3377af23103f7793d1c93ba3ccef783f4b9c1d2f1a4085da54cbdadd1fb5a51",
-        "retrieved": "2026-12-24T05:05:42.256Z"
+        "sha256": "bf42b52892459d9a82d3555a5a991fe083b8fc5ae91b90a61c5068c57fcd4808",
+        "retrieved": "2026-12-24T05:32:43.668Z"
       },
       {
         "where": "parallax > 30",
-        "sha256": "1e3c64b9940957ea31eb02ec1dc0f1c63f75f4ae2df6eeedf96bb2e428b16781",
-        "retrieved": "2026-12-24T05:06:01.391Z"
+        "sha256": "2efc89a7b80075d5c59af50645c30c5c97d191aa85a8fd1db53ff08fc03e8cde",
+        "retrieved": "2026-12-24T05:33:10.957Z"
       }
     ],
     "license": "CC BY-NC 3.0 IGO (Gaia data)",
     "licenseUrl": "https://www.cosmos.esa.int/web/gaia-users/license",
     "credit": "ESA/Gaia/DPAC"
+  },
+  "scales": {
+    "name": "A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence, version 2022.04.16",
+    "url": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+    "sha256": "1de2edeec17bb3346e0e4e70b999de5ee29947df38474e64cddb7cfacc164b7f",
+    "credit": "Eric Mamajek; Pecaut and Mamajek (2013), ApJS 208, 9.",
+    "use": "places the temperature, luminosity, and stellar type marks in audit.marks"
   },
   "original": {
     "url": "https://www.esa.int/ESA_Multimedia/Images/2018/04/Gaia_s_Hertzsprung-Russell_diagram",
@@ -175,28 +182,28 @@
   "files": [
     {
       "file": "stars.csv",
-      "rows": 59288,
+      "rows": 74200,
       "columns": [
         "color",
         "magnitude",
         "stars"
       ],
-      "bytes": 1062863,
-      "sha256": "3336503bce3292a9b44788f649b529338ed934c7e997240313273d81499cbb00"
+      "bytes": 1337234,
+      "sha256": "ac34f758b48dda8d49f04cae1e03d9ea29be36b8f61f8511ab4c56faf67271d5"
     }
   ],
   "audit": {
-    "totalStars": 1889171,
-    "starsInGrid": 1889171,
+    "totalStars": 4327609,
+    "starsInGrid": 4327609,
     "starsOutsideGrid": 0,
-    "occupiedCells": 59288,
-    "maxCount": 542,
+    "occupiedCells": 74200,
+    "maxCount": 955,
     "densestCell": {
-      "color": 2.63125,
-      "magnitude": 10.2125,
-      "stars": 542
+      "color": 2.54375,
+      "magnitude": 10.0625,
+      "stars": 955
     },
-    "whiteDwarfRegionStars": 28210,
+    "whiteDwarfRegionStars": 60994,
     "cellSize": {
       "color": 0.0125,
       "magnitude": 0.025
@@ -204,10 +211,52 @@
     "gridAttempts": [
       {
         "grid": "0.0125 x 0.025",
-        "rows": 59288,
-        "bytes": 1062863
+        "rows": 74200,
+        "bytes": 1337234
       }
     ],
-    "querySlices": 30
+    "querySlices": 30,
+    "marks": {
+      "temperature": {
+        "3000": 3.518,
+        "4000": 1.727,
+        "5000": 1.141,
+        "7000": 0.438,
+        "10000": -0.059,
+        "30000": null
+      },
+      "luminosity": {
+        "1": 4.669,
+        "10": 2.19,
+        "100": 0.292,
+        "1000": null,
+        "10000": null,
+        "0.1": 7.57,
+        "0.01": 10.768,
+        "0.001": 14.283
+      },
+      "typeStarts": {
+        "B0V": null,
+        "A0V": -0.037,
+        "F0V": 0.377,
+        "G0V": 0.784,
+        "K0V": 0.983,
+        "M0V": 1.84
+      },
+      "bluest": {
+        "type": "B9V",
+        "logT": 4.029,
+        "logL": 1.86,
+        "color": -0.12,
+        "magnitude": 0.515
+      },
+      "reddest": {
+        "type": "M9.5V",
+        "logT": 3.371,
+        "logL": -3.57,
+        "color": 4.86,
+        "magnitude": 16.4
+      }
+    }
   }
 }

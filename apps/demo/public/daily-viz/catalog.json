@@ -12899,7 +12899,7 @@
     "id": "cp-gaia-star-colors",
     "slug": "gaia-star-colors",
     "kind": "composition",
-    "title": "1.9 million nearby stars, sorted by color and brightness",
+    "title": "4.3 million nearby stars, sorted by color and brightness",
     "question": "What kinds of stars are there?",
     "summary": "Plot each star's color against its true brightness and the kinds separate: a long band of stars like the Sun, a branch of cool giants, and a faint strip of white dwarfs.",
     "family": "gaia",
