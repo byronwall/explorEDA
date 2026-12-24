@@ -1,5 +1,5 @@
 import { stepSize } from "./axisLines";
-import type { CompositionDefinition } from "./compositionTypes";
+import { PROJECTIONS, type CompositionDefinition } from "./compositionTypes";
 
 type Value = Record<string, unknown>;
 
@@ -79,7 +79,21 @@ function isMark(value: unknown) {
         (Array.isArray(value.colors) && value.colors.every(isString))) &&
       (value.orderField === undefined || isString(value.orderField)) &&
       isNumber(value.radius) &&
-      value.radius > 0 &&
+      value.radius >= 0 &&
+      optional(value.shape, (item) => oneOf(item, ["circle", "cell"])) &&
+      optional(value.opacity, isShare) &&
+      optional(value.drop, (item) => oneOf(item, SIDES)) &&
+      optional(value.labelSize, (item) => isNumber(item) && item > 0) &&
+      optional(value.labelItalic, isBoolean) &&
+      optional(value.labelRotate, isNumber) &&
+      optional(value.labelDx, isNumber) &&
+      optional(value.labelDy, isNumber) &&
+      optional(value.labelColor, isString) &&
+      optional(value.labelHalo, isBoolean) &&
+      optional(value.dropWidth, (item) => isNumber(item) && item > 0) &&
+      optional(value.raster, isBoolean) &&
+      optional(value.blend, (item) => item === "add") &&
+      optional(value.glow, (item) => isNumber(item) && item >= 0) &&
       isString(value.fill) &&
       (value.labelField === undefined || isString(value.labelField)) &&
       isNumber(value.labelEvery) &&
@@ -297,7 +311,13 @@ function isMark(value: unknown) {
       (value.colors === undefined ||
         (Array.isArray(value.colors) && value.colors.every(isString))) &&
       (value.curve === undefined || oneOf(value.curve, ["linear", "smooth"])) &&
-      (value.rank === undefined || oneOf(value.rank, ["desc", "asc"]))
+      (value.rank === undefined || oneOf(value.rank, ["desc", "asc"])) &&
+      optional(value.close, isBoolean) &&
+      optional(value.fill, isString) &&
+      optional(value.widthField, isString) &&
+      optional(value.minWidth, (item) => isNumber(item) && item >= 0) &&
+      optional(value.colorPer, (item) => item === "row") &&
+      optional(value.opacity, isShare)
     );
   // Marks saved before mark types existed have none; they are strips.
   return (
@@ -345,13 +365,34 @@ function isInset(value: unknown) {
   );
 }
 
+const SIDES = ["top", "bottom", "left", "right"];
+
+const isShare = (value: unknown) => isNumber(value) && value >= 0 && value <= 1;
+
+function isProjection(value: unknown) {
+  return (
+    isRecord(value) &&
+    oneOf(value.type, [...PROJECTIONS]) &&
+    optional(
+      value.rotate,
+      (item) =>
+        Array.isArray(item) &&
+        item.length > 0 &&
+        item.length <= 3 &&
+        item.every(isNumber)
+    ) &&
+    optional(value.graticule, (item) => isNumber(item) && item > 0) &&
+    optional(value.graticuleColor, isString)
+  );
+}
+
 function isAxisLine(value: unknown) {
   const texts = (item: unknown) => Array.isArray(item) && item.every(isString);
   return (
     isRecord(value) &&
     isString(value.id) &&
     isString(value.scaleId) &&
-    oneOf(value.side, ["top", "bottom", "left", "right"]) &&
+    oneOf(value.side, SIDES) &&
     optional(value.title, isString) &&
     optional(value.ticks, (item) => oneOf(item, ["auto", "none", "data"])) &&
     optional(
@@ -404,6 +445,7 @@ function isUnitElement(value: Value) {
         axes.every(isAxisLine) &&
         new Set(axes.map((axis) => axis.id)).size === axes.length
     ) ||
+    !optional(value.projection, isProjection) ||
     !optional(value.outline, isString) ||
     !optional(value.background, isString)
   )
@@ -418,6 +460,9 @@ function isUnitElement(value: Value) {
     typeof label.show === "boolean" &&
     isNumber(label.width) &&
     isNumber(label.fontSize) &&
+    optional(label.color, isString) &&
+    optional(label.fontWeight, (item) => oneOf(item, [400, 600, 700])) &&
+    optional(label.align, (item) => oneOf(item, ["start", "end"])) &&
     (label.valueCalcId === undefined || isString(label.valueCalcId)) &&
     (label.every === undefined ||
       (isNumber(label.every) && label.every >= 1)) &&

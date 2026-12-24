@@ -5,6 +5,7 @@ import { exportDocument } from "@/lib/dsl/export";
 import type { datum } from "@/types/ChartTypes";
 import type { CompositionDefinition } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
+import { rasterHit, rasterItemByKey, rasterKeyOfRow } from "./raster";
 import { resolveComposition, type SceneNode } from "./resolveComposition";
 
 beforeAll(() => registerAllCharts());
@@ -132,5 +133,212 @@ describe("placed axes", () => {
       { text: "top", right: true, y: 50 },
       { text: "bottom", right: true, y: 150 },
     ]);
+  });
+});
+
+describe("a frame drawn as a map", () => {
+  const rows: Rows = [
+    { lon: 0, lat: -90 },
+    { lon: 0, lat: 0 },
+    { lon: 90, lat: 0 },
+    { lon: 180, lat: 0 },
+    { lon: 0, lat: -45 },
+  ];
+  const body = `
+  scale numeric lon min=-180 max=180 nice=false
+  scale numeric lat min=-90 max=0 nice=false
+  unit U at=0,0 size=200x200 {
+    projection stereographic rotate=0,90
+    label show=false
+    point P x=lon y=lat radius=2
+  }`;
+
+  it("centers a south polar map on the pole", () => {
+    const at = only(draw(body, rows), "circle").map((node) => [
+      node.cx,
+      node.cy,
+    ]);
+    const from = ([x, y]: number[]) => Math.hypot(x! - 100, y! - 100);
+    expect(from(at[0]!)).toBeCloseTo(0, 1);
+    // The equator is a circle about the pole that fills the frame.
+    for (const point of at.slice(1, 4)) expect(from(point)).toBeCloseTo(100, 0);
+    // A stereographic radius is the tangent of half the angle from the pole.
+    expect(from(at[4]!) / from(at[1]!)).toBeCloseTo(
+      Math.tan(Math.PI / 8) / Math.tan(Math.PI / 4),
+      2
+    );
+  });
+
+  it("holds the view still while rows are filtered", () => {
+    const [every, some] = [undefined, [1, 4]].map((live) =>
+      only(draw(body, rows, live), "circle")
+    );
+    expect(some!.map((node) => [node.cx, node.cy])).toEqual(
+      [every![1]!, every![4]!].map((node) => [node.cx, node.cy])
+    );
+  });
+});
+
+describe("paths that change along the way", () => {
+  // An army that halves, then turns back.
+  const rows: Rows = [
+    { at: 0, x: 0, y: 0, men: 100, way: "out" },
+    { at: 1, x: 10, y: 0, men: 50, way: "out" },
+    { at: 2, x: 20, y: 0, men: 50, way: "back" },
+    { at: 3, x: 30, y: 0, men: 50, way: "back" },
+  ];
+
+  it("draws each stretch as wide as its row and in its color", () => {
+    const paths = only(
+      draw(
+        `
+  scale numeric x nice=false
+  scale numeric y min=-1 max=1 nice=false
+  unit U at=0,0 size=300x100 axis=false {
+    label show=false
+    path P x=x y=y orderField=at widthField=men strokeWidth=20 colorField=way colorPer=row colors=#aa0000,#0000aa
+  }`,
+        rows
+      ),
+      "path"
+    );
+    expect(new Set(paths.map((node) => node.fill)).size).toBe(2);
+    const spans = paths.map((node) => {
+      const ys = [...node.d!.matchAll(/[ML ,]?(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(
+        (match) => Number(match[2])
+      );
+      return Math.max(...ys) - Math.min(...ys);
+    });
+    expect(spans[0]).toBeCloseTo(20, 1);
+    expect(spans[1]).toBeCloseTo(10, 1);
+  });
+});
+
+describe("drop lines", () => {
+  const rows: Rows = [1, 2, 3].map((x) => ({ x, y: x }));
+  const lines = () =>
+    only(
+      draw(
+        `
+  scale numeric x min=0 max=2 nice=false
+  scale numeric y min=0 max=4 nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y radius=0 drop=bottom
+  }`,
+        rows
+      ),
+      "line"
+    );
+
+  it("start at each dot after a swarm moves it", () => {
+    const nodes = draw(
+      `
+  scale numeric x nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x radius=5 spread=swarm drop=left
+  }`,
+      [1, 1, 1, 9].map((x) => ({ x }))
+    );
+    const dots = only(nodes, "circle").map((dot) => [dot.cx, dot.cy, dot.cy]);
+    expect(new Set(dots.map(([, y]) => y)).size).toBeGreaterThan(1);
+    expect(
+      only(nodes, "line").map((line) => [line.x1, line.y1, line.y2])
+    ).toEqual(dots);
+  });
+
+  it("draw for more rows than one call can take", () => {
+    const many = Array.from({ length: 150_000 }, (_, x) => ({ x, y: 1 }));
+    const drawn = draw(
+      `
+  scale numeric x nice=false
+  scale numeric y nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y raster=true drop=bottom
+  }`,
+      many
+    );
+    expect(only(drawn, "line")).toHaveLength(many.length);
+  });
+
+  it("stop at a fixed limit and stand for their own row", () => {
+    expect(lines().map((line) => line.glyph?.rowIds)).toEqual([[0], [1]]);
+  });
+});
+
+describe("cells and rasters", () => {
+  const rows: Rows = [0, 1, 2].flatMap((x) =>
+    [0, 1].map((y) => ({ x, y, v: x + y }))
+  );
+  const body = (extra: string) => `
+  scale numeric x nice=false
+  scale numeric y nice=false
+  scale value Heat colors=#000000,#ffffff
+  unit U at=100,100 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y shape=cell valueField=v valueScale=Heat ${extra}
+  }`;
+
+  it("joins cells on a regular grid without gaps", () => {
+    const cells = only(draw(body(""), rows), "rect");
+    expect(cells).toHaveLength(6);
+    const [a, b] = [cells[0]!, cells[2]!];
+    expect(b.x - a.x).toBeCloseTo(100, 5);
+    expect(a.width).toBeGreaterThanOrEqual(100);
+    expect(a.width).toBeLessThan(101);
+  });
+
+  it("keeps a value's color when where hides the largest", () => {
+    const fills = (extra: string) =>
+      new Map(
+        only(draw(body(extra), rows), "rect").map((node) => [
+          node.glyph?.rowIds[0],
+          node.fill,
+        ])
+      );
+    expect(fills("where=v:0,1").get(1)).toBe(fills("").get(1));
+  });
+
+  it("finds no row that the image does not show", () => {
+    const [raster] = only(
+      draw(
+        `
+  scale numeric x min=0 max=2 nice=false
+  scale numeric y min=0 max=2 nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y raster=true radius=2
+  }`,
+        // Off the scale, not a number, and shown.
+        [
+          { x: 9, y: 1 },
+          { x: null, y: 1 },
+          { x: 1, y: 1 },
+        ]
+      ),
+      "raster"
+    );
+    expect([0, 1, 2].map((id) => rasterKeyOfRow(raster!, id))).toEqual([
+      undefined,
+      undefined,
+      `${raster!.key}:2`,
+    ]);
+    // The row that is not a number takes no item, so none reads as row zero.
+    expect([...raster!.rowIds]).toEqual([0, 2]);
+  });
+
+  it("finds the row under the pointer in one image", () => {
+    const [raster] = only(draw(body("raster=true"), rows), "raster");
+    const hit = rasterHit(raster!, { x: 200, y: 200 });
+    expect(hit).toBeDefined();
+    // The middle column's lower cell is the row with x 1 and y 0.
+    expect(raster!.rowIds[hit!]).toBe(2);
+    expect(rasterHit(raster!, { x: 390, y: 20 })).toBeUndefined();
+    // The trace panel's row finder reaches the same item.
+    const key = rasterKeyOfRow(raster!, 2);
+    expect(rasterItemByKey(raster!, key!)?.glyph?.rowIds).toEqual([2]);
+    expect(rasterKeyOfRow(raster!, 99)).toBeUndefined();
   });
 });

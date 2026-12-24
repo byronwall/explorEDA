@@ -2481,7 +2481,8 @@ export function compileDocument(
             background: background && single(background.value),
             font: font && single(font.value),
           },
-          problems
+          problems,
+          (name, span, lost) => resolveField(name, span, subject, lost)
         );
         for (const problem of problems) {
           report("warning", "setting-ignored", problem.span, problem.message, {
