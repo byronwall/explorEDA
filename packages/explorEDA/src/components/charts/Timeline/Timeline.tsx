@@ -1,3 +1,4 @@
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useId, useMemo, useRef, useState } from "react";
 import { scaleUtc } from "d3-scale";
 import { useColorScales } from "@/hooks/useColorScales";
@@ -254,15 +255,14 @@ export function Timeline({
       overlapsWindow(item.start, item.open ? undefined : item.end, window)) &&
     (!idFilter || selectedIds.has(item.id));
   const hasSelection = Boolean(window || idFilter);
-  const select = (item: TimelineInterval) => {
-    const rest = settings.filters.filter((filter) => filter !== idFilter);
-    const same = idFilter?.values.length === 1 && selectedIds.has(item.id);
+  const select = (item: TimelineInterval, mode: PickMode) =>
     updateChart(settings.id, {
-      filters: same
-        ? rest
-        : [...rest, { type: "value", field: "__ID", values: [item.id] }],
+      filters: pickMark(
+        settings.filters,
+        [{ type: "value", field: "__ID", values: [item.id] }],
+        mode
+      ),
     });
-  };
 
   const hoveredItem =
     hovered === null
@@ -469,13 +469,13 @@ export function Timeline({
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.altKey) inspect(item.id);
-                  else select(item);
+                  else select(item, pickMode(event));
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
                     if (event.altKey) inspect(item.id);
-                    else select(item);
+                    else select(item, pickMode(event));
                   }
                 }}
               />

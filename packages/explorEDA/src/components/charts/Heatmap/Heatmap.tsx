@@ -1,5 +1,7 @@
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
+import type { Filter } from "@/types/FilterTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
 import {
   formatFieldValue as formatValue,
@@ -23,8 +25,8 @@ import type { HeatmapSettings } from "./definition";
 import {
   LEGEND_HEIGHT,
   planHeatmap,
-  toggleAxisFilters,
-  toggleCellFilters,
+  axisPick,
+  cellPick,
   type HeatmapCategory,
   type HeatmapCell,
   type HeatmapPlan,
@@ -166,18 +168,24 @@ export function Heatmap({
   const traced =
     trace?.selection?.owner === owner ? trace.selection.id : undefined;
 
-  const select = (cell: HeatmapCell) => {
+  const pick = (mark: Filter[], mode: PickMode) =>
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, mark, mode, [
+        settings.field,
+        settings.columnField,
+      ]),
+    });
+  const select = (cell: HeatmapCell, mode: PickMode) => {
     if (cell.state === "empty") {
       return;
     }
-    updateChart(settings.id, {
-      filters: toggleCellFilters(settings, plan, cell),
-    });
+    pick(cellPick(settings, cell), mode);
   };
-  const selectAxis = (axis: "row" | "column", category: HeatmapCategory) =>
-    updateChart(settings.id, {
-      filters: toggleAxisFilters(settings, plan, axis, category),
-    });
+  const selectAxis = (
+    axis: "row" | "column",
+    category: HeatmapCategory,
+    mode: PickMode
+  ) => pick(axisPick(settings, axis, category), mode);
   const formatLegend = (value: number) =>
     measureField
       ? formatValue(measureField, value, fieldSettings[measureField], {
@@ -332,7 +340,7 @@ export function Heatmap({
                 y={row.position + plan.cellHeight / 2}
                 textAnchor="end"
                 dominantBaseline="middle"
-                onClick={() => selectAxis("row", row)}
+                onClick={(event) => selectAxis("row", row, pickMode(event))}
               >
                 {truncate(row.label, plan.margin.left - 12)}
               </text>
@@ -354,7 +362,9 @@ export function Heatmap({
                   y={y}
                   textAnchor="end"
                   transform={`rotate(-40 ${x} ${y})`}
-                  onClick={() => selectAxis("column", column)}
+                  onClick={(event) =>
+                    selectAxis("column", column, pickMode(event))
+                  }
                 >
                   {truncate(column.label, 140)}
                 </text>
@@ -366,7 +376,9 @@ export function Heatmap({
                   x={x}
                   y={y}
                   textAnchor="middle"
-                  onClick={() => selectAxis("column", column)}
+                  onClick={(event) =>
+                    selectAxis("column", column, pickMode(event))
+                  }
                 >
                   {column.label}
                 </text>
@@ -437,7 +449,7 @@ export function Heatmap({
                         event.preventDefault();
                         inspect(cell.id);
                       } else {
-                        select(cell);
+                        select(cell, pickMode(event));
                       }
                     }}
                     onKeyDown={(event) => {
@@ -449,7 +461,7 @@ export function Heatmap({
                         if (event.altKey && event.key === "Enter") {
                           inspect(cell.id);
                         } else {
-                          select(cell);
+                          select(cell, pickMode(event));
                         }
                       }
                     }}

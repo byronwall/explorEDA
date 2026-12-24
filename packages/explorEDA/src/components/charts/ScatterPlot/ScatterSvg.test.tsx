@@ -280,7 +280,7 @@ it("clears filters on a click in a marginal band that misses every bin", () => {
   );
   const bin = marginals.bins[0]!;
   fireEvent.click(container.querySelector(`[data-marginal-id="${bin.id}"]`)!);
-  expect(onMarginal).toHaveBeenCalledWith(bin.id, false);
+  expect(onMarginal).toHaveBeenCalledWith(bin.id, false, "only");
   expect(onClearPlot).not.toHaveBeenCalled();
 
   const bands = container.querySelectorAll("[data-marginal-band]");

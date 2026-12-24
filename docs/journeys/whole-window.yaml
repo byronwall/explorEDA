@@ -703,10 +703,11 @@ viewport:
         when: [book],
         object: a second category,
         do: shift-click,
-        does: Adds a column to the filter and replaces a bin,
-        results: [Adds it to the filter, Replaces the filter with it],
+        does: Adds a column to the filter and stretches the range to a bin,
+        results: [Adds it to the filter, Stretches the range to it],
         tells: "only the chart's look: bins touch on a number axis, columns stand apart",
-        back: the same click,
+        back: Cmd-Z,
+        note: "Seen on 2026-12-24: bin 1 then Shift-click bin 2 in the histogram gives 164 rows.",
       }
     - {
         in: heatmap,
@@ -715,7 +716,7 @@ viewport:
         do: click,
         does: Replaces the filter with it,
         back: Cmd-Z,
-        cite: "packages/explorEDA/src/components/charts/Heatmap/heatmapPlan.ts::toggleCellFilters",
+        cite: "packages/explorEDA/src/lib/pick.ts::pickMode",
         note: Seen with a cell picked in the heatmap itself.,
       }
     - {
@@ -723,7 +724,7 @@ viewport:
         when: [home_low],
         object: a second category,
         do: shift-click,
-        does: Replaces the filter with it,
+        does: Adds its row and column to the filter,
         back: Cmd-Z,
         note: Seen with a cell picked in the heatmap itself.,
       }
@@ -757,7 +758,7 @@ viewport:
         when: [home_low],
         object: a second category,
         do: cmd-click,
-        does: Replaces the filter with it,
+        does: Adds its row and column to the filter,
         back: Cmd-Z,
         note: Seen with a cell picked in the heatmap itself.,
       }

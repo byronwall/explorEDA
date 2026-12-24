@@ -1,3 +1,4 @@
+import { pickMode, pickRows, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "../chartTypography";
 import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import { useScatterData } from "./useScatterData";
 import { resolveScatterTrace } from "./scatterTrace";
 import {
   DENSITY_FOOTER,
-  densityBinFilters,
   densityColor,
   planDensity,
   type DensityBin,
@@ -138,8 +138,10 @@ export function DensityScatter({
   useTraceSource(owner, source);
   const inspect = (bin: DensityBin) =>
     api?.inspect(owner, "density-bin", bin.id);
-  const select = (bin: DensityBin) =>
-    updateChart(settings.id, { filters: densityBinFilters(settings, bin) });
+  const select = (bin: DensityBin, mode: PickMode) =>
+    updateChart(settings.id, {
+      filters: pickRows(settings.filters, bin.sourceIds, mode),
+    });
   const tracedId =
     trace?.selection?.owner === owner
       ? trace.trace?.kind === "density-row"
@@ -243,7 +245,7 @@ export function DensityScatter({
               onClick={(event) => {
                 event.stopPropagation();
                 if (event.altKey) inspect(bin);
-                else select(bin);
+                else select(bin, pickMode(event));
               }}
               onKeyDown={(event) => {
                 if (
@@ -258,7 +260,7 @@ export function DensityScatter({
                   event.preventDefault();
                   event.stopPropagation();
                   if (event.altKey) inspect(bin);
-                  else select(bin);
+                  else select(bin, pickMode(event));
                 }
               }}
             />

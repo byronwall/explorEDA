@@ -194,21 +194,3 @@ export function binSelection(
     ? { min: bin.start, max: bin.end }
     : { min: bin.start, max: bin.end, maxExclusive: true };
 }
-
-/** True when two range predicates keep exactly the same values. */
-export function samePredicate(
-  a: {
-    min?: number;
-    max?: number;
-    minExclusive?: boolean;
-    maxExclusive?: boolean;
-  },
-  b: typeof a
-) {
-  return (
-    a.min === b.min &&
-    a.max === b.max &&
-    !a.minExclusive === !b.minExclusive &&
-    !a.maxExclusive === !b.maxExclusive
-  );
-}

@@ -1,7 +1,7 @@
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
-import { pickMark } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import {
   useCallback,
   useEffect,
@@ -498,7 +498,7 @@ export function ScatterMatrix({
     const index = nearestRow(plan, cell, x, y);
     setHovered(index === undefined ? null : { cell: cell.id, index });
   };
-  const endDrag = (cell: MatrixCell) => {
+  const endDrag = (cell: MatrixCell, mode: PickMode) => {
     if (drag?.cell !== cell.id) {
       return;
     }
@@ -525,7 +525,7 @@ export function ScatterMatrix({
       const oneValue =
         index === undefined && mark.length === 1 && mark[0]!.type === "value";
       apply(
-        pickMark(settings.filters, mark, oneValue ? "add" : "only", [
+        pickMark(settings.filters, mark, oneValue ? "add" : mode, [
           ...settings.fields,
           "__ID",
         ])
@@ -868,7 +868,7 @@ export function ScatterMatrix({
                   data-cell={cell.id}
                   onPointerDown={(event) => startDrag(event, cell)}
                   onPointerMove={(event) => moveDrag(event, cell)}
-                  onPointerUp={() => endDrag(cell)}
+                  onPointerUp={(event) => endDrag(cell, pickMode(event))}
                   onPointerCancel={() => {
                     cancelAnimationFrame(frame.current);
                     setPreview(null);

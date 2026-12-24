@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { scaleBand } from "d3-scale";
 import { applyFilter } from "@/hooks/applyFilter";
 import { categoryIncludes } from "@/lib/categories";
-import { pickMark } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import {
   convertFieldValue,
   formatFieldValue as formatValue,
@@ -240,7 +240,7 @@ export function Waterfall({
   };
   const hasSelection = settings.filters.length > 0;
 
-  const select = (bar: WaterfallBar) => {
+  const select = (bar: WaterfallBar, mode: PickMode) => {
     if (bar.kind === "step" || bar.kind === "subtotal") {
       const values = bar.kind === "step" ? [bar.value] : (bar.members ?? []);
       updateChart(settings.id, {
@@ -260,7 +260,15 @@ export function Waterfall({
     // conditions.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
-      filters: isSelected(bar) ? [] : filters.map((filter) => ({ ...filter })),
+      filters:
+        mode === "add" && filters.length
+          ? pickMark(settings.filters, filters, mode, [
+              ...settings.filters.map((filter) => filter.field),
+              ...filters.map((filter) => filter.field),
+            ])
+          : isSelected(bar)
+            ? []
+            : filters.map((filter) => ({ ...filter })),
     });
   };
 
@@ -638,13 +646,13 @@ export function Waterfall({
                   onBlur={() => setHovered(null)}
                   onClick={(event) => {
                     if (event.altKey) inspect(bar.key);
-                    else select(bar);
+                    else select(bar, pickMode(event));
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       if (event.altKey) inspect(bar.key);
-                      else select(bar);
+                      else select(bar, pickMode(event));
                     }
                   }}
                 />

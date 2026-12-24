@@ -190,23 +190,6 @@ export function planHexbins(
   };
 }
 
-/** A click selects exactly the hexagon's source rows, or clears that selection. */
-export function hexBinFilters(
-  settings: ScatterPlotSettings,
-  bin: HexBin
-): Filter[] {
-  const filter = settings.filters[0];
-  const selected =
-    settings.filters.length === 1 &&
-    filter?.type === "value" &&
-    filter.field === "__ID" &&
-    filter.values.length === bin.sourceIds.length &&
-    bin.sourceIds.every((id) => filter.values.includes(id));
-  return selected
-    ? []
-    : [{ type: "value", field: "__ID", values: bin.sourceIds }];
-}
-
 export interface HexTrace {
   kind: "hex-bin";
   id: string;

@@ -1,3 +1,4 @@
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
 import { useDisplayColorScale } from "@/hooks/useDisplayColorScales";
@@ -30,7 +31,7 @@ import {
   periodFilter,
   planTimeSeries,
   timeAreaAt,
-  timePointFilters,
+  timePointPick,
   type TimePoint,
 } from "./timeSeriesPlan";
 import { timeSeriesTraceSource } from "./timeSeriesTrace";
@@ -201,9 +202,13 @@ export function TimeSeriesChart({
   const active = plan.points.find((point) => point.id === activeId);
   const inspect = (point: TimePoint) =>
     api?.inspect(owner, "time-bucket", point.id);
-  const select = (point: TimePoint) =>
+  const select = (point: TimePoint, mode: PickMode) =>
     updateChart(settings.id, {
-      filters: timePointFilters(settings, point, plan.facetFilters),
+      filters: pickMark(
+        settings.filters,
+        timePointPick(settings, point, plan.facetFilters),
+        mode
+      ),
     });
   const marks = plan.points.filter(
     (point) =>
@@ -393,7 +398,7 @@ export function TimeSeriesChart({
                   onClick={(event) => {
                     event.stopPropagation();
                     if (event.altKey) inspect(point);
-                    else select(point);
+                    else select(point, pickMode(event));
                   }}
                   onKeyDown={(event) => {
                     if (
@@ -430,7 +435,7 @@ export function TimeSeriesChart({
                       event.preventDefault();
                       event.stopPropagation();
                       if (event.altKey) inspect(point);
-                      else select(point);
+                      else select(point, pickMode(event));
                     }
                   }}
                 />

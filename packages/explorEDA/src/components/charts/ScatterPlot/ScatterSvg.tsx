@@ -1,3 +1,4 @@
+import { pickMode, type PickMode } from "@/lib/pick";
 import { POINT_LABEL_SIZE, type PointLabel } from "./pointLabels";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useBrush } from "@/hooks/useBrush";
@@ -463,13 +464,13 @@ export function ScatterSvg({
   /** A density surface drawn under the fits, such as hexagons or contours. */
   surface?: ReactNode;
   /** A click on a surface mark; returns false to fall through. */
-  onMark?: (id: string, inspect: boolean) => boolean;
+  onMark?: (id: string, inspect: boolean, mode: PickMode) => boolean;
   /** Hexagons take clicks before points; contours only where no point is near. */
   markFirst?: boolean;
   marginals?: MarginalPlan;
   activeMarginalId?: string;
   onHoverMarginal?: (id: string | undefined) => void;
-  onMarginal?: (id: string, inspect: boolean) => void;
+  onMarginal?: (id: string, inspect: boolean, mode: PickMode) => void;
   onMarginalBrush?: (
     axis: "x" | "y",
     bounds: [number, number],
@@ -491,8 +492,8 @@ export function ScatterSvg({
   onInspectOverlay: (id: string) => void;
   selectedId?: string;
   onHoverPoint?: (id: string) => void;
-  onActivatePoint?: (id: string, inspect: boolean) => void;
-  onSelectPoint?: (x: number, y: number) => boolean;
+  onActivatePoint?: (id: string, inspect: boolean, mode: PickMode) => void;
+  onSelectPoint?: (x: number, y: number, mode: PickMode) => boolean;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const altAtDown = useRef(false);
@@ -517,7 +518,7 @@ export function ScatterSvg({
       Boolean(plan.size) ||
       (markFirst &&
         Boolean((event.target as Element).closest?.("[data-mark-id]"))) ||
-      Boolean(onSelectPoint?.(x, y)),
+      Boolean(onSelectPoint?.(x, y, pickMode(event))),
     defaultExtent: plan.brushExtent,
     onDeadClick: (inside) => {
       if (inside) return;
@@ -603,7 +604,7 @@ export function ScatterSvg({
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             event.stopPropagation();
-            onActivatePoint?.(active.id, event.altKey);
+            onActivatePoint?.(active.id, event.altKey, pickMode(event));
             return;
           }
         }
@@ -670,7 +671,7 @@ export function ScatterSvg({
           .closest("[data-marginal-id]")
           ?.getAttribute("data-marginal-id");
         if (marginalId && onMarginal) {
-          onMarginal(marginalId, event.altKey);
+          onMarginal(marginalId, event.altKey, pickMode(event));
           return;
         }
         // A click in a marginal band that misses every bin is a dead click.
@@ -686,7 +687,9 @@ export function ScatterSvg({
           ?.getAttribute("data-mark-id");
         const tryMark = () =>
           Boolean(
-            markId && !brush.wasDrag.current && onMark?.(markId, event.altKey)
+            markId &&
+              !brush.wasDrag.current &&
+              onMark?.(markId, event.altKey, pickMode(event))
           );
         if (markFirst && tryMark()) return;
         if (brush.wasDrag.current || (!event.altKey && !plan.size)) return;
@@ -699,7 +702,7 @@ export function ScatterSvg({
             x <= plan.plotWidth &&
             y >= 0 &&
             y <= plan.plotHeight &&
-            !onSelectPoint?.(x, y)
+            !onSelectPoint?.(x, y, pickMode(event))
           )
             clearPlot();
           return;

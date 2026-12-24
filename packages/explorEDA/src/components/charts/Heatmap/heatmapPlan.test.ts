@@ -1,12 +1,9 @@
+import { pickMark } from "@/lib/pick";
 import { describe, expect, it } from "vitest";
 import type { datum } from "@/types/ChartTypes";
 import { heatmapDefinition, type HeatmapSettings } from "./definition";
 import { heatText } from "../heatScale";
-import {
-  planHeatmap,
-  toggleAxisFilters,
-  toggleCellFilters,
-} from "./heatmapPlan";
+import { planHeatmap, axisPick, cellPick } from "./heatmapPlan";
 import { resolveHeatmapTrace } from "./heatmapTrace";
 
 const rows: [string, string, datum][] = [
@@ -128,11 +125,7 @@ describe("planHeatmap", () => {
 
   it("selects one exact cell, and clears it on a second click", () => {
     const first = plan();
-    const filters = toggleCellFilters(
-      settings(),
-      first,
-      cell(first, "South", "Store")
-    );
+    const filters = cellPick(settings(), cell(first, "South", "Store"));
     expect(filters).toEqual([
       { type: "value", field: "Region", values: ["South"] },
       { type: "value", field: "Channel", values: ["Store"] },
@@ -143,10 +136,10 @@ describe("planHeatmap", () => {
     expect(cell(selected, "South", "Web").selected).toBe(false);
     expect(cell(selected, "North", "Store").selected).toBe(false);
     expect(
-      toggleCellFilters(
-        settings({ filters }),
-        selected,
-        cell(selected, "South", "Store")
+      pickMark(
+        filters,
+        cellPick(settings(), cell(selected, "South", "Store")),
+        "only"
       )
     ).toEqual([]);
   });
@@ -231,9 +224,10 @@ describe("planHeatmap", () => {
 
   it("selects a whole row or column from its label, and clears it on a second click", () => {
     const base = settings();
+    const fields = [base.field, base.columnField];
     const result = plan();
     const north = result.rows.find((row) => row.label === "North")!;
-    const filters = toggleAxisFilters(base, result, "row", north);
+    const filters = axisPick(base, "row", north);
     expect(filters).toEqual([
       { type: "value", field: "Region", values: ["North"] },
     ]);
@@ -241,11 +235,11 @@ describe("planHeatmap", () => {
     expect(cell(selected, "North", "Store").selected).toBe(true);
     expect(cell(selected, "South", "Web").selected).toBe(false);
     expect(
-      toggleAxisFilters({ ...base, filters }, selected, "row", north)
+      pickMark(filters, axisPick(base, "row", north), "only", fields)
     ).toEqual([]);
     const web = selected.columns.find((column) => column.label === "Web")!;
     expect(
-      toggleAxisFilters({ ...base, filters }, selected, "column", web)
+      pickMark(filters, axisPick(base, "column", web), "only", fields)
     ).toEqual([{ type: "value", field: "Channel", values: ["Web"] }]);
   });
 

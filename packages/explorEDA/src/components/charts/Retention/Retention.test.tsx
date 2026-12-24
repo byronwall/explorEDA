@@ -138,6 +138,24 @@ describe("Retention", () => {
     );
   });
 
+  it("adds a cell with Shift, and takes it out again by cell", () => {
+    renderRetention();
+    const cell = (name: RegExp) => screen.getByRole("button", { name });
+    const week3 = cell(/^Jan 6 cohort, Week 3/);
+    const week1 = cell(/^Jan 6 cohort, Week 1/);
+    fireEvent.click(week3);
+    const one = screen.getByLabelText("Matching IDs").textContent;
+    // Week 1 holds everyone in the cohort, so week 3 is inside it.
+    fireEvent.click(week1, { shiftKey: true });
+    expect(week3).toHaveAttribute("aria-pressed", "true");
+    expect(week1).toHaveAttribute("aria-pressed", "true");
+    const both = screen.getByLabelText("Matching IDs").textContent;
+    expect(both).not.toBe(one);
+    fireEvent.click(week3, { metaKey: true });
+    expect(week3).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByLabelText("Matching IDs").textContent).toBe(both);
+  });
+
   it("traces a cell to its cohort, rule, and the partial period", () => {
     renderRetention();
     fireEvent.click(

@@ -70,35 +70,22 @@ export function periodFilter(field: string, start: number, end: number) {
   };
 }
 
-export function timePointFilters(
+/** What a point stands for: its period, its series, and its panel. */
+export function timePointPick(
   settings: LineChartSettings,
   point: TimePoint,
   facetFilters: Filter[] = []
 ): Filter[] {
-  const fields = new Set([
-    settings.xField,
-    settings.time?.splitField,
-    ...facetFilters.map((filter) => filter.field),
-  ]);
-  const rest = settings.filters.filter((filter) => !fields.has(filter.field));
-  const next: Filter[] = [
-    periodFilter(settings.xField, point.start, point.end),
-  ];
-  if (settings.time?.splitField)
-    next.push({
-      type: "value",
-      field: settings.time.splitField,
-      values: [point.seriesValue],
-    });
-  next.push(
+  const splitField = settings.time?.splitField;
+  const own: Filter[] = [periodFilter(settings.xField, point.start, point.end)];
+  if (splitField)
+    own.push({ type: "value", field: splitField, values: [point.seriesValue] });
+  return [
+    ...own,
     ...facetFilters.filter(
-      (filter) => !next.some((item) => item.field === filter.field)
-    )
-  );
-  const own = settings.filters.filter((filter) => fields.has(filter.field));
-  return JSON.stringify(own) === JSON.stringify(next)
-    ? rest
-    : [...rest, ...next];
+      (filter) => !own.some((item) => item.field === filter.field)
+    ),
+  ];
 }
 
 export function planTimeSeries(

@@ -202,11 +202,8 @@ describe("toggleBranch", () => {
     result.nodes.find(
       (item) => JSON.stringify(item.path) === JSON.stringify(path)
     )!;
-  const toggle = (filters: Filter[], target: HierarchyNode, add = false) => {
-    const outcome = toggleBranch(filters, target, levels, add);
-    if (!outcome.ok) throw new Error(outcome.reason);
-    return outcome.filters;
-  };
+  const toggle = (filters: Filter[], target: HierarchyNode, add = false) =>
+    toggleBranch(filters, target, levels, add);
 
   it("selects exactly a branch's path, and clears it on a second click", () => {
     const filters = toggle([], node("North", "Home"));
@@ -244,10 +241,14 @@ describe("toggleBranch", () => {
     ]);
   });
 
-  it("refuses a sibling under a different parent", () => {
-    const home = toggle([], node("North", "Home"));
-    const outcome = toggleBranch(home, node("South", "Office"), levels, true);
-    expect(outcome.ok).toBe(false);
+  it("adds a node under another parent with Shift, and takes it out again", () => {
+    const office = toggle([], node("North", "Office"));
+    const both = toggle(office, node("South", "Home"), true);
+    expect(both).toEqual([
+      { type: "value", field: "region", values: ["North", "South"] },
+      { type: "value", field: "category", values: ["Office", "Home"] },
+    ]);
+    expect(toggle(both, node("South", "Home"), true)).toEqual(office);
   });
 
   it("leaves other fields' filters alone", () => {

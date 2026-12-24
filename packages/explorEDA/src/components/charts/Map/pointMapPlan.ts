@@ -157,15 +157,3 @@ export function planPointMap(
   };
 }
 export type PointMapPlan = ReturnType<typeof planPointMap>;
-export function mapPointFilters(
-  settings: MapSettings,
-  sourceId: number
-): Filter[] {
-  const selected =
-    settings.filters.length === 1 &&
-    settings.filters[0]?.type === "value" &&
-    settings.filters[0].field === "__ID" &&
-    settings.filters[0].values.length === 1 &&
-    settings.filters[0].values[0] === sourceId;
-  return selected ? [] : [{ type: "value", field: "__ID", values: [sourceId] }];
-}

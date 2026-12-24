@@ -1,8 +1,9 @@
+import { pickMark } from "@/lib/pick";
 import { describe, expect, it } from "vitest";
 import { applyFilter } from "@/hooks/applyFilter";
 import type { datum } from "@/types/ChartTypes";
 import { heatmapDefinition, type HeatmapSettings } from "./definition";
-import { planHeatmap, toggleCellFilters } from "./heatmapPlan";
+import { cellPick, planHeatmap } from "./heatmapPlan";
 
 type Row = { who: string; date: datum; value?: datum };
 
@@ -88,7 +89,7 @@ describe("heatmap date bins", () => {
     const cell = result.cells.find(
       (item) => item.row.label === "Avery" && item.column.label === "2019-01"
     )!;
-    const filters = toggleCellFilters(settings, result, cell);
+    const filters = cellPick(settings, cell);
     const range = filters.find((filter) => filter.type === "date-range")!;
     expect(range).toMatchObject({ min: "2019-01-01", max: "2019-01-31" });
     const test = heatmapDefinition.getFilterFunction(
@@ -108,9 +109,7 @@ describe("heatmap date bins", () => {
       row: "Avery",
       column: cell.column.value,
     });
-    expect(toggleCellFilters({ ...settings, filters }, selected, cell)).toEqual(
-      []
-    );
+    expect(pickMark(filters, cellPick(settings, cell), "only")).toEqual([]);
     expect(applyFilter("2019-01-31", range)).toBe(true);
     expect(applyFilter("2019-02-01", range)).toBe(false);
   });

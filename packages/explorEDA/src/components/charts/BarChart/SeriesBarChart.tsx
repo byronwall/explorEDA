@@ -1,3 +1,4 @@
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
 import { annotationSlot, scaleFrame } from "../annotations/ChartAnnotations";
@@ -21,11 +22,7 @@ import {
 } from "../trace/ChartTraceScope";
 import { barAt, sortByLabel, sortByValue } from "./barPlan";
 import { barTraceTargets, findBarTraceRow, resolveBarTrace } from "./barTrace";
-import {
-  planSeriesBars,
-  selectSeriesBar,
-  type SeriesSummary,
-} from "./seriesBarPlan";
+import { planSeriesBars, type SeriesSummary } from "./seriesBarPlan";
 import type { BarChartSettings } from "./definition";
 
 export function SeriesBarChart({
@@ -219,8 +216,10 @@ export function SeriesBarChart({
   useTraceSource(owner, source);
   const active = plan.bars.find((bar) => bar.id === activeId);
   const inspect = (id: string) => api?.inspect(owner, "bar", id);
-  const select = (bar: (typeof plan.bars)[number]) =>
-    updateChart(settings.id, { filters: selectSeriesBar(settings, bar) });
+  const select = (bar: (typeof plan.bars)[number], mode: PickMode) =>
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, bar.selection ?? [], mode),
+    });
   const sharedLegend =
     settings.colorField === settings.seriesField && settings.colorScaleId;
   return (
@@ -322,7 +321,7 @@ export function SeriesBarChart({
               onClick={(event) => {
                 event.stopPropagation();
                 if (event.altKey) inspect(bar.id);
-                else select(bar);
+                else select(bar, pickMode(event));
               }}
               onKeyDown={(event) => {
                 if (
@@ -353,7 +352,7 @@ export function SeriesBarChart({
                   event.preventDefault();
                   event.stopPropagation();
                   if (event.altKey) inspect(bar.id);
-                  else select(bar);
+                  else select(bar, pickMode(event));
                 }
               }}
             />

@@ -22,8 +22,8 @@ export interface RetentionSettings extends BaseChartSettings {
   period: RetentionPeriod;
   /** Elapsed periods shown, from period 0. */
   periods: number;
-  /** The cell behind the chart's entity selection, as `cohort:period`. */
-  selectedCell?: string;
+  /** The cells behind the chart's entity selection, each as `cohort:period`. */
+  selectedCell?: string | string[];
 }
 
 export const DEFAULT_RETENTION_PERIODS = 8;

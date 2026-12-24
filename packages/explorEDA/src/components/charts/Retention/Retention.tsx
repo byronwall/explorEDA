@@ -1,3 +1,4 @@
+import { pickMode, type PickMode } from "@/lib/pick";
 import { useId, useMemo, useRef, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
@@ -223,19 +224,36 @@ export function Retention({
   }
 
   const selection = retentionSelectionFilter(settings);
-  const selectedId = selection ? settings.selectedCell : undefined;
-  const select = (cell: RetentionCell) => {
-    const rest = settings.filters.filter((filter) => filter !== selection);
-    if (selectedId === cell.id || cell.active === 0) {
-      updateChart(settings.id, { filters: rest, selectedCell: undefined });
-      return;
-    }
+  const selectedIds = new Set(
+    selection ? [settings.selectedCell ?? []].flat() : []
+  );
+  // Cells of one cohort share entities, so the pick is kept as cells and its
+  // filter is the entities of all of them.
+  const select = (cell: RetentionCell, mode: PickMode) => {
+    const ids = new Set(selectedIds);
+    if (mode === "only" && !(ids.size === 1 && ids.has(cell.id))) ids.clear();
+    if (!ids.delete(cell.id)) ids.add(cell.id);
+    const cells = [...ids].flatMap((id) => findCell(id)?.cell ?? []);
+    const entities = new Set(cells.flatMap((item) => [...item.entities]));
+    const picked = cells.map((item) => item.id);
     updateChart(settings.id, {
       filters: [
-        ...rest,
-        { type: "value", field: entityField, values: [...cell.entities] },
+        ...settings.filters.filter((filter) => filter !== selection),
+        ...(entities.size
+          ? [
+              {
+                type: "value" as const,
+                field: entityField,
+                values: [...entities],
+              },
+            ]
+          : []),
       ],
-      selectedCell: cell.id,
+      selectedCell: !entities.size
+        ? undefined
+        : picked.length === 1
+          ? picked[0]
+          : picked,
     });
   };
 
@@ -256,12 +274,14 @@ export function Retention({
   const headerText = (index: number) =>
     cellWidth >= 58 ? `${periodName} ${index}` : String(index);
 
+  const tabStop = [...selectedIds][0] ?? cohorts[0]!.cells[0]!.id;
+
   const cellAt = (cohort: RetentionCohort, cell: RetentionCell, y: number) => {
     const x = left + cell.period * cellWidth;
     if (!cell.observed) return null;
-    const isSelected = selectedId === cell.id;
+    const isSelected = selectedIds.has(cell.id);
     const isTraced = traced === cell.id;
-    const dimmed = selectedId !== undefined && !isSelected;
+    const dimmed = selectedIds.size > 0 && !isSelected;
     const label = `${cohortLabel(cohort.start, period, withYear)} cohort, ${periodName} ${cell.period}: ${retentionPercent(cell.rate)}, ${cell.active.toLocaleString()} of ${cohort.size.toLocaleString()}${cell.partial ? ", partial period" : ""}`;
     return (
       <g key={cell.id} opacity={dimmed ? 0.35 : 1}>
@@ -317,9 +337,7 @@ export function Retention({
           strokeWidth={isSelected || isTraced ? 1.5 : 1}
           className="chart-mark cursor-pointer outline-none"
           role="button"
-          tabIndex={
-            cell.id === (selectedId ?? cohorts[0]!.cells[0]!.id) ? 0 : -1
-          }
+          tabIndex={cell.id === tabStop ? 0 : -1}
           aria-pressed={isSelected}
           aria-label={label}
           onPointerEnter={() => setHovered(cell.id)}
@@ -330,7 +348,7 @@ export function Retention({
           onClick={(event) => {
             event.stopPropagation();
             if (event.altKey) inspect(cell.id);
-            else select(cell);
+            else select(cell, pickMode(event));
           }}
           onKeyDown={(event) => {
             const moves: Record<string, [number, number]> = {
@@ -348,7 +366,7 @@ export function Retention({
             } else if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               if (event.altKey) inspect(cell.id);
-              else select(cell);
+              else select(cell, pickMode(event));
             }
           }}
         />

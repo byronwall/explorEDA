@@ -19,7 +19,7 @@ import { useRegionAsset } from "./useRegionAsset";
 import { useZoomDetail } from "./useZoomDetail";
 import { MapLayersControl } from "./MapLayersControl";
 import { downloadMapPng } from "./mapImage";
-import { pickMark } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 
 export function RegionMap({
@@ -138,7 +138,7 @@ export function RegionMap({
     plan.regions.find((region) => region.selected) ??
     plan.regions[0];
   const inspect = (id: string) => api?.inspect(owner, "map-region", id);
-  const select = (region: typeof active) => {
+  const select = (region: typeof active, mode: PickMode) => {
     if (!region) return;
     if (onSettingsChange || !region.rowCount || region.key === undefined)
       inspect(region.id);
@@ -147,7 +147,7 @@ export function RegionMap({
         filters: pickMark(
           settings.filters,
           regionPick(settings, region, facetIds),
-          facetIds ? "only" : "add"
+          facetIds ? mode : "add"
         ),
       });
   };
@@ -285,7 +285,7 @@ export function RegionMap({
                   event.stopPropagation();
                   if (suppressClick.current) return;
                   if (event.altKey) inspect(region.id);
-                  else select(region);
+                  else select(region, pickMode(event));
                 }}
                 onKeyDown={(event) => {
                   if (
@@ -314,7 +314,7 @@ export function RegionMap({
                     event.preventDefault();
                     event.stopPropagation();
                     if (event.altKey) inspect(region.id);
-                    else select(region);
+                    else select(region, pickMode(event));
                   }
                 }}
               />

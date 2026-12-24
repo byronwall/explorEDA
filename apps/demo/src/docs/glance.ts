@@ -21,6 +21,8 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
     needs: "An X field and a Y field. Color and size fields are optional.",
     gestures: [
       ["Drag", "Select a rectangle on both axes"],
+      ["Click", "Select one point"],
+      ["Shift-click", "Add another point"],
       ["Alt-click", "Trace a point to its source values"],
     ],
   },
@@ -32,6 +34,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
     gestures: [
       ["Click", "Select a category"],
       ["Drag", "Select a range of bins"],
+      ["Shift-click a bin", "Stretch the range to that bin"],
       ["Alt-click", "Inspect how a bar was computed"],
     ],
   },
@@ -74,6 +77,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
     needs: "Two category fields. A measure is optional.",
     gestures: [
       ["Click", "Select a cell or a label"],
+      ["Shift-click", "Add a row and column to the selection"],
       ["Alt-click", "Inspect a cell"],
     ],
   },
@@ -89,14 +93,18 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
     useFor: "Seeing how a total divides through nested categories.",
     needs: "One to six category fields. A measure to sum is optional.",
     gestures: [
-      ["Click", "Select a branch"],
+      ["Click", "Select a branch, or add one beside it"],
+      ["Shift-click", "Add a branch under another parent"],
       ["Double-click", "Zoom into a branch"],
     ],
   },
   sankey: {
     useFor: "Following rows through a sequence of categories.",
     needs: "Category fields as stages, in order. A measure is optional.",
-    gestures: [["Click", "Select a value or a flow"]],
+    gestures: [
+      ["Click", "Select a value or a flow"],
+      ["Shift-click a flow", "Add it to the selection"],
+    ],
   },
   "parallel-coordinates": {
     useFor: "Comparing many numeric fields at once, one line per row.",
@@ -175,7 +183,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
       "Two to twelve fields. A value is missing when it is blank, null, or a null token.",
     gestures: [
       ["Click a pattern", "Select the rows with exactly those fields missing"],
-      ["Shift-click", "Add or remove a pattern from the selection"],
+      ["Click another", "Add it to the selection"],
       ["Alt-click", "Trace a pattern to its rows and raw values"],
     ],
   },
@@ -187,6 +195,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
     gestures: [
       ["Drag across time", "Keep every row that overlaps that window"],
       ["Click a bar", "Select its row"],
+      ["Shift-click", "Add another bar"],
       ["Alt-click", "Trace a bar to its start, end, and the window"],
     ],
   },
@@ -197,6 +206,7 @@ export const GLANCES: Readonly<Record<string, Glance>> = {
       "An event log: an entity field and a time field. An event field is optional, to choose the entry event and what counts as active.",
     gestures: [
       ["Click a cell", "Select every event of the entities active in it"],
+      ["Shift-click", "Add the entities of another cell"],
       ["Alt-click", "Trace a cell to its cohort, rate, and counted events"],
     ],
   },
