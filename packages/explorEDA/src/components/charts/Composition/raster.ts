@@ -481,7 +481,11 @@ const shown = new Map<string, RasterNode>();
 /** Shows a layer in an SVG image. Returns what removes the picture again. */
 export function showRaster(image: SVGImageElement, node: RasterNode) {
   const pixels = rasterPixels(node);
-  if (!pixels) return undefined;
+  if (!pixels) {
+    // The last picture would stay on screen after a filter leaves no points.
+    image.removeAttribute("href");
+    return undefined;
+  }
   const url = URL.createObjectURL(bitmap(pixels));
   shown.set(url, node);
   image.setAttribute("href", url);

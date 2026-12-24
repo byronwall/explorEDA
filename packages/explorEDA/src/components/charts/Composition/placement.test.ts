@@ -6,7 +6,12 @@ import type { datum } from "@/types/ChartTypes";
 import { labelsAt, updateScale } from "./compositionEdits";
 import type { CompositionDefinition } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
-import { rasterHit, rasterItemByKey, rasterKeyOfRow } from "./raster";
+import {
+  rasterHit,
+  rasterItemByKey,
+  rasterKeyOfRow,
+  showRaster,
+} from "./raster";
 import { resolveComposition, type SceneNode } from "./resolveComposition";
 
 beforeAll(() => registerAllCharts());
@@ -289,6 +294,17 @@ describe("drop lines", () => {
 });
 
 describe("cells and rasters", () => {
+  it("take their picture away when a filter leaves no points", () => {
+    const [raster] = only(draw(body("raster=true"), rows), "raster");
+    const image = new Map([["href", "blob:the-last-picture"]]);
+    const element = {
+      setAttribute: (name: string, value: string) => image.set(name, value),
+      removeAttribute: (name: string) => image.delete(name),
+    } as unknown as SVGImageElement;
+    showRaster(element, { ...raster!, count: 0 });
+    expect(image.has("href")).toBe(false);
+  });
+
   const rows: Rows = [0, 1, 2].flatMap((x) =>
     [0, 1].map((y) => ({ x, y, v: x + y }))
   );
