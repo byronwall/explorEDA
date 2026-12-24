@@ -1,5 +1,5 @@
-import isEqual from "react-fast-compare";
 import { chartRegistry, getChartDefinition } from "@/charts/registry";
+import { pickMark, type PickMode } from "@/lib/pick";
 import {
   useDataLayer,
   useDataLayerSnapshot,
@@ -58,11 +58,20 @@ export function useFieldFilter(chart?: ChartSettings) {
     addChart({ ...created, filters: next });
   };
 
-  /** Set a field's filter, or clear it when the same filter is set again. */
-  const toggleFilter = (field: string, spec: FieldFilterSpec) => {
-    const filter = { ...spec, field };
-    const same = filters.some((item) => isEqual(item, filter));
-    setFilter(field, same ? undefined : spec);
+  /**
+   * Set a field's filter, or clear it when the same filter is set again.
+   * With `add`, the filter's values join the field's values.
+   */
+  const toggleFilter = (
+    field: string,
+    spec: FieldFilterSpec,
+    mode: PickMode = "only"
+  ) => {
+    const own = filters.filter(
+      (item) => item.field === field && item.type !== "text"
+    );
+    const [next] = pickMark(own, [{ ...spec, field } as Filter], mode);
+    setFilter(field, next);
   };
 
   return {

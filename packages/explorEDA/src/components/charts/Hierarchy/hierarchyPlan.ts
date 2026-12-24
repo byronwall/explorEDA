@@ -2,6 +2,7 @@ import { applyFilter } from "@/hooks/applyFilter";
 import type { AggregateContributor } from "@/lib/aggregates";
 import { categoryKey, categoryLabel, categoryValue } from "@/lib/categories";
 import { defaultCategoricalColors, makeColorScale } from "@/lib/colorScaleMath";
+import { pickMark, sameFilter } from "@/lib/pick";
 import type { ThemeColors } from "@/lib/themePalettes";
 import {
   isMissingValue,
@@ -441,11 +442,6 @@ function isNodeSelected(
   });
 }
 
-/** The filters with every level filter removed; other fields stay. */
-function withoutLevels(filters: Filter[], levels: string[]) {
-  return filters.filter((filter) => !levels.includes(filter.field));
-}
-
 /** One value filter per level down to the node: exactly its branch. */
 function branchFilters(node: HierarchyNode, levels: string[]): Filter[] {
   return valuesByLevel(node).map((values, index) => ({
@@ -455,24 +451,22 @@ function branchFilters(node: HierarchyNode, levels: string[]): Filter[] {
   }));
 }
 
-const sameSet = (a: datum[], b: datum[]) =>
-  a.length === b.length &&
-  a.every((value) => b.some((item) => sameKey(item, value)));
-
-/** True when the filters select exactly this node's branch and nothing else. */
-function isExactBranch(
+/**
+ * True when the filters hold this node's parent alone, so the pick is the
+ * node's siblings.
+ */
+function picksSiblings(
   filters: Filter[],
   node: HierarchyNode,
   levels: string[]
 ) {
-  const levelFilters = filters.filter((filter) =>
-    levels.includes(filter.field)
-  );
+  const branch = branchFilters(node, levels);
   return (
-    levelFilters.length === node.path.length &&
-    valuesByLevel(node).every((values, index) => {
-      const filter = levelFilter(filters, levels[index]!);
-      return filter !== undefined && sameSet(filter.values, values);
+    filters.filter((filter) => levels.includes(filter.field)).length ===
+      branch.length &&
+    branch.slice(0, -1).every((filter) => {
+      const own = levelFilter(filters, filter.field);
+      return own !== undefined && sameFilter(own, filter);
     })
   );
 }
@@ -482,9 +476,9 @@ export type ToggleResult =
   | { ok: false; reason: string };
 
 /**
- * Selects a node's branch, or clears it when it is already the selection.
- * With `add`, toggles the node among selected siblings under the same parent;
- * a node elsewhere is refused, since independent level filters would also
+ * Picks a node's branch, or takes it out when it is picked. A sibling of the
+ * picked nodes joins them, and any other node replaces them. With `add`, a
+ * node elsewhere is refused, since independent level filters would also
  * select the pairs in between.
  */
 export function toggleBranch(
@@ -493,59 +487,32 @@ export function toggleBranch(
   levels: string[],
   add = false
 ): ToggleResult {
-  const rest = withoutLevels(filters, levels);
-  const hasLevelFilter = filters.some((filter) =>
-    levels.includes(filter.field)
-  );
-  if (add && hasLevelFilter) {
-    const depth = node.path.length;
-    const parentPath = node.path.slice(0, -1);
-    const deeper = filters.some(
-      (filter) => levels.indexOf(filter.field) >= depth
-    );
-    const sameParent =
-      !deeper &&
-      parentPath.every((value, index) =>
+  const siblings = picksSiblings(filters, node, levels);
+  const parent = node.path.length - 1;
+  const inParent =
+    !filters.some((filter) => levels.indexOf(filter.field) >= parent) &&
+    node.path
+      .slice(0, -1)
+      .every((value, index) =>
         isOnly(levelFilter(filters, levels[index]!), value)
       );
-    const current = levelFilter(filters, levels[depth - 1]!);
-    if (!sameParent) {
-      return {
-        ok: false,
-        reason: "Shift-click adds values under the same parent only.",
-      };
-    }
-    if (!current) {
-      // The parent is selected; start a selection among its children.
-      return { ok: true, filters: [...rest, ...branchFilters(node, levels)] };
-    }
-    const inCurrent = (value: datum) =>
-      current.values.some((item) => sameKey(item, value));
-    const has = node.members.every(inCurrent);
-    const values = has
-      ? current.values.filter(
-          (value) => !node.members.some((member) => sameKey(member, value))
-        )
-      : [
-          ...current.values,
-          ...node.members.filter((value) => !inCurrent(value)),
-        ];
-    if (!values.length) {
-      // Removing the last sibling leaves the parent selected.
-      return {
-        ok: true,
-        filters: filters.filter((filter) => filter !== current),
-      };
-    }
+  if (
+    add &&
+    !siblings &&
+    !inParent &&
+    filters.some((filter) => levels.includes(filter.field))
+  )
     return {
-      ok: true,
-      filters: filters.map((filter) =>
-        filter === current ? { ...current, values } : filter
-      ),
+      ok: false,
+      reason: "Shift-click adds values under the same parent only.",
     };
-  }
-  if (isExactBranch(filters, node, levels)) {
-    return { ok: true, filters: rest };
-  }
-  return { ok: true, filters: [...rest, ...branchFilters(node, levels)] };
+  return {
+    ok: true,
+    filters: pickMark(
+      filters,
+      branchFilters(node, levels),
+      siblings ? "add" : "only",
+      levels
+    ),
+  };
 }

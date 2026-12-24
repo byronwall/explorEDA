@@ -215,14 +215,15 @@ export function planRegionMap(
 }
 export type RegionMapPlan = ReturnType<typeof planRegionMap>;
 export type MapRegion = RegionMapPlan["regions"][number];
-export function regionFilters(
+/**
+ * What a region stands for: its rows' own spellings of the key. In a facet
+ * panel it is also that panel's rows.
+ */
+export function regionPick(
   settings: MapSettings,
   region: MapRegion,
   facetIds?: number[]
 ): Filter[] {
-  if (!region.sourceIds.length || region.key === undefined)
-    return settings.filters;
-  if (region.selected) return [];
   return [
     { type: "value", field: settings.regionField!, values: region.keys },
     ...(facetIds

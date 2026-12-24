@@ -1,5 +1,6 @@
 import { useChartImageActions } from "../export/chartImageContext";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
@@ -393,25 +394,16 @@ export function CompositionChart({
   };
 
   /** Adds a repeat to this composition's value filter, or takes it out. */
-  const toggleRepeatFilter = (field: string, key: string) => {
-    const value = filterValue(key, rows.column(field));
-    const current = settings.filters.find(
-      (item): item is ValueFilter =>
-        item.type === "value" && item.field === field
-    );
-    const values = current?.values ?? [];
-    const nextValues = values.includes(value)
-      ? values.filter((item) => item !== value)
-      : [...values, value];
+  const toggleRepeatFilter = (field: string, key: string) =>
     updateChart(settings.id, {
-      filters: [
-        ...settings.filters.filter((item) => item !== current),
-        ...(nextValues.length
-          ? [{ type: "value" as const, field, values: nextValues }]
-          : []),
-      ],
+      filters: pickMark(settings.filters, [
+        {
+          type: "value",
+          field,
+          values: [filterValue(key, rows.column(field))],
+        },
+      ]),
     });
-  };
 
   // Right-click: a menu of what is under the pointer and where to edit it.
   // The keyboard's menu key lands at (0, 0), so it opens by the selection.

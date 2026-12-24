@@ -1,6 +1,7 @@
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
+import { pickMark } from "@/lib/pick";
 import {
   useCallback,
   useEffect,
@@ -46,7 +47,6 @@ import {
   planMatrixLayout,
   planMatrixSelection,
   replaceSelection,
-  sameSelection,
   withSelectedBars,
   STRIP_SIZE,
   type MatrixBar,
@@ -302,14 +302,18 @@ export function ScatterMatrix({
       : -1;
   const tracedCell = traced?.kind === "matrix-cell" ? traced.id : undefined;
 
-  const setFilters = useCallback(
-    (next: Filter[]) => {
+  const apply = useCallback(
+    (filters: Filter[]) => {
       cancelAnimationFrame(frame.current);
       performance.clearMarks(UPDATE_MARK);
       performance.mark(UPDATE_MARK);
-      updateChart(settings.id, { filters: replaceSelection(settings, next) });
+      updateChart(settings.id, { filters });
     },
-    [settings, updateChart]
+    [settings.id, updateChart]
+  );
+  const setFilters = useCallback(
+    (next: Filter[]) => apply(replaceSelection(settings, next)),
+    [settings, apply]
   );
   // While dragging, update at most once per frame: linked charts follow
   // live on smaller data, and the matrix previews alone on larger data.
@@ -510,24 +514,22 @@ export function ScatterMatrix({
     }
     // A click selects the mark under it, or clears the selection on empty space.
     const [x, y] = drag.start;
-    if (cell.kind === "points") {
-      const index = nearestRow(plan, cell, x, y);
-      if (index !== undefined) {
-        const id = plan.liveIds[index]!;
-        const only = settings.filters.find((filter) => filter.field === "__ID");
-        setFilters(
-          only?.type === "value" &&
-            only.values.length === 1 &&
-            only.values[0] === id
-            ? []
-            : [{ type: "value", field: "__ID", values: [id] }]
-        );
-        return;
-      }
-    }
-    const mark = markFilters(plan, cell, x, y);
+    const index =
+      cell.kind === "points" ? nearestRow(plan, cell, x, y) : undefined;
+    const mark: Filter[] | undefined =
+      index === undefined
+        ? markFilters(plan, cell, x, y)
+        : [{ type: "value", field: "__ID", values: [plan.liveIds[index]!] }];
     if (mark) {
-      setFilters(sameSelection(settings.filters, mark) ? [] : mark);
+      // A box or a category bar is one value, so a second one joins it.
+      const oneValue =
+        index === undefined && mark.length === 1 && mark[0]!.type === "value";
+      apply(
+        pickMark(settings.filters, mark, oneValue ? "add" : "only", [
+          ...settings.fields,
+          "__ID",
+        ])
+      );
       return;
     }
     setFilters([]);

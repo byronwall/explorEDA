@@ -1,5 +1,6 @@
 import { ActionTooltip } from "@/components/ui/tooltip";
-import { categoryEqual, categoryIncludes, categoryKey } from "@/lib/categories";
+import { categoryEqual, categoryKey } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import { planHeatScale, type HeatScale } from "../heatScale";
 import {
   aggregationUnits,
@@ -182,7 +183,15 @@ export function PivotTable({
     const live = pivotOf(inFacet(allLiveIds));
     const shadeAll = !fitted && settings.shadeCells !== false;
     return [live, shadeAll ? pivotOf(inFacet(everyId)) : undefined] as const;
-  }, [facetIds, allLiveIds, everyId, fitted, settings, getColumnData, fieldTypes]);
+  }, [
+    facetIds,
+    allLiveIds,
+    everyId,
+    fitted,
+    settings,
+    getColumnData,
+    fieldTypes,
+  ]);
 
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
@@ -194,40 +203,22 @@ export function PivotTable({
     setContributorPage(0);
   }, [selectedCell]);
 
-  const handleFilterClick = useCallback(
-    (field: string, value: datum) => {
-      const currentFilters = settings.filters || [];
-      const existingFilterIndex = currentFilters.findIndex(
-        (f): f is ValueFilter =>
-          f.type === "value" &&
-          f.field === field &&
-          categoryIncludes(f.values, value)
-      );
-
-      let newFilters: Filter[];
-      if (existingFilterIndex >= 0) {
-        // Remove the filter if it exists
-        newFilters = [
-          ...currentFilters.slice(0, existingFilterIndex),
-          ...currentFilters.slice(existingFilterIndex + 1),
-        ];
-      } else {
-        // Add new filter
-        const newFilter: ValueFilter = {
-          type: "value",
-          field,
-          values: [value],
-        };
-        newFilters = [...currentFilters, newFilter];
-      }
-
-      updateChart(settings.id, {
-        ...settings,
-        filters: newFilters,
-      });
-    },
-    [settings, updateChart]
-  );
+  const handleFilterClick = (field: string, value: datum) => {
+    // Older saves hold one filter for each value; this chart reads them as
+    // alternatives, so they join into one before the pick.
+    const values = (settings.filters ?? []).flatMap((filter) =>
+      filter.type === "value" && filter.field === field ? filter.values : []
+    );
+    const others = (settings.filters ?? []).filter(
+      (filter) => filter.type !== "value" || filter.field !== field
+    );
+    updateChart(settings.id, {
+      filters: pickMark(
+        values.length ? [...others, { type: "value", field, values }] : others,
+        [{ type: "value", field, values: [value] }]
+      ),
+    });
+  };
 
   const isValueFiltered = useCallback(
     (field: string, value: datum) => {

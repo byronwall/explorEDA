@@ -25,6 +25,7 @@ import {
 import { planChartMargin } from "../Axis/axisPlan";
 import { numericScale, numericScaleType } from "../Axis/numericScale";
 import { useColorScales } from "@/hooks/useColorScales";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { BaseChartProps } from "@/types/ChartTypes";
 import { Filter, datum } from "@/types/FilterTypes";
@@ -46,7 +47,6 @@ import {
   calculateBoxPlotStats,
   calculateKernelDensity,
   MIN_VIOLIN_BANDWIDTH,
-  selectBoxGroup,
 } from "./boxPlotCalculations";
 import { ChartMessage } from "../ChartMessage";
 import { BoxPlotSettings } from "./definition";
@@ -433,21 +433,14 @@ export function BoxPlot({
       ? activeFilter.values
       : [];
 
-  const handleBoxClick = useCallback(
-    // Each click adds or removes a group, like the bars of a bar chart.
-    (group: datum) => {
-      if (!settings.colorField) return;
-      updateChart(settings.id, {
-        filters: selectBoxGroup(
-          settings.filters,
-          settings.colorField,
-          group,
-          true
-        ),
-      });
-    },
-    [settings.colorField, settings.filters, settings.id, updateChart]
-  );
+  const handleBoxClick = (group: datum) => {
+    if (!settings.colorField) return;
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, [
+        { type: "value", field: settings.colorField, values: [group] },
+      ]),
+    });
+  };
 
   // An empty axis would show no ticks and no reason.
   if (!hasNumbers) {

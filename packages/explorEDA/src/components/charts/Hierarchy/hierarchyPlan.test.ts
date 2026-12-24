@@ -222,24 +222,26 @@ describe("toggleBranch", () => {
 
   it("adds and removes siblings under the same parent", () => {
     const home = toggle([], node("North", "Home"));
-    const both = toggle(home, node("North", "Office"), true);
+    const both = toggle(home, node("North", "Office"));
     expect(both).toEqual([
       { type: "value", field: "region", values: ["North"] },
       { type: "value", field: "category", values: ["Home", "Office"] },
     ]);
-    expect(toggle(both, node("North", "Office"), true)).toEqual(home);
-    // Removing the last sibling leaves the parent selected.
-    expect(toggle(home, node("North", "Home"), true)).toEqual([
-      { type: "value", field: "region", values: ["North"] },
-    ]);
-    const regions = toggle(toggle([], node("North")), node("South"), true);
+    expect(toggle(both, node("North", "Office"))).toEqual(home);
+    const regions = toggle(toggle([], node("North")), node("South"));
     expect(regions).toEqual([
       { type: "value", field: "region", values: ["North", "South"] },
     ]);
     // From a selected parent, a child narrows the selection.
-    expect(
-      toggle(toggle([], node("North")), node("North", "Home"), true)
-    ).toEqual(home);
+    expect(toggle(toggle([], node("North")), node("North", "Home"))).toEqual(
+      home
+    );
+    // A node under another parent replaces it: levels filter on their own, so
+    // adding it would also pick the pairs in between.
+    expect(toggle(both, node("South", "Office"))).toEqual([
+      { type: "value", field: "region", values: ["South"] },
+      { type: "value", field: "category", values: ["Office"] },
+    ]);
   });
 
   it("refuses a sibling under a different parent", () => {

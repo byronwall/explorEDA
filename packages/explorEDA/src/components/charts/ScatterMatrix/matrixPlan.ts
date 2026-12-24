@@ -1024,15 +1024,3 @@ export function markFilters(
   }
   return undefined;
 }
-
-/** True when the matrix already holds exactly these filters on their fields. */
-export function sameSelection(current: Filter[], next: Filter[]) {
-  const fields = new Set(next.map((filter) => filter.field));
-  const held = current.filter((filter) => fields.has(filter.field));
-  return (
-    held.length === next.length &&
-    next.every((filter) =>
-      held.some((item) => JSON.stringify(item) === JSON.stringify(filter))
-    )
-  );
-}

@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { categoryKey, categoryValue } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
@@ -182,14 +183,12 @@ export function Funnel({
   );
   const isSelected = (step: FunnelStep) => selectedKeys.has(step.key);
   const hasSelection = Boolean(selection);
-  const select = (step: FunnelStep) => {
-    const rest = settings.filters.filter((filter) => filter !== selection);
+  const select = (step: FunnelStep) =>
     updateChart(settings.id, {
-      filters: isSelected(step)
-        ? rest
-        : [...rest, { type: "value", field, values: [step.value] }],
+      filters: pickMark(settings.filters, [
+        { type: "value", field, values: [step.value] },
+      ]),
     });
-  };
 
   const top = 6;
   const bottom = 6;

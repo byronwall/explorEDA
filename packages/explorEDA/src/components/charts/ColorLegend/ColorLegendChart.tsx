@@ -1,13 +1,8 @@
-import {
-  categoryEqual,
-  categoryIncludes,
-  categoryKey,
-  categoryLabel,
-  categoryValue,
-} from "@/lib/categories";
+import { categoryKey, categoryLabel, categoryValue } from "@/lib/categories";
 import { hasFieldDisplayFormat } from "@/lib/fieldSettings";
 import { useEffect, useMemo } from "react";
 import { useColorScales } from "@/hooks/useColorScales";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { BaseChartProps } from "@/types/ChartTypes";
 import { ValueFilter } from "@/types/FilterTypes";
@@ -153,17 +148,12 @@ export function ColorLegendChart({
               }
               onToggle={
                 selections
-                  ? (value) => {
-                      const values = categoryIncludes(selected, value)
-                        ? selected.filter((item) => !categoryEqual(item, value))
-                        : [...selected, value];
-                      const filters = settings.filters.filter(
-                        (filter) => filter.field !== field
-                      );
-                      if (values.length)
-                        filters.push({ type: "value", field, values });
-                      updateChart(settings.id, { filters });
-                    }
+                  ? (value) =>
+                      updateChart(settings.id, {
+                        filters: pickMark(settings.filters, [
+                          { type: "value", field, values: [value] },
+                        ]),
+                      })
                   : undefined
               }
             />

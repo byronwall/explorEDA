@@ -82,6 +82,23 @@ describe("pickMark", () => {
     ]);
   });
 
+  it("adds and removes missing-value patterns, whatever their field order", () => {
+    const pattern = (...patterns: string[][]): Filter => ({
+      type: "missingness-pattern",
+      field: "__ID",
+      patterns,
+    });
+    const both = pickMark([pattern(["a", "b"])], [pattern([])]);
+    expect(both).toEqual([pattern(["a", "b"], [])]);
+    expect(pickMark(both, [pattern(["b", "a"])])).toEqual([pattern([])]);
+    expect(
+      pickMark(
+        [{ type: "missingness-inputs", field: "__ID", side: "admitted" }],
+        [pattern([])]
+      )
+    ).toEqual([pattern([])]);
+  });
+
   it("keeps 1 and its text apart, and treats missing values as one", () => {
     expect(pickMark([value("size", 1)], [value("size", "1")])).toEqual([
       value("size", 1, "1"),

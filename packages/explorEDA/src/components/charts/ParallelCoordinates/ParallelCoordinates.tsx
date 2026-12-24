@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChartMessage } from "../ChartMessage";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { categoryKey, categoryValue } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import { ArrowDownUp, X } from "lucide-react";
@@ -32,7 +33,6 @@ import {
   findNearestLine,
   moveAxis,
   planParallelCoordinates,
-  toggleAxisCategory,
   withAxisFilter,
   type ParallelAxis,
   type ParallelAxisKind,
@@ -779,14 +779,15 @@ export function ParallelCoordinates({
                           data-on-line={onLine || undefined}
                           transform={`translate(${axis.index === plan.axes.length - 1 ? -pill - 6 : 6},${category.center})`}
                           onPointerEnter={() => setHovered(null)}
-                          onClick={(event) =>
+                          onClick={() =>
                             updateChart(settings.id, {
-                              filters: toggleAxisCategory(
-                                settings.filters,
-                                axis,
-                                category,
-                                event.shiftKey || event.metaKey || event.ctrlKey
-                              ),
+                              filters: pickMark(settings.filters, [
+                                {
+                                  type: "value",
+                                  field: axis.field,
+                                  values: [category.value],
+                                },
+                              ]),
                             })
                           }
                         >

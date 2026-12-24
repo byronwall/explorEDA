@@ -1,7 +1,7 @@
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
 import { useAxisTypography } from "../chartTypography";
-import { categoryEqual, categoryIncludes } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import type { datum } from "@/types/ChartTypes";
 import { useColorScales } from "@/hooks/useColorScales";
 import { useDataLayer } from "@/providers/DataLayerProvider";
@@ -321,26 +321,12 @@ function SingleBarChart({
     (f): f is ValueFilter => f.type === "value" && f.field === selectField
   );
 
-  const toggleCategory = useCallback(
-    (label: datum) => {
-      const filterValues = valueFilter?.values ?? [];
-      const newValues = categoryIncludes(filterValues, label)
-        ? filterValues.filter((f) => !categoryEqual(f, label))
-        : [...filterValues, label];
-      const newFilters = settings.filters.filter(
-        (f) => f.type !== "value" || f.field !== selectField
-      );
-      if (newValues.length > 0) {
-        newFilters.push({
-          type: "value",
-          field: selectField,
-          values: newValues,
-        });
-      }
-      updateChart(settings.id, { filters: newFilters });
-    },
-    [settings.id, selectField, settings.filters, updateChart, valueFilter]
-  );
+  const toggleCategory = (value: datum) =>
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, [
+        { type: "value", field: selectField, values: [value] },
+      ]),
+    });
 
   const handleBrushChange = useCallback(
     (extent: [[number, number], [number, number]] | null) => {

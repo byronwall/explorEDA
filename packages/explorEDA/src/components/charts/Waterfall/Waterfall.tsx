@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from "react";
 import { scaleBand } from "d3-scale";
 import { applyFilter } from "@/hooks/applyFilter";
-import { categoryEqual, categoryIncludes } from "@/lib/categories";
+import { categoryIncludes } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import {
   convertFieldValue,
   formatFieldValue as formatValue,
@@ -239,30 +240,14 @@ export function Waterfall({
   };
   const hasSelection = settings.filters.length > 0;
 
-  const setStepValues = (values: datum[]) => {
-    const filters = settings.filters.filter(
-      (filter) => filter.type !== "value" || filter.field !== settings.field
-    );
-    if (values.length) {
-      filters.push({ type: "value", field: settings.field, values });
-    }
-    updateChart(settings.id, { filters });
-  };
   const select = (bar: WaterfallBar) => {
-    if (bar.kind === "step") {
-      setStepValues(
-        categoryIncludes(selectedValues, bar.value)
-          ? selectedValues.filter((value) => !categoryEqual(value, bar.value))
-          : [...selectedValues, bar.value]
-      );
-      return;
-    }
-    if (bar.kind === "subtotal") {
-      const members = bar.members ?? [];
-      const rest = selectedValues.filter(
-        (value) => !members.some((member) => categoryEqual(value, member))
-      );
-      setStepValues(isSelected(bar) ? rest : [...rest, ...members]);
+    if (bar.kind === "step" || bar.kind === "subtotal") {
+      const values = bar.kind === "step" ? [bar.value] : (bar.members ?? []);
+      updateChart(settings.id, {
+        filters: pickMark(settings.filters, [
+          { type: "value", field: settings.field, values },
+        ]),
+      });
       return;
     }
     // A running total's start is a constant with no rows, and its end

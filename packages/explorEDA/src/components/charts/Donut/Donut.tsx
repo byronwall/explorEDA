@@ -2,16 +2,12 @@ import { useId, useMemo, useState } from "react";
 import { arc as shapeArc, pie as shapePie } from "d3-shape";
 import { useColorScales } from "@/hooks/useColorScales";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
-import {
-  categoryEqual,
-  categoryIncludes,
-  categoryKey,
-  categoryValue,
-} from "@/lib/categories";
+import { categoryIncludes, categoryKey, categoryValue } from "@/lib/categories";
 import {
   convertFieldValue,
   formatFieldValue as formatValue,
 } from "@/lib/fieldSettings";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { ValueFilter } from "@/types/FilterTypes";
@@ -175,19 +171,12 @@ export function Donut({
     memberValues(slice).every((value) =>
       categoryIncludes(selectedValues, value)
     );
-  const select = (slice: DonutSlice) => {
-    const members = memberValues(slice);
-    const rest = selectedValues.filter(
-      (value) => !members.some((member) => categoryEqual(value, member))
-    );
-    const values = isSelected(slice) ? rest : [...rest, ...members];
-    const filters = settings.filters.filter(
-      (filter) => filter.type !== "value" || filter.field !== settings.field
-    );
-    if (values.length)
-      filters.push({ type: "value", field: settings.field, values });
-    updateChart(settings.id, { filters });
-  };
+  const select = (slice: DonutSlice) =>
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, [
+        { type: "value", field: settings.field, values: memberValues(slice) },
+      ]),
+    });
   const clear = () => {
     if (settings.filters.length) updateChart(settings.id, { filters: [] });
   };

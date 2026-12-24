@@ -1,10 +1,10 @@
 import {
-  categoryEqual,
   categoryIncludes,
   categoryKey,
   categoryLabel,
   categoryValue,
 } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import { IdType, useDataLayer } from "@/providers/DataLayerProvider";
 import { ChartSettings, datum } from "@/types/ChartTypes";
 import { Filter } from "@/types/FilterTypes";
@@ -133,20 +133,12 @@ export function FacetContainer({
     });
   }, [allFacetData, settings.facet?.visibleFacetIds]);
 
-  const toggleFacetValue = (field: string, value: datum) => {
-    const current = settings.filters.find(
-      (filter): filter is Filter & { type: "value" } =>
-        filter.type === "value" && filter.field === field
-    );
-    const values = current?.values ?? [];
-    const nextValues = categoryIncludes(values, value)
-      ? values.filter((item) => !categoryEqual(item, value))
-      : [...values, categoryValue(value)];
-    const filters = settings.filters.filter((filter) => filter.field !== field);
-    if (nextValues.length)
-      filters.push({ type: "value", field, values: nextValues });
-    updateChart(settings.id, { filters });
-  };
+  const toggleFacetValue = (field: string, value: datum) =>
+    updateChart(settings.id, {
+      filters: pickMark(settings.filters, [
+        { type: "value", field, values: [categoryValue(value)] },
+      ]),
+    });
 
   const isFacetFiltered = (field: string, value: datum) => {
     const filter = settings.filters.find(

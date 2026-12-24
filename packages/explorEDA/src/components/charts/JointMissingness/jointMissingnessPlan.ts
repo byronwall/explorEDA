@@ -107,21 +107,6 @@ export function patternMatcher(
   return (id) => keys.has(patternKey(missing(id)));
 }
 
-/** Adds or removes a pattern, keeping the saved order stable. */
-export function togglePattern(
-  patterns: readonly string[][],
-  missing: readonly string[],
-  add: boolean
-): string[][] {
-  const key = patternKey(missing);
-  const has = patterns.some((pattern) => patternKey(pattern) === key);
-  if (!add)
-    return has && patterns.length === 1 ? [] : [canonicalPattern(missing)];
-  return has
-    ? patterns.filter((pattern) => patternKey(pattern) !== key)
-    : [...patterns, canonicalPattern(missing)];
-}
-
 /**
  * Fields for a new chart: those with any missing values, most missing
  * first, up to the field limit. Fewer than two fills from the rest in order.
