@@ -102,11 +102,10 @@ function profileRows<T extends DatumObject>(
   rawData: T[],
   fieldSettings: FieldSettingsMap,
   fieldTypes: Record<string, DeclaredFieldType> | undefined,
-  fieldNames: Iterable<string>,
-  lazy = false
+  fieldNames: Iterable<string>
 ): { runtimeData: T[]; fieldProfiles: FieldProfile[] } {
   const overrides = typeOverrides(fieldSettings, fieldTypes);
-  const rawProfiles = buildFieldProfiles(rawData, overrides, fieldNames, lazy);
+  const rawProfiles = buildFieldProfiles(rawData, overrides, fieldNames);
   const converted = new Set(
     Object.keys(fieldSettings).filter((field) =>
       convertsValues(fieldSettings[field])
@@ -355,12 +354,6 @@ interface DataLayerProps<T extends DatumObject> {
    * `filters` a chart writes. Standalone charts show hover only.
    */
   selections?: boolean;
-  /**
-   * Profiles each field the first time something reads it, not when rows
-   * arrive. A standalone chart reads a few fields of many, so the rest
-   * cost nothing.
-   */
-  lazyProfiles?: boolean;
   /**
    * The settings as the workspace holds them once `savedData` is applied,
    * at mount and after each restore. Edits reported to `onStateChange`
@@ -614,8 +607,7 @@ const getInitialStoreState = <T extends DatumObject>(
     rawData,
     fieldSettings,
     fieldTypes,
-    fieldNames,
-    initProps?.lazyProfiles
+    fieldNames
   );
   const {
     data: initData,
@@ -759,7 +751,6 @@ const createDataLayerStore = <T extends DatumObject>(
       ...initialState,
       localSelections: initProps?.localSelections ?? false,
       selections: initProps?.selections ?? true,
-      lazyProfiles: initProps?.lazyProfiles ?? false,
       liveItems: {},
       filterReset: 0,
       stateChangeHolds: 0,
@@ -789,8 +780,7 @@ const createDataLayerStore = <T extends DatumObject>(
           rawData,
           {},
           get().fieldTypes,
-          fieldNames,
-          get().lazyProfiles
+          fieldNames
         );
         // Get fresh crossfilter and data with IDs
         const {
@@ -893,8 +883,7 @@ const createDataLayerStore = <T extends DatumObject>(
           get().rawData,
           nextFieldSettingsMap,
           get().fieldTypes,
-          get().fieldNames ?? [],
-          get().lazyProfiles
+          get().fieldNames ?? []
         );
         const nextData = initializeData(runtimeRows);
         const nextCrossfilter = new CrossfilterWrapper<T & HasId>(
@@ -1487,8 +1476,7 @@ const createDataLayerStore = <T extends DatumObject>(
           rawData,
           fieldSettings,
           get().fieldTypes,
-          get().fieldNames ?? [],
-          get().lazyProfiles
+          get().fieldNames ?? []
         );
         const next = getDataAndCrossfilterWrapper(
           runtimeData,

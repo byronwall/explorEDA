@@ -3,6 +3,7 @@ import { applyFilter } from "@/hooks/applyFilter";
 import type { datum } from "@/types/ChartTypes";
 import {
   buildFieldProfiles,
+  buildRowsFieldProfile,
   buildValuesProfile,
   missingCountLabel,
   missingRowCount,
@@ -64,26 +65,23 @@ describe("buildFieldProfiles", () => {
     expect(buildFieldProfiles([])).toEqual([]);
   });
 
-  it("gives the same lazy profiles, built only when read", () => {
+  it("reads each profile in full, however it is first used", () => {
     const rows = [
       ...SAMPLE_ROWS,
       { Price: "12.5", Region: " ", Rating: null, Extra: true },
     ] as Array<Record<string, datum>>;
-    const eager = buildFieldProfiles(rows, { Units: "categorical" }, ["None"]);
-    const lazy = buildFieldProfiles(
-      rows,
-      { Units: "categorical" },
-      ["None"],
-      true
-    );
+    const types = { Units: "categorical" } as const;
+    const full = (name: string) =>
+      buildRowsFieldProfile(
+        rows,
+        name,
+        name === "Units" ? types.Units : undefined
+      );
 
-    expect(lazy.map((profile) => profile.name)).toEqual(
-      eager.map((profile) => profile.name)
-    );
-    lazy.forEach((profile, index) => {
-      expect({ ...profile }).toEqual(eager[index]);
-      expect("statistics" in profile).toBe("statistics" in eager[index]!);
-    });
+    for (const profile of buildFieldProfiles(rows, types, ["None"]))
+      expect({ ...profile }).toEqual(full(profile.name));
+    for (const profile of buildFieldProfiles(rows, types, ["None"]))
+      expect("statistics" in profile).toBe("statistics" in full(profile.name));
   });
 
   it("measures numeric values the way charts read them", () => {

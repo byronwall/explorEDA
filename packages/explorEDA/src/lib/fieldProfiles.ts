@@ -144,17 +144,17 @@ function lazyFieldProfile(name: string, build: () => FieldProfile) {
 }
 
 /**
- * A profile of each field in the rows. With `lazy`, each profile reads its
+ * A profile of each field in the rows. Each profile reads its
  * column only when first used, so fields nothing reads cost no time.
  */
 export function buildFieldProfiles(
   rows: Array<Record<string, datum>>,
   typeOverrides: Record<string, DataType> = {},
-  fieldNames: Iterable<string> = [],
-  lazy = false
+  fieldNames: Iterable<string> = []
 ): FieldProfile[] {
-  return rowFieldNames(rows, fieldNames).map((name) => {
-    const build = () => buildRowsFieldProfile(rows, name, typeOverrides[name]);
-    return lazy ? lazyFieldProfile(name, build) : build();
-  });
+  return rowFieldNames(rows, fieldNames).map((name) =>
+    lazyFieldProfile(name, () =>
+      buildRowsFieldProfile(rows, name, typeOverrides[name])
+    )
+  );
 }

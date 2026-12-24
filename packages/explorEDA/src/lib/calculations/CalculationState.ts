@@ -45,9 +45,11 @@ export class CalculationManager<T extends DatumObject> {
 
   setCalculations(calculations: CalculationDefinition[]): Set<string> {
     const sourceFields = new Set(this.fieldNames);
-    for (const row of this.data) {
-      for (const field in row) sourceFields.add(field);
-    }
+    // Only a calculation's own names and fields are checked against these.
+    if (calculations.length)
+      for (const row of this.data) {
+        for (const field in row) sourceFields.add(field);
+      }
     const names = calculations.map((calc) => calc.resultColumnName);
     for (const name of names) {
       if (!name.trim()) throw new Error("Enter a result column name");
