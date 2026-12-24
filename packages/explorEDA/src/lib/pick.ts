@@ -178,7 +178,17 @@ export function pickMark(
   const picked = pairs.every((pair, index) =>
     sameFilter(pair.own!, joined[index]!)
   );
-  if (!picked) return [...rest, ...(joined as Filter[])];
+  // Two open tails leave a range with no ends, which is no pick at all.
+  if (!picked)
+    return [
+      ...rest,
+      ...(joined as Filter[]).filter(
+        (filter) =>
+          filter.type !== "range" ||
+          filter.min !== undefined ||
+          filter.max !== undefined
+      ),
+    ];
   // A field the mark shares with every other mark keeps its value.
   return [
     ...rest,
@@ -188,7 +198,8 @@ export function pickMark(
 
 /**
  * `pickMark` for a mark of whole records, such as a point or a density bin.
- * A plain click replaces every filter its chart holds, a brush included.
+ * It joins a pick of records. Beside any other filter its chart holds, such
+ * as a brush or a text condition, it replaces them all.
  */
 export const pickRows = (
   filters: readonly Filter[],
@@ -196,8 +207,7 @@ export const pickRows = (
   mode: PickMode
 ) =>
   pickMark(
-    filters,
+    filters.every((filter) => filter.field === "__ID") ? filters : [],
     [{ type: "value", field: "__ID", values: [...ids] }],
-    mode,
-    ["__ID", ...filters.map((filter) => filter.field)]
+    mode
   );

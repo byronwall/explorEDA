@@ -1,8 +1,8 @@
 import { BaseChartSettings, ChartDefinition } from "@/types/ChartTypes";
-import { Filter } from "@/types/FilterTypes";
 import { BoxPlot } from "./BoxPlot";
 import { BoxPlotSettingsPanel } from "./BoxPlotSettingsPanel";
 import { DEFAULT_CHART_SETTINGS } from "@/utils/defaultSettings";
+import type { Filter } from "@/types/FilterTypes";
 import { applyFilter } from "@/hooks/applyFilter";
 import { BoxPlotIcon } from "./BoxPlotIcon";
 
@@ -90,20 +90,10 @@ export const boxPlotDefinition: ChartDefinition<BoxPlotSettings> = {
 
     const dataHash = fieldGetter(settings.colorField);
 
-    const filter = settings.filters.find(
-      (f): f is Filter => f.field === settings.colorField
+    const filters = settings.filters.filter(
+      (filter) => filter.field === settings.colorField
     );
 
-    return (d) => {
-      const value = dataHash[d];
-
-      if (filter) {
-        if (!applyFilter(value, filter)) {
-          return false;
-        }
-      }
-
-      return true;
-    };
+    return (d) => filters.every((filter) => applyFilter(dataHash[d], filter));
   },
 };

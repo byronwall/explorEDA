@@ -134,15 +134,21 @@ describe("pickMark", () => {
     const tail = [range(4, undefined, { minExclusive: true })];
     expect(keeps(pickMark(first, tail))).toEqual([1, 2, 3, 4, 5]);
     expect(keeps(pickMark(tail, first))).toEqual([1, 2, 3, 4, 5]);
-    expect(keeps(pickMark([range(undefined, 1)], tail))).toEqual([
-      0, 1, 2, 3, 4, 5,
-    ]);
+    // Both open tails cover every row, missing values too, so nothing is picked.
+    expect(pickMark([range(undefined, 1)], tail)).toEqual([]);
   });
 
   it("replaces a brush and every other filter with a clicked record", () => {
     expect(pickRows([range(1, 2), ...home], [7], "only")).toEqual([
       value("__ID", 7),
     ]);
+    const typed: Filter = {
+      type: "text",
+      field: "room",
+      operator: "contains",
+      value: "Atlas",
+    };
+    expect(pickRows([typed], [7], "add")).toEqual([value("__ID", 7)]);
     const two = pickRows([value("__ID", 7)], [9], "add");
     expect(two).toEqual([value("__ID", 7, 9)]);
     expect(pickRows(two, [7], "add")).toEqual([value("__ID", 9)]);

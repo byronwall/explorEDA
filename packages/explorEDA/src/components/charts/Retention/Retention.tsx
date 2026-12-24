@@ -1,7 +1,8 @@
+import { categoryKey } from "@/lib/categories";
 import { pickMode, type PickMode } from "@/lib/pick";
 import { useId, useMemo, useRef, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
-import type { BaseChartProps } from "@/types/ChartTypes";
+import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
 import { ChartReadout } from "../ChartReadout";
 import { HeatLegend } from "../HeatLegend";
@@ -227,33 +228,49 @@ export function Retention({
   const selectedIds = new Set(
     selection ? [settings.selectedCell ?? []].flat() : []
   );
-  // Cells of one cohort share entities, so the pick is kept as cells and its
-  // filter is the entities of all of them.
+  // Cells share entities, so the pick is kept as cells and its filter is the
+  // entities of all of them. Another chart's filter can hide some of a picked
+  // cell's entities, so a second cell changes the saved list and never
+  // rebuilds it from what shows now.
   const select = (cell: RetentionCell, mode: PickMode) => {
-    const ids = new Set(selectedIds);
-    if (mode === "only" && !(ids.size === 1 && ids.has(cell.id))) ids.clear();
-    if (!ids.delete(cell.id)) ids.add(cell.id);
-    const cells = [...ids].flatMap((id) => findCell(id)?.cell ?? []);
-    const entities = new Set(cells.flatMap((item) => [...item.entities]));
-    const picked = cells.map((item) => item.id);
+    const sole = selectedIds.size === 1 && selectedIds.has(cell.id);
+    const add = mode === "add" || sole;
+    const ids = new Set(add ? selectedIds : []);
+    const held = add && selection ? selection.values : [];
+    const own = new Set(cell.entities.map(categoryKey));
+    let values: datum[];
+    if (ids.delete(cell.id)) {
+      const kept = new Set(
+        [...ids].flatMap((id) =>
+          (findCell(id)?.cell.entities ?? []).map(categoryKey)
+        )
+      );
+      values = ids.size
+        ? held.filter((value) => {
+            const key = categoryKey(value);
+            return !own.has(key) || kept.has(key);
+          })
+        : [];
+    } else {
+      if (cell.active) ids.add(cell.id);
+      const has = new Set(held.map(categoryKey));
+      values = [
+        ...held,
+        ...cell.entities.filter((value) => !has.has(categoryKey(value))),
+      ];
+    }
     updateChart(settings.id, {
       filters: [
         ...settings.filters.filter((filter) => filter !== selection),
-        ...(entities.size
-          ? [
-              {
-                type: "value" as const,
-                field: entityField,
-                values: [...entities],
-              },
-            ]
+        ...(values.length
+          ? [{ type: "value" as const, field: entityField, values }]
           : []),
       ],
-      selectedCell: !entities.size
+      selectedCell: !values.length
         ? undefined
-        : picked.length === 1
-          ? picked[0]
-          : picked,
+        : ids.size === 1
+          ? [...ids][0]
+          : [...ids],
     });
   };
 

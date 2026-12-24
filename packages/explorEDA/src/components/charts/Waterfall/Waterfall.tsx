@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { scaleBand } from "d3-scale";
 import { applyFilter } from "@/hooks/applyFilter";
 import { categoryIncludes } from "@/lib/categories";
-import { pickMark, pickMode, type PickMode } from "@/lib/pick";
+import { pickMark, pickMode, sameFilter, type PickMode } from "@/lib/pick";
 import {
   convertFieldValue,
   formatFieldValue as formatValue,
@@ -219,10 +219,26 @@ export function Waterfall({
       filter.type === "value" && filter.field === settings.field
   );
   const selectedValues = valueFilter?.values ?? [];
+  // Both totals can be picked, so a state is picked when the pick covers it.
   const stateSelected = (index: number) => {
     if (running) return false;
     const filters = states[index]?.filters ?? [];
-    return filters.length > 0 && sameFilters(settings.filters, filters);
+    return (
+      filters.length > 0 &&
+      filters.length === settings.filters.length &&
+      filters.every((filter) =>
+        settings.filters.some(
+          (own) =>
+            sameFilter(own, filter) ||
+            (own.type === "value" &&
+              filter.type === "value" &&
+              own.field === filter.field &&
+              filter.values.every((value) =>
+                categoryIncludes(own.values, value)
+              ))
+        )
+      )
+    );
   };
   const isSelected = (bar: WaterfallBar) => {
     switch (bar.kind) {
@@ -257,16 +273,18 @@ export function Waterfall({
       return;
     }
     // A total selects its state's rows, or every row for a state without
-    // conditions.
+    // conditions. Two text conditions can't join, so there it replaces.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
       filters:
-        mode === "add" && filters.length
+        mode === "add" &&
+        filters.length &&
+        filters.every((filter) => filter.type !== "text")
           ? pickMark(settings.filters, filters, mode, [
               ...settings.filters.map((filter) => filter.field),
               ...filters.map((filter) => filter.field),
             ])
-          : isSelected(bar)
+          : sameFilters(settings.filters, filters)
             ? []
             : filters.map((filter) => ({ ...filter })),
     });

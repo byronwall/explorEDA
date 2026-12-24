@@ -134,6 +134,19 @@ describe("Waterfall", () => {
     ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }));
     expect(savedFilters()).toEqual([]);
+    // Shift adds the other state, and both totals read as picked.
+    fireEvent.click(screen.getByRole("button", { name: /^Plan, total/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }), {
+      shiftKey: true,
+    });
+    expect(screen.getByLabelText("Matching IDs")).toHaveTextContent(
+      /^0,1,2,3,4,5,6,7$/
+    );
+    for (const name of [/^Plan, total/, /^Actual, total/])
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
   });
 
   it("traces a step to both states' rows", () => {
