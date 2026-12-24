@@ -83,6 +83,8 @@ function GuideShape({ guide, active }: { guide: AxisGuide; active: boolean }) {
  */
 export interface AxisNames {
   axis: "x" | "y";
+  /** The names' field, on a chart whose axis plan doesn't give it. */
+  field?: string;
   /** Receives the name's value on the scale. */
   onPick: (value: string, mode: PickMode) => void;
   /** Traces the mark. Leave it out on a chart that traces its guides. */
@@ -98,6 +100,8 @@ function nameProps(guide: AxisGuide, names: AxisNames, interactive: boolean) {
   };
   return {
     className: "chart-guide eda-axis-name",
+    pointerEvents: "auto",
+    "data-field": guide.field ?? names.field,
     onClick: act,
     onKeyDown: (event: React.KeyboardEvent) => {
       if (event.key !== "Enter" && event.key !== " ") return;

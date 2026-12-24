@@ -545,6 +545,7 @@ export function BoxPlot({
         onClearPlot={() => updateChart(settings.id, { filters: [] })}
         names={{
           axis: "x",
+          field: settings.colorField,
           onPick: (label) => {
             const item = shown.find(
               ({ group }) => categoryLabel(group) === label

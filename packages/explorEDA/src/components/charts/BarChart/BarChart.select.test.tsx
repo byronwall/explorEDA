@@ -85,6 +85,18 @@ it("selects a grouped bar's group on click and keeps Alt-click for inspection", 
     key: "Enter",
   });
   expect(screen.getByTestId("filters").textContent).toBe("[]");
+
+  // A name on the axis acts as its bar, and carries its field for the panel.
+  const name = document.querySelector(".eda-axis-name")!;
+  expect(name).toHaveAttribute("data-field", "Region");
+  fireEvent.click(name, { altKey: true });
+  expect(screen.getByTestId("filters").textContent).toBe("[]");
+  fireEvent.click(name);
+  expect(screen.getByTestId("filters").textContent).toBe(
+    JSON.stringify([
+      { type: "value", field: "Region", values: [name.textContent] },
+    ])
+  );
 });
 
 it("clears the chart's filters on a click in empty plot space, but not after a drag", () => {

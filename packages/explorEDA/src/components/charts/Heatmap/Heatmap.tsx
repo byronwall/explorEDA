@@ -185,7 +185,11 @@ export function Heatmap({
     axis: "row" | "column",
     category: HeatmapCategory,
     mode: PickMode
-  ) => pick(axisPick(settings, axis, category), mode);
+  ) => {
+    // A name is one value, so another name joins it. A month's name is a range.
+    const mark = axisPick(settings, axis, category);
+    pick(mark, mark.every((filter) => filter.type === "value") ? "add" : mode);
+  };
   const formatLegend = (value: number) =>
     measureField
       ? formatValue(measureField, value, fieldSettings[measureField], {

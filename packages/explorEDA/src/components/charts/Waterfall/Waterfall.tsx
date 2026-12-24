@@ -476,13 +476,14 @@ export function Waterfall({
         xScale={xScale}
         yScale={yScale}
         settings={{ ...settings, margin, xAxisLabel }}
-        axisFields={{ x: measureField, y: settings.field }}
+        axisFields={{ x: measureField }}
         onClearPlot={() => updateChart(settings.id, { filters: [] })}
         names={{
           axis: "y",
-          onPick: (key, mode) => {
+          field: settings.field,
+          onPick: (key) => {
             const bar = bars.find((bar) => bar.key === key);
-            if (bar) select(bar, mode);
+            if (bar) select(bar);
           },
           onInspect: inspect,
           onHover: setHovered,
