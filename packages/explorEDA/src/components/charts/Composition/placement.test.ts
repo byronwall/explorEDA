@@ -3,6 +3,7 @@ import { registerAllCharts } from "@/charts/registerAllCharts";
 import { compileDocument } from "@/lib/dsl/compile";
 import { exportDocument } from "@/lib/dsl/export";
 import type { datum } from "@/types/ChartTypes";
+import { labelsAt, updateScale } from "./compositionEdits";
 import type { CompositionDefinition } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
 import { rasterHit, rasterItemByKey, rasterKeyOfRow } from "./raster";
@@ -211,6 +212,25 @@ describe("paths that change along the way", () => {
     });
     expect(spans[0]).toBeCloseTo(20, 1);
     expect(spans[1]).toBeCloseTo(10, 1);
+  });
+});
+
+describe("labels when their places change", () => {
+  it("keeps each label with its own class or tick", () => {
+    const definition = {
+      scales: [{ kind: "value", id: "v", breaks: [10, 20, 30] }],
+      elements: [
+        { kind: "legend", id: "k", scaleId: "v", labels: ["a", "b", "c", "d"] },
+      ],
+    } as unknown as CompositionDefinition;
+    const after = updateScale(definition, "v", { breaks: [10, 15, 20, 30] });
+    // 10 to 20 split in two, so its label fits neither half.
+    expect(after.elements).toMatchObject([{ labels: ["a", "", "", "c", "d"] }]);
+    expect(labelsAt([1, 2, 3], ["a", "b", "c"], [1, 3, 4])).toEqual([
+      "a",
+      "c",
+      "4",
+    ]);
   });
 });
 

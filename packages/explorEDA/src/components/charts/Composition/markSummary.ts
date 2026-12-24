@@ -32,6 +32,12 @@ export function describeMark(
   const scaleName = (id: string | undefined) =>
     definition.scales.find((scale) => scale.id === id)?.name;
   const parts: string[] = [TYPE_NAMES[mark.type]];
+  const onMap = definition.elements.some(
+    (element) =>
+      element.kind === "unit" &&
+      element.projection !== undefined &&
+      element.marks.includes(mark)
+  );
   switch (mark.type) {
     case "strip": {
       const measure =
@@ -52,6 +58,14 @@ export function describeMark(
       );
       if (mark.seriesField) parts.push(`by ${mark.seriesField}`);
       if (mark.colorField) parts.push(`colored by ${mark.colorField}`);
+      if (mark.type === "point") {
+        if (mark.shape === "cell" && y && !onMap) parts.push("as cells");
+        if (mark.drop) parts.push(`drop lines to the ${mark.drop}`);
+      } else if (mark.close) {
+        const filled = mark.fill || mark.colorField || mark.valueField;
+        parts.push(filled ? "filled closed shape" : "closed shape");
+      } else if (mark.widthField) parts.push(`width by ${mark.widthField}`);
+      if (onMap) parts.push("on a map");
       break;
     }
     case "span":

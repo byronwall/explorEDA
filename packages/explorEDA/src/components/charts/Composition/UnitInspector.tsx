@@ -66,6 +66,11 @@ import {
   FitSetting,
   Segmented,
 } from "./inspectorControls";
+import { OptionalColorSetting, WhereSetting } from "./extraSettings";
+import { inksOn } from "./resolveUnit";
+import { AxesSection, MapSection } from "./UnitAxisMapSections";
+
+type Inks = ReturnType<typeof inksOn>;
 
 const ARRANGEMENTS = [
   {
@@ -364,6 +369,9 @@ export function UnitProperties({
   const repeat = (patch: Partial<RepeatRule>) =>
     onChange({ repeat: { ...unit.repeat, ...patch } });
   const nameId = useId();
+  const ink = inksOn(definition.artboard.background);
+  // Placed axes and maps replace the automatic axis.
+  const autoAxis = !unit.axes?.length && !unit.projection;
 
   return (
     <>
@@ -522,6 +530,10 @@ export function UnitProperties({
               />
             </>
           )}
+          <WhereSetting
+            where={unit.where}
+            onChange={(where) => onChange({ where })}
+          />
           <PairSetting
             label="Frame"
             names={["W", "H"]}
@@ -598,14 +610,79 @@ export function UnitProperties({
               }
             />
           )}
-          <span className="eda-setting-label">Axis</span>
-          <Segmented
-            label="Position labels"
-            value={unit.axis}
-            options={SHOWN}
-            onChange={(axis) => onChange({ axis })}
+          {unit.label.show && (
+            <>
+              <OptionalColorSetting
+                label="Name color"
+                value={unit.label.color}
+                fallback={ink.strong}
+                unset="default"
+                onChange={(color) =>
+                  onChange({ label: { ...unit.label, color } })
+                }
+              />
+              <span className="eda-setting-label">Name weight</span>
+              <Segmented
+                label="Name weight"
+                value={unit.label.fontWeight ?? 600}
+                options={NAME_WEIGHTS}
+                onChange={(weight) =>
+                  onChange({
+                    label: {
+                      ...unit.label,
+                      fontWeight: weight === 600 ? undefined : weight,
+                    },
+                  })
+                }
+              />
+            </>
+          )}
+          {unit.label.show && unit.repeat.arrangement === "rows" && (
+            <>
+              <span className="eda-setting-label">Name side</span>
+              <Segmented
+                label="Name alignment"
+                value={unit.label.align ?? "start"}
+                options={NAME_ALIGNS}
+                onChange={(align) =>
+                  onChange({
+                    label: {
+                      ...unit.label,
+                      align: align === "end" ? "end" : undefined,
+                    },
+                  })
+                }
+              />
+            </>
+          )}
+          <OptionalColorSetting
+            label="Outline"
+            value={unit.outline}
+            fallback="#d4d7dc"
+            unset="none"
+            inherits={false}
+            onChange={(outline) => onChange({ outline })}
           />
-          {unit.axis && (
+          <OptionalColorSetting
+            label="Background"
+            value={unit.background}
+            fallback={definition.artboard.background}
+            unset="none"
+            inherits={false}
+            onChange={(background) => onChange({ background })}
+          />
+          {autoAxis && (
+            <>
+              <span className="eda-setting-label">Axis</span>
+              <Segmented
+                label="Position labels"
+                value={unit.axis}
+                options={SHOWN}
+                onChange={(axis) => onChange({ axis })}
+              />
+            </>
+          )}
+          {autoAxis && unit.axis && (
             <>
               <Label htmlFor={`${nameId}-x-title`}>X title</Label>
               <Input
@@ -640,6 +717,10 @@ export function UnitProperties({
         </div>
       </section>
       <FrameSection unit={unit} onChange={onChange} />
+      <MapSection unit={unit} definition={definition} onChange={onChange} />
+      {!unit.projection && (
+        <AxesSection unit={unit} definition={definition} onChange={onChange} />
+      )}
       <MarksSection
         unit={unit}
         definition={definition}
@@ -652,6 +733,24 @@ export function UnitProperties({
     </>
   );
 }
+
+const NAME_WEIGHTS = [
+  { value: 400 as const, label: "Regular", tooltip: "Normal text weight" },
+  { value: 600 as const, label: "Medium", tooltip: "Semibold, the default" },
+  { value: 700 as const, label: "Bold", tooltip: "Bold" },
+];
+const NAME_ALIGNS = [
+  {
+    value: "start" as const,
+    label: "Left",
+    tooltip: "Names start at the left of their column",
+  },
+  {
+    value: "end" as const,
+    label: "Right",
+    tooltip: "Names end against the frame",
+  },
+];
 
 const NO_SIGNS = {
   positive: { prefix: "+", suffix: "", color: "#1f2328" },
@@ -1056,6 +1155,8 @@ function MarksSection({
           }
           scales={definition.scales}
           insets={unit.insets ?? []}
+          map={Boolean(unit.projection)}
+          ink={inksOn(definition.artboard.background)}
           canRemove={unit.marks.length > 1}
           onChange={(patch) => update(mark.id, patch)}
           onChangeType={(type) =>
@@ -1083,6 +1184,8 @@ function MarkProperties({
   revealToken,
   scales,
   insets,
+  map,
+  ink,
   canRemove,
   onChange,
   onChangeType,
@@ -1096,6 +1199,8 @@ function MarkProperties({
   revealToken?: number;
   scales: CompositionScale[];
   insets: InsetFrame[];
+  map: boolean;
+  ink: Inks;
   canRemove: boolean;
   onChange: (patch: Partial<MarkDefinition>) => void;
   onChangeType: (type: MarkType) => void;
@@ -1230,6 +1335,8 @@ function MarkProperties({
             mark={mark}
             scales={scales}
             insets={insets}
+            map={map}
+            ink={ink}
             onChange={onChange}
             onEditScale={onEditScale}
           />
@@ -2421,12 +2528,16 @@ function XyFields({
   mark,
   scales,
   insets,
+  map,
+  ink,
   onChange,
   onEditScale,
 }: {
   mark: PointMark | PathMark | BandMark | SpanMark;
   scales: CompositionScale[];
   insets: InsetFrame[];
+  map: boolean;
+  ink: Inks;
   onChange: (
     patch: Partial<PointMark> | Partial<PathMark> | Partial<BandMark>
   ) => void;
@@ -2483,6 +2594,10 @@ function XyFields({
           </select>
         </>
       )}
+      <WhereSetting
+        where={mark.where}
+        onChange={(where) => change({ where })}
+      />
       <Label htmlFor={`${id}-x`}>X scale</Label>
       <ScaleSelect
         id={`${id}-x`}
@@ -2839,6 +2954,67 @@ function XyFields({
               />
             </>
           )}
+          {(mark.colorField || mark.valueField) && !mark.close && (
+            <>
+              <span className="eda-setting-label">Color per</span>
+              <Segmented
+                label={`${mark.name} color per`}
+                value={mark.colorPer ?? "series"}
+                options={COLOR_PER_OPTIONS}
+                onChange={(colorPer) =>
+                  change({
+                    colorPer: colorPer === "row" ? "row" : undefined,
+                  })
+                }
+              />
+            </>
+          )}
+          <span className="eda-setting-label">Shape</span>
+          <Segmented
+            label={`${mark.name} closed`}
+            value={Boolean(mark.close)}
+            options={CLOSE_OPTIONS}
+            onChange={(close) => change({ close: close || undefined })}
+          />
+          {mark.close ? (
+            <OptionalColorSetting
+              label="Fill"
+              value={mark.fill}
+              fallback="#d4d7dc"
+              unset="none"
+              inherits={false}
+              onChange={(fill) => change({ fill })}
+            />
+          ) : (
+            <>
+              <Label>Width by</Label>
+              <FieldSelector
+                label=""
+                placeholder="One width"
+                value={mark.widthField ?? ""}
+                allowClear
+                fields={numericFields}
+                onChange={(widthField) =>
+                  change({ widthField: widthField || undefined })
+                }
+              />
+              {mark.widthField && (
+                <NumberSetting
+                  label="Narrowest"
+                  min={0}
+                  max={20}
+                  value={mark.minWidth ?? 0}
+                  onChange={(minWidth) =>
+                    change({ minWidth: minWidth || undefined })
+                  }
+                />
+              )}
+            </>
+          )}
+          <OpacitySetting
+            value={mark.opacity}
+            onChange={(opacity) => change({ opacity })}
+          />
         </>
       ) : (
         <>
@@ -2916,6 +3092,69 @@ function XyFields({
                   change({ labelValues: event.target.value || undefined })
                 }
               />
+              <NumberSetting
+                label="Label size"
+                min={6}
+                max={40}
+                value={mark.labelSize ?? 10}
+                onChange={(labelSize) =>
+                  change({
+                    labelSize: labelSize === 10 ? undefined : labelSize,
+                  })
+                }
+              />
+              <span className="eda-setting-label">Label style</span>
+              <Segmented
+                label={`${mark.name} label style`}
+                value={Boolean(mark.labelItalic)}
+                options={ITALIC_OPTIONS}
+                onChange={(italic) =>
+                  change({ labelItalic: italic || undefined })
+                }
+              />
+              <NumberSetting
+                label="Label turn"
+                min={-180}
+                max={180}
+                value={mark.labelRotate ?? 0}
+                onChange={(labelRotate) =>
+                  change({ labelRotate: labelRotate || undefined })
+                }
+              />
+              <NumberSetting
+                label="Move right"
+                min={-400}
+                max={400}
+                value={mark.labelDx ?? 0}
+                onChange={(labelDx) =>
+                  change({ labelDx: labelDx || undefined })
+                }
+              />
+              <NumberSetting
+                label="Move down"
+                min={-400}
+                max={400}
+                value={mark.labelDy ?? 0}
+                onChange={(labelDy) =>
+                  change({ labelDy: labelDy || undefined })
+                }
+              />
+              <OptionalColorSetting
+                label="Label color"
+                value={mark.labelColor}
+                fallback={ink.text}
+                unset="default"
+                onChange={(labelColor) => change({ labelColor })}
+              />
+              <span className="eda-setting-label">Halo</span>
+              <Segmented
+                label={`${mark.name} label halo`}
+                value={mark.labelHalo !== false}
+                options={SHOWN}
+                onChange={(halo) =>
+                  change({ labelHalo: halo ? undefined : false })
+                }
+              />
             </>
           )}
           {!mark.yScaleId && (
@@ -2951,9 +3190,172 @@ function XyFields({
               onChange={(minRadius) => change({ minRadius })}
             />
           )}
+          {/* Cells fill one step of each scale, which a map or dot row lacks. */}
+          {mark.yScaleId && !map && (
+            <>
+              <span className="eda-setting-label">Shape</span>
+              <Segmented
+                label={`${mark.name} shape`}
+                value={mark.shape ?? "circle"}
+                options={POINT_SHAPES}
+                onChange={(shape) =>
+                  change({ shape: shape === "cell" ? "cell" : undefined })
+                }
+              />
+            </>
+          )}
+          <OpacitySetting
+            value={mark.opacity}
+            onChange={(opacity) => change({ opacity })}
+          />
+          {/* One line per row of a dense image freezes the page. */}
+          {(!mark.raster || mark.drop) && (
+            <>
+              <Label htmlFor={`${id}-drop`}>Drop line</Label>
+              <select
+                id={`${id}-drop`}
+                className="eda-composition-select"
+                value={mark.drop ?? ""}
+                onChange={(event) =>
+                  change({
+                    drop: (event.target.value ||
+                      undefined) as PointMark["drop"],
+                    ...(!event.target.value && { dropWidth: undefined }),
+                  })
+                }
+              >
+                <option value="">None</option>
+                <option value="bottom">To the bottom</option>
+                <option value="top">To the top</option>
+                <option value="left">To the left</option>
+                <option value="right">To the right</option>
+              </select>
+            </>
+          )}
+          {mark.drop && (
+            <NumberSetting
+              label="Drop width"
+              min={0.25}
+              max={40}
+              value={mark.dropWidth ?? 1}
+              onChange={(dropWidth) =>
+                change({ dropWidth: dropWidth === 1 ? undefined : dropWidth })
+              }
+            />
+          )}
+          {mark.spread !== "swarm" && (
+            <>
+              <span className="eda-setting-label">Drawing</span>
+              <Segmented
+                label={`${mark.name} drawing`}
+                value={Boolean(mark.raster)}
+                options={RASTER_OPTIONS}
+                onChange={(raster) =>
+                  change(
+                    raster
+                      ? { raster }
+                      : {
+                          raster: undefined,
+                          blend: undefined,
+                          glow: undefined,
+                        }
+                  )
+                }
+              />
+              {mark.raster && (
+                <>
+                  <span className="eda-setting-label">Overlap</span>
+                  <Segmented
+                    label={`${mark.name} overlap`}
+                    value={mark.blend ?? "cover"}
+                    options={BLEND_OPTIONS}
+                    onChange={(blend) =>
+                      change({ blend: blend === "add" ? "add" : undefined })
+                    }
+                  />
+                  <NumberSetting
+                    label="Glow"
+                    min={0}
+                    max={40}
+                    value={mark.glow ?? 0}
+                    onChange={(glow) => change({ glow: glow || undefined })}
+                  />
+                </>
+              )}
+            </>
+          )}
         </>
       )}
     </>
+  );
+}
+
+const ITALIC_OPTIONS = [
+  { value: false, label: "Upright", tooltip: "Upright labels" },
+  { value: true, label: "Italic", tooltip: "Italic labels" },
+];
+const COLOR_PER_OPTIONS = [
+  {
+    value: "series" as const,
+    label: "Series",
+    tooltip: "One color per path, from its first row",
+  },
+  {
+    value: "row" as const,
+    label: "Row",
+    tooltip: "Read the color at every row, so it changes along the path",
+  },
+];
+const CLOSE_OPTIONS = [
+  { value: false, label: "Line", tooltip: "An open line" },
+  {
+    value: true,
+    label: "Closed",
+    tooltip:
+      "Join each series back to its start as one shape, such as a border. A color or value field fills it.",
+  },
+];
+const POINT_SHAPES = [
+  { value: "circle" as const, label: "Dot", tooltip: "A dot per row" },
+  {
+    value: "cell" as const,
+    label: "Cell",
+    tooltip:
+      "Fill one step of each scale, so points on a regular grid make a heatmap",
+  },
+];
+const RASTER_OPTIONS = [
+  { value: false, label: "Shapes", tooltip: "One shape per point" },
+  {
+    value: true,
+    label: "Raster",
+    tooltip: "Draw every point into one image, for tens of thousands of rows",
+  },
+];
+const BLEND_OPTIONS = [
+  { value: "cover" as const, label: "Cover", tooltip: "Later points cover" },
+  {
+    value: "add" as const,
+    label: "Add light",
+    tooltip: "Overlapping points add their light, as on a night map",
+  },
+];
+
+function OpacitySetting({
+  value,
+  onChange,
+}: {
+  value: number | undefined;
+  onChange: (value: number | undefined) => void;
+}) {
+  return (
+    <NumberSetting
+      label="Opacity %"
+      min={5}
+      max={100}
+      value={Math.round((value ?? 1) * 100)}
+      onChange={(next) => onChange(next === 100 ? undefined : next / 100)}
+    />
   );
 }
 

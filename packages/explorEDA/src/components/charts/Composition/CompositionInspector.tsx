@@ -74,6 +74,7 @@ import {
   PairSetting,
   Segmented,
 } from "./inspectorControls";
+import { DraftSetting, FontSetting } from "./extraSettings";
 
 const MODE_OPTIONS = [
   {
@@ -445,6 +446,7 @@ export function CompositionInspector({
 
         {selected?.kind === "unit" && (
           <UnitProperties
+            key={selected.id}
             unit={selected}
             definition={definition}
             repeatCount={countRepeats(selected, profiles)}
@@ -544,6 +546,17 @@ export function CompositionInspector({
           >
             Fit height to content
           </Button>
+          <FontSetting
+            label="Font"
+            unset="Default"
+            value={definition.artboard.font}
+            onChange={(font) =>
+              change({
+                ...definition,
+                artboard: { ...definition.artboard, font },
+              })
+            }
+          />
           <ColorSetting
             label="Paper"
             value={definition.artboard.background}
@@ -679,6 +692,19 @@ function LegendProperties({
             max={4000}
             value={legend.width ?? definition.artboard.width - legend.x - 16}
             onChange={(width) => onChange({ width })}
+          />
+        )}
+        {legend.scaleId && (
+          <DraftSetting
+            label="Labels"
+            placeholder="Automatic; comma-separated"
+            value={legend.labels?.join(", ") ?? ""}
+            onCommit={(text) => {
+              const labels = text.split(",").map((label) => label.trim());
+              onChange({
+                labels: labels.some(Boolean) ? labels : undefined,
+              });
+            }}
           />
         )}
         <ColorSetting
@@ -888,6 +914,54 @@ function TextProperties({
           value={element.fontWeight}
           options={WEIGHT_OPTIONS}
           onChange={(fontWeight) => onChange({ fontWeight })}
+        />
+        <FontSetting
+          label="Font"
+          unset="Artboard's"
+          value={element.font}
+          onChange={(font) => onChange({ font })}
+        />
+        <span className="eda-setting-label">Style</span>
+        <Segmented
+          label="Text style"
+          value={Boolean(element.italic)}
+          options={[
+            { value: false, label: "Upright", tooltip: "Upright text" },
+            { value: true, label: "Italic", tooltip: "Italic text" },
+          ]}
+          onChange={(italic) => onChange({ italic: italic || undefined })}
+        />
+        <span className="eda-setting-label">Align</span>
+        <Segmented
+          label="Text alignment"
+          value={element.align ?? "start"}
+          options={[
+            {
+              value: "start" as const,
+              label: "Left",
+              tooltip: "Lines start at the left of the wrap width",
+            },
+            {
+              value: "middle" as const,
+              label: "Center",
+              tooltip: "Lines center in the wrap width",
+            },
+            {
+              value: "end" as const,
+              label: "Right",
+              tooltip: "Lines end at the right of the wrap width",
+            },
+          ]}
+          onChange={(align) =>
+            onChange({ align: align === "start" ? undefined : align })
+          }
+        />
+        <NumberSetting
+          label="Tracking"
+          min={-5}
+          max={40}
+          value={element.tracking ?? 0}
+          onChange={(tracking) => onChange({ tracking: tracking || undefined })}
         />
         <ColorSetting
           label="Color"
