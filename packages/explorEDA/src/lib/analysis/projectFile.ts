@@ -464,6 +464,15 @@ export function validateAnalysisProjectFile(value: AnalysisProjectFile): void {
           )
             throw new Error(`Append ${step.id} has invalid fields`);
           if (!fields.has(step.field)) fields.set(step.field, {});
+          // The evaluator leaves out the ones that fill a field above.
+          if (step.keepFields)
+            for (const field of value.project.sources.find(
+              (item) => item.id === step.sourceId
+            )!.fields)
+              fields.set(`${step.sourceId}.${field.id}`, {
+                sourceId: step.sourceId,
+                fieldId: field.id,
+              });
         } else {
           if (!Array.isArray(step.groupBy) || !Array.isArray(step.measures))
             throw new Error(`Aggregate ${step.id} has invalid fields`);
