@@ -106,10 +106,11 @@ export interface ExplorEdaHandle {
 /** What made the workspace report its settings. */
 export interface ExplorEdaStateChange {
   /**
-   * "layout" when the chart grid only lifted charts into empty rows of the
-   * settings the workspace was last given, as it does when settings load or
-   * are restored. Nobody edited anything, so a host can leave the report out
-   * of its undo history. "edit" for every other report.
+   * "layout" when nobody edited anything: the chart grid only lifted charts
+   * into empty rows of the settings the workspace was last given, as it does
+   * when settings load or are restored, or a chart filled in its own default,
+   * such as a line chart's series colors. A host can leave the report out of
+   * its undo history. "edit" for every other report.
    */
   cause: "edit" | "layout";
 }
@@ -183,7 +184,10 @@ export const ExplorEda = forwardRef<ExplorEdaHandle, ExplorEdaProps>(
         onSavedDataApplied={settling.applied}
         onStateChange={
           onStateChange &&
-          ((state) => onStateChange(state, { cause: settling.cause(state) }))
+          ((state, { source }) =>
+            onStateChange(state, {
+              cause: source === "defaults" ? "layout" : settling.cause(state),
+            }))
         }
       >
         <Workspace

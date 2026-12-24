@@ -186,7 +186,12 @@ export function viewToShow(
     });
   let views = changed((tab) => {
     const { rowsSettings, ...content } = ownContent(tab);
-    return content;
+    // A first Rows search or filter adds the settings that hold it.
+    const rows = [
+      rowsSettings?.filters ?? [],
+      rowsSettings?.globalSearch ?? "",
+    ];
+    return { ...content, rows };
   });
   // Rows settings fill in too, so only a view that had them can change them.
   views = to.filter(

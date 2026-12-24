@@ -13,6 +13,11 @@ import { readTableText } from "exploreda/readers";
 import { SavedViewsWorkspace } from "./SavedViewsWorkspace";
 import { getSavedViewsRows, readSavedViewsSession } from "./savedViewsSession";
 
+// Each workspace's report callback, to send reports the mock would not.
+const reports = vi.hoisted(
+  () => [] as import("exploreda").ExplorEdaProps["onStateChange"][]
+);
+
 vi.mock("exploreda", async () => {
   const React = await import("react");
   const actual = await vi.importActual<typeof import("exploreda")>("exploreda");
@@ -24,7 +29,7 @@ vi.mock("exploreda", async () => {
       {
         data: unknown[];
         savedData?: SavedDataStructure;
-        onStateChange?: (settings: SavedDataStructure) => void;
+        onStateChange?: import("exploreda").ExplorEdaProps["onStateChange"];
         sidePanels?: import("exploreda").ExplorEdaSidePanel[];
         readOnly?: boolean;
         toolbarStart?: React.ReactNode;
@@ -44,6 +49,7 @@ vi.mock("exploreda", async () => {
         ref
       ) => {
         const [mount] = React.useState(() => ++workspaceMounts);
+        reports[mount] = onStateChange;
         const [currentSettings, setCurrentSettings] = React.useState(
           () => savedData ?? makeSettings()
         );
@@ -90,7 +96,7 @@ vi.mock("exploreda", async () => {
             },
           } as SavedDataStructure;
           setCurrentSettings(next);
-          onStateChange?.(next);
+          onStateChange?.(next, { cause: "edit" });
         };
         return React.createElement(
           "div",
@@ -542,6 +548,50 @@ describe("saved view session and history", () => {
     const editor = screen.getByRole("textbox", { name: "Editor draft" });
     fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
     expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("keeps a late report and a chart's own defaults out of history", async () => {
+    render(
+      <SavedViewsWorkspace
+        data={[]}
+        initialSettings={makeSettings()}
+        viewName="Sales"
+      />
+    );
+    await screen.findByTestId("workspace");
+    const withChart = {
+      ...makeSettings(),
+      charts: [{ id: "held", filters: [] }],
+    } as unknown as SavedDataStructure;
+    const report = () => reports[Number(mountOf())]!;
+    const chartCount = () =>
+      screen.getByTestId("workspace").getAttribute("data-chart-count");
+
+    // An edit that a view still held when another view opened.
+    const late = report();
+    fireEvent.click(screen.getByRole("button", { name: "New view" }));
+    act(() => late(withChart, { cause: "edit" }));
+    expect(chartCount()).toBe("0");
+    fireEvent.click(screen.getByRole("tab", { name: "Sales" }));
+    expect(chartCount()).toBe("0");
+
+    // A default that a chart fills in after Undo leaves Redo.
+    fireEvent.click(screen.getByRole("button", { name: "Emit filter" }));
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    });
+    act(() => report()(withChart, { cause: "layout" }));
+    act(() => {
+      fireEvent.keyDown(document.body, {
+        key: "z",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+    });
+    expect(screen.getByTestId("workspace")).toHaveAttribute(
+      "data-filter-count",
+      "1"
+    );
   });
 
   it("captures defaults before labeling the first filter edit", async () => {

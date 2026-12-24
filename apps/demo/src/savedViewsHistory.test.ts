@@ -206,6 +206,18 @@ describe("the view an undo or redo opens", () => {
     expect(viewToShow([filtered, web], [sales, web], "Web")).toBe("Sales");
     expect(viewToShow([sales, web], [filtered, web], "Web")).toBe("Sales");
     expect(viewToShow([filtered, web], [sales, web], "Sales")).toBeUndefined();
+    // A view's first Rows search adds its Rows settings.
+    const bare = view("Sales", { charts: [chart()], rowsSettings: undefined });
+    const searched = view("Sales", {
+      charts: [chart()],
+      rowsSettings: {
+        columns: [],
+        sortDirection: "asc",
+        filters: [],
+        globalSearch: "A",
+      },
+    });
+    expect(viewToShow([searched, web], [bare, web], "Web")).toBe("Sales");
     // A deleted view that comes back opens.
     expect(viewToShow([web], [sales, web], "Web")).toBe("Sales");
   });
