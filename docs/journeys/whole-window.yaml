@@ -589,7 +589,7 @@ viewport:
         to: rows_menu,
         object: a category,
         do: right-click,
-        does: "Opens a menu with Only rows with this value, copy and sort",
+        does: "Opens a menu with Only rows with this value, in Rows, copy and sort",
         back: Esc,
         hint: false,
       }
@@ -762,8 +762,28 @@ viewport:
         back: Cmd-Z,
         note: Seen with a cell picked in the heatmap itself.,
       }
-    # The word on the axis. The row chart treats it as the field's name, the others as the category.
-    - { in: row_charts, object: a name on the axis, do: click, does: nothing }
+    # The word on the axis. It acts as its mark, and also carries its field.
+    - {
+        in: row_charts,
+        object: a name on the axis,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: bar_charts,
+        object: a name on the axis,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
+    - {
+        in: heatmap,
+        object: a name on the axis,
+        do: click,
+        does: Filters every chart in the view to it,
+        back: the same click,
+      }
     - {
         in: row_charts,
         when: [book],
@@ -778,7 +798,7 @@ viewport:
         when: [book, low],
         object: a name on the axis,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu about the field: inspect, new chart, map categories",
         back: Esc,
         hint: false,
       }
@@ -787,7 +807,7 @@ viewport:
         when: [low],
         object: a name on the axis,
         do: right-click,
-        does: Opens a menu with image export only,
+        does: "Opens a menu about the field: inspect, new chart, map categories",
         back: Esc,
         hint: false,
       }
@@ -805,23 +825,27 @@ viewport:
         when: [book, low],
         object: a name on the axis,
         do: cmd-click,
-        does: Filters every chart in the view to it,
-        back: Cmd-Z,
+        does: Opens the field inspector,
+        back: Esc,
+        hint: false,
       }
     - {
         in: heatmap,
         when: [low],
         object: a name on the axis,
         do: cmd-click,
-        does: Filters every chart in the view to it,
-        back: Cmd-Z,
+        does: Opens the field inspector,
+        back: Esc,
+        hint: false,
       }
     - {
         in: row_charts,
         when: [book],
         object: a name on the axis,
         do: alt-click,
-        does: nothing,
+        does: Shows where it comes from,
+        back: Esc,
+        hint: false,
       }
     - {
         in: bar_charts,
@@ -837,23 +861,7 @@ viewport:
         when: [low],
         object: a name on the axis,
         do: alt-click,
-        does: Filters every chart in the view to it,
-        back: Cmd-Z,
-        hint: false,
-      }
-    - {
-        in: bar_charts,
-        object: a name on the axis,
-        do: click,
-        does: Filters every chart in the view to it,
-        back: the same click,
-      }
-    - {
-        in: heatmap,
-        object: a name on the axis,
-        do: click,
-        does: Filters every chart in the view to it,
-        back: the same click,
+        does: nothing,
       }
     # A field, by its name.
     - { in: bar_charts, object: a field name, do: click, does: nothing }
@@ -900,10 +908,8 @@ viewport:
         in: orders,
         object: a field name,
         do: click,
-        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
-        back: Esc,
-        results: [Sorts, Opens the field inspector, Opens the filter],
-        tells: the icon that hover puts over the name,
+        does: Sorts the column,
+        back: Cmd-Z,
       }
     - {
         in: orders,
@@ -917,8 +923,7 @@ viewport:
         in: rows_drawer,
         object: a field name,
         do: click,
-        does: Opens the field inspector when it lands on the hover icon,
-        back: Esc,
+        does: Sorts the column,
       }
     - {
         in: rows_drawer,
@@ -935,7 +940,14 @@ viewport:
         does: Unfolds its values and charts,
         back: the same click,
       }
-    - { in: field_list, object: a field name, do: right-click, does: nothing }
+    - {
+        in: field_list,
+        object: a field name,
+        do: right-click,
+        does: "Opens a menu: inspect, new chart, copy name",
+        back: Esc,
+        hint: false,
+      }
     - {
         in: field_list,
         object: a field name,
@@ -947,8 +959,8 @@ viewport:
         in: field_list,
         object: a field name,
         do: cmd-click,
-        does: Unfolds its values and charts,
-        back: the same click,
+        does: Opens the field inspector,
+        back: Esc,
         hint: false,
       }
     - {
@@ -966,20 +978,15 @@ viewport:
         in: orders,
         object: a field name,
         do: cmd-click,
-        does: "Sorts, opens the field inspector or opens the filter, by where on the name it lands",
-        back: Esc,
-        hint: the icons on hover,
-        results: [Sorts, Opens the field inspector, Opens the filter],
-        tells: the icon that hover puts over the name,
+        does: Sorts the column,
+        back: Cmd-Z,
       }
     - { in: rows_drawer, object: a field name, do: double-click, does: nothing }
     - {
         in: rows_drawer,
         object: a field name,
         do: cmd-click,
-        does: Opens the field inspector when it lands on the hover icon,
-        back: Esc,
-        hint: the icon on hover,
+        does: Sorts the column,
       }
     # The small chart in a column header.
     - {
@@ -1002,7 +1009,7 @@ viewport:
         in: cell_menu,
         when: [rows_menu],
         object: a category,
-        do: click Only rows with this value,
+        do: "click Only rows with this value, in Rows",
         does: Filters only the drawer to it,
         to: rows_only,
         back: Cmd-Z,

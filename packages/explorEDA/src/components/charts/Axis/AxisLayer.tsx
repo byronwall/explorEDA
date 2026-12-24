@@ -1,3 +1,4 @@
+import { pickMode, type PickMode } from "@/lib/pick";
 import {
   GUIDE_DESCRIPTION,
   type AxisGuide,
@@ -72,6 +73,66 @@ function GuideShape({ guide, active }: { guide: AxisGuide; active: boolean }) {
         </text>
       )}
     </>
+  );
+}
+
+/**
+ * What the names on a band axis do. A name acts as its mark: a click picks
+ * its value and Alt-click traces it. The panel gives every axis label
+ * Command-click and the field menu.
+ */
+export interface AxisNames {
+  axis: "x" | "y";
+  /** The names' field, on a chart whose axis plan doesn't give it. */
+  field?: string;
+  /** Receives the name's value on the scale. */
+  onPick: (value: string, mode: PickMode) => void;
+  /** Traces the mark. Leave it out on a chart that traces its guides. */
+  onInspect?: (value: string) => void;
+  onHover?: (value: string | null) => void;
+}
+
+function nameProps(guide: AxisGuide, names: AxisNames, interactive: boolean) {
+  const value = String(guide.value);
+  const act = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (!event.altKey) names.onPick(value, pickMode(event));
+    else if (!interactive) names.onInspect?.(value);
+  };
+  return {
+    className: "chart-guide eda-axis-name",
+    pointerEvents: "auto",
+    "data-field": guide.field ?? names.field,
+    onClick: act,
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      act(event);
+    },
+    onPointerEnter: () => names.onHover?.(value),
+    onPointerLeave: () => names.onHover?.(null),
+  };
+}
+
+/** Covers a name's whole slot, since SVG text has no hit area between letters. */
+function NameHit({ guide, plan }: { guide: AxisGuide; plan: ChartAxesPlan }) {
+  const { label } = guide;
+  const { domain, range } = plan[guide.axis].scale;
+  if (!label) return null;
+  const slot = Math.abs(range[1]! - range[0]!) / Math.max(1, domain.length);
+  const titled = plan[guide.axis].guides.some((item) => item.role === "label");
+  const width = Math.max(0, plan.margin.left - (titled ? 20 : 0));
+  return (
+    <rect
+      fill="transparent"
+      {...(guide.axis === "x"
+        ? {
+            x: label.x - slot / 2,
+            y: plan.plotHeight + 4,
+            width: slot,
+            height: label.fontSize + 8,
+          }
+        : { x: -width, y: label.y - slot / 2, width, height: slot })}
+    />
   );
 }
 
@@ -315,11 +376,17 @@ export function PlannedAxes({
   plan,
   interactive = false,
   activeId,
+  names,
 }: {
   plan: ChartAxesPlan;
   interactive?: boolean;
   activeId?: string | null;
+  names?: AxisNames;
 }) {
+  const isName = (guide: AxisGuide) =>
+    names?.axis === guide.axis &&
+    guide.role === "tick" &&
+    plan[guide.axis].scale.type === "band";
   return (
     <g
       className="fill-muted-foreground"
@@ -337,7 +404,9 @@ export function PlannedAxes({
           className="chart-guide"
           {...interactiveProps(guide, interactive)}
           {...fieldProps(guide, interactive)}
+          {...(isName(guide) && nameProps(guide, names!, interactive))}
         >
+          {isName(guide) && <NameHit guide={guide} plan={plan} />}
           <GuideShape guide={guide} active={guide.id === activeId} />
         </g>
       ))}

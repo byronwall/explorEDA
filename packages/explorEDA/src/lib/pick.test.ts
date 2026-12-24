@@ -138,6 +138,63 @@ describe("pickMark", () => {
     expect(pickMark([range(undefined, 1)], tail)).toEqual([]);
   });
 
+  it("stretches dates, and reads one moment from two texts", () => {
+    const dates = (min?: string, max?: string): Filter => ({
+      type: "date-range",
+      field: "day",
+      min,
+      max,
+    });
+    const march = [dates("2024-03", "2024-03")];
+    const spring = [dates("2024-03", "2024-05")];
+    expect(pickMark(march, [dates("2024-05", "2024-05")])).toEqual(spring);
+    expect(pickMark([dates("2024-05", "2024-05")], march)).toEqual(spring);
+    // A month inside changes nothing.
+    expect(pickMark(spring, [dates("2024-04", "2024-04")])).toEqual(spring);
+    expect(pickMark(march, [dates(undefined, "2024-01")])).toEqual([
+      dates(undefined, "2024-03"),
+    ]);
+    // March ends on its last day, so this is the same pick and it clears.
+    expect(pickMark(march, [dates("2024-03-01", "2024-03-31")])).toEqual([]);
+    const first = [dates("2024-03-01", "2024-03-01")];
+    expect(pickMark(march, first, "only")).toEqual(first);
+  });
+
+  it("replaces a pick of another kind or of other fields", () => {
+    const kinds: Filter[] = [
+      value("__ID", 1),
+      { type: "range", field: "__ID", min: 1, max: 2 },
+      { type: "date-range", field: "__ID", min: "2024-01", max: "2024-02" },
+      { type: "missingness-pattern", field: "__ID", patterns: [["a"]] },
+    ];
+    for (const held of kinds)
+      for (const mark of kinds)
+        expect(pickMark([held], [mark])).toEqual(held === mark ? [] : [mark]);
+    // One field of two can join, and the other can't.
+    const span = [value("category", "Home"), range(1, 2)];
+    const day = [value("category", "Outdoors"), value("days", 4)];
+    expect(pickMark(span, day)).toEqual(day);
+    // A branch covers some of the levels.
+    const levels = ["category", "region", "channel"];
+    expect(pickMark(homeEast, outdoors, "add", levels)).toEqual(outdoors);
+    const homeWeb = [value("category", "Home"), value("channel", "Web")];
+    expect(pickMark(homeEast, homeWeb, "add", levels)).toEqual(homeWeb);
+  });
+
+  it("clears a pick that is saved in another form", () => {
+    expect(
+      pickMark([range(1, 2)], [range(1, 2, { maxExclusive: false })])
+    ).toEqual([]);
+    const pattern = (...fields: string[]): Filter => ({
+      type: "missingness-pattern",
+      field: "__ID",
+      patterns: [fields],
+    });
+    expect(pickMark([pattern("a", "b")], [pattern("b", "a")], "only")).toEqual(
+      []
+    );
+  });
+
   it("replaces a brush and every other filter with a clicked record", () => {
     expect(pickRows([range(1, 2), ...home], [7], "only")).toEqual([
       value("__ID", 7),

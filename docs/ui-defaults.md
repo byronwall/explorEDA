@@ -79,6 +79,7 @@ A click on a mark always filters: a bar, box, or category toggles its value, and
 A mark joins its chart's pick through `pickMark` (`src/lib/pick.ts`), given one filter for each field the mark stands for. Never merge a pick into `settings.filters` by hand.
 A click on a second mark of one value adds it to the pick, and a click on a picked mark takes it out. This holds in every chart, and on its legend, headings, and category labels. A mark for a range, one record, or two fields, such as a histogram bin, a point, or a Sankey link, replaces the pick.
 Shift-click and Command-click add every kind of mark, from the keyboard too: use `pickMode(event)`. On an ordered axis they stretch the range over what lies between. Marks of two fields join on each field, so the pairs between them are picked and drawn as picked. A mark that covers other fields than the pick starts a new one. A retention cell and a bridge total always replace: a cell is a list of people, and a state is any set of conditions, so one filter for each field can't hold two of them.
+A name on a category axis acts as its mark: a click picks its value, Shift-click adds it, and Alt-click traces the mark. Command-click inspects the field and a right-click opens the field menu, as on an axis title. Pass `names` to `BaseChart`, or give a chart's own label `data-field`. Never lay a hit area over a name without its field. A numeric tick is not a value to pick.
 A plain click on empty plot space, away from every mark, clears that chart's filters, as its clear-filter action does. This covers the space above and between bars and a marginal band outside its bins. A drag or brush is never a dead click, and Alt-click stays inspection.
 Every part of a chart uses the encoding and treatment of its main marks. Marginals, legends, and overlays stack or color by the same field with the same palette, and dim unselected rows the same way.
 Keep a chart's actions in its header: View data, Export image, Duplicate, details, settings, and Delete, each an icon with a tooltip. Clear filters stays visible there while the chart filters. Chart settings hold settings only.
@@ -127,6 +128,7 @@ Keep a confirmation small and centered: a short question, one sentence that name
 - Preview limits must be visible, such as “first 100 shown.”
 - Use a compact Columns trigger. Show selected columns inside a searchable popover, not a shelf of pills.
 - Pick sets of fields with the shared `FieldPicker`. It shows the field list's rows (type, name, distinct, missing, and distribution) with a checkbox, and drops readings in narrow containers.
+- Header actions take their own space beside the name, never on top of it. A click anywhere on the name sorts.
 - Drag a column by its name: sideways to reorder it, or away from the header to hide it. A line marks the drop position and a chip names the column. The column menu offers the same moves for keyboard and touch.
 - Right-click a table header or cell for its menu. A header offers filter, sort, move, hide, and copy name. A cell offers copy, filters built from its value, sort, and hide. Shift+right-click keeps the browser menu.
 
