@@ -12,6 +12,7 @@ import {
   getPath,
   parsePath,
 } from "./paths";
+import { mapRowIdFilters } from "@/lib/rowIdFilters";
 import { getChartDefinition } from "@/charts/registry";
 import { splitPair } from "./parse";
 import { formulaLine } from "./quoting";
@@ -394,9 +395,18 @@ export function exportDocument(
 }
 
 export function exportParts(
-  settings: SavedDataStructure,
+  saved: SavedDataStructure,
   options: DslExportOptions
 ): DslExportParts {
+  // Text names a brushed range's rows, since a position can be another row
+  // later.
+  const settings = mapRowIdFilters(saved, (filter) => {
+    if (filter.type === "value") return filter;
+    const { rowKeys, ...range } = filter;
+    return rowKeys?.length
+      ? { type: "value", field: filter.field, values: rowKeys }
+      : range;
+  });
   const omitted: string[] = [];
   const types = rowFieldTypes(options.rows, options.fields);
   const calcNames = new Set(

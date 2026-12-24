@@ -2269,6 +2269,12 @@ export function compileDocument(
         values.push(present.get(text)!);
         continue;
       }
+      // A project's text names rows by key, such as orders:string:O1. The
+      // project looks each key up once the settings reach its query.
+      if (field === ROW_ID_FIELD && text.includes(":")) {
+        values.push(text);
+        continue;
+      }
       // TRUE finds the boolean true, and 7 finds the code 007.
       const same = [...present.values()].filter((raw) =>
         equalsWritten(raw, text, quoted)

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Database, GitBranch } from "lucide-react";
+import { toast } from "sonner";
 import {
   ExplorEda,
   type ExplorEdaHandle,
@@ -31,6 +32,7 @@ import { AnalysisChartContextProvider } from "./AnalysisChartContext";
 import {
   decodeAnalysisRowKeys,
   encodeAnalysisRowKeys,
+  hasUnkeyedRange,
   unresolvedAnalysisRowKeys,
 } from "./project/analysisRowKeys";
 import {
@@ -300,6 +302,37 @@ export const ExplorEdaProject = forwardRef<
       fieldSettings: withDeclared(declared, decoded.fieldSettings),
     };
   }, [settings, idsByKey, declared]);
+  // The workspace, which shows the message, waits for the first result.
+  const ready = !(
+    status === "pending" && evaluation.revision === "unavailable"
+  );
+  const unkeyedRange =
+    settingsCompatible && hasUnkeyedRange(settings, evaluation.rows.length);
+  useEffect(() => {
+    if (!ready || !unkeyedRange) return;
+    // The toaster mounts a render after the workspace, and drops a message
+    // sent before that. Not cancelled: a chart that fills in its defaults
+    // saves the view, without the range, before the timer runs.
+    setTimeout(() =>
+      toast(
+        "A row sequence selection was cleared. This view did not save which rows it picked.",
+        { id: "row-sequence-cleared" }
+      )
+    );
+  }, [ready, unkeyedRange, shownView.id]);
+  // Two charts can select the same row.
+  const missing = new Set(unresolvedAnalysisRowKeys(renderedSettings)).size;
+  useEffect(() => {
+    if (!ready || !missing) return;
+    setTimeout(() =>
+      toast(
+        missing === 1
+          ? "1 selected row is not in this result."
+          : `${missing} selected rows are not in this result.`,
+        { id: "rows-missing" }
+      )
+    );
+  }, [ready, missing, shownView.id]);
 
   useImperativeHandle(
     ref,
@@ -490,7 +523,7 @@ export const ExplorEdaProject = forwardRef<
         appliedBindings={appliedBindings}
         project={project}
       />
-      {status === "pending" && evaluation.revision === "unavailable" ? (
+      {!ready ? (
         // Nothing has finished yet. Charts wait rather than draw an empty
         // result that saved settings would not match. Host controls stay.
         <>
