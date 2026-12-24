@@ -122,6 +122,11 @@ export function rasterItemByKey(node: RasterNode, key: string) {
   return item < 0 ? undefined : rasterItem(node, item);
 }
 
+/** The key of the item that draws a row, or undefined when the layer lacks it. */
+export function rasterKeyOfRow(node: RasterNode, rowId: number) {
+  return node.rowIds.includes(rowId) ? `${node.key}:${rowId}` : undefined;
+}
+
 /** How many canvas pixels draw one artboard pixel, as PNG output does. */
 const DENSITY = 2;
 

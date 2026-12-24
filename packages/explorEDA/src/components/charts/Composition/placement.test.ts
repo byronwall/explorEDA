@@ -5,7 +5,7 @@ import { exportDocument } from "@/lib/dsl/export";
 import type { datum } from "@/types/ChartTypes";
 import type { CompositionDefinition } from "./compositionTypes";
 import { estimateTextWidth } from "./measureText";
-import { rasterHit } from "./raster";
+import { rasterHit, rasterItemByKey, rasterKeyOfRow } from "./raster";
 import { resolveComposition, type SceneNode } from "./resolveComposition";
 
 beforeAll(() => registerAllCharts());
@@ -86,6 +86,23 @@ describe("value classes", () => {
       "#222222",
       "#333333",
     ]);
+  });
+});
+
+describe("unusable class edges", () => {
+  it.each([
+    ["10", "needs 2 colors"],
+    ["20,10", "breaks must go up"],
+  ])("draws the ramp and says why for breaks=%s", (breaks, reason) => {
+    const { settings, diagnostics } = compileDocument(
+      `composition @c {
+  scale value Heat colors=#111111,#222222,#333333 breaks=${breaks}
+  title "Kept"
+}`,
+      { rows: [{ v: 1 }] }
+    );
+    expect(diagnostics.map((item) => item.message).join()).toContain(reason);
+    expect(settings.charts).toHaveLength(1);
   });
 });
 
@@ -226,5 +243,9 @@ describe("cells and rasters", () => {
     // The middle column's lower cell is the row with x 1 and y 0.
     expect(raster!.rowIds[hit!]).toBe(2);
     expect(rasterHit(raster!, { x: 390, y: 20 })).toBeUndefined();
+    // The trace panel's row finder reaches the same item.
+    const key = rasterKeyOfRow(raster!, 2);
+    expect(rasterItemByKey(raster!, key!)?.glyph?.rowIds).toEqual([2]);
+    expect(rasterKeyOfRow(raster!, 99)).toBeUndefined();
   });
 });

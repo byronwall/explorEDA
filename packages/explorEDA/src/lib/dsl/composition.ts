@@ -2480,6 +2480,11 @@ function keepDrawableParts(
   // A plain check, not a type guard, so a failing definition keeps its type.
   const valid = (value: unknown): boolean => isCompositionDefinition(value);
   if (valid(definition)) return definition;
+  definition = {
+    ...definition,
+    scales: withUsableBreaks(definition, problems),
+  };
+  if (valid(definition)) return definition;
   const base = { ...definition, elements: [] };
   if (!valid(base)) return definition;
   const report = (part: Record_) => {
@@ -2511,6 +2516,34 @@ function keepDrawableParts(
     return [];
   });
   return { ...definition, elements };
+}
+
+/** Drops class edges a value scale can't use, so the scale falls back to its ramp. */
+function withUsableBreaks(
+  definition: CompositionDefinition,
+  problems: CompositionProblem[]
+): CompositionDefinition["scales"] {
+  return definition.scales.map((scale) => {
+    if (scale.kind !== "value" || !scale.breaks) return scale;
+    const { breaks, ...ramp } = scale;
+    const count = breaks.length + 1;
+    const reason =
+      scale.colors.length !== count
+        ? `it needs ${count} colors, one more than its breaks, and has ${scale.colors.length}`
+        : breaks.some((edge, i) => i > 0 && !(edge > breaks[i - 1]!))
+          ? "breaks must go up"
+          : scale.stops || scale.center
+            ? "breaks can't join stops= or center="
+            : undefined;
+    if (!reason) return scale;
+    const where = partSpans.get(scale as unknown as Record_);
+    if (where)
+      problems.push({
+        message: `scale ${partLabel(scale as unknown as Record_)} ignored its breaks: ${reason}.`,
+        span: where.span,
+      });
+    return ramp;
+  });
 }
 
 /** How a diagnostic names a part: its kind and name. */

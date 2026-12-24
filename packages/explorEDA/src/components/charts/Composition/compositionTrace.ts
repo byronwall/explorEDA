@@ -22,7 +22,7 @@ import type {
   ResolvedAnchor,
   RasterNode,
 } from "./resolveComposition";
-import { rasterItemByKey } from "./raster";
+import { rasterItemByKey, rasterKeyOfRow } from "./raster";
 import type {
   BandDatum,
   CompositionData,
@@ -363,6 +363,10 @@ export function makeCompositionTraceSource(
       for (const [key, node] of glyphs)
         if (node.glyph!.rowIds.includes(sourceId))
           return { kind: "composition", id: `glyph:${key}` };
+      for (const layer of rasters) {
+        const key = rasterKeyOfRow(layer, sourceId);
+        if (key) return { kind: "composition", id: `glyph:${key}` };
+      }
       for (const [key, node] of paths)
         if (node.path.rowIds.includes(sourceId))
           return { kind: "composition", id: `path:${key}` };
