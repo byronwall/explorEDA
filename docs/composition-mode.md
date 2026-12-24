@@ -37,6 +37,7 @@ A unit is a frame plus its marks. Its repeat rule splits rows by a field and dra
 - **Display windows:** a frame can show only rows between two bounds on a field. A window is not a filter: calculations, labels, and sibling frames still see every row.
 
 - **Rows:** a unit, or one point or path mark, can draw only the rows whose field holds listed values (`where=source:stations`). It is not a filter: shared scales still span every row, so a table of stations and a table of trips can share one frame.
+- **Maps:** a frame can take a projection. Its marks' x and y are then longitude and latitude, the scales' extent sets the view, and a graticule and rules follow the parallels. The view holds still under filtering.
 - **Look:** a frame can carry an outline and a fill, and its repeat names a color, a weight, and a side.
 
 ### Axes
@@ -67,6 +68,15 @@ Mark types declare their capabilities through `isXyMark` and `markHasCategories`
 | `horizon`   | A measure from a baseline cut into stacked bands, with drops mirrored in a second color.                                                                                                                                                                                                                                                                                               | `stocks-horizon`                                                                      |
 | `waterfall` | A bridge from one state's total to another's, one signed step per category, or a running total over ordered steps. Values share one axis across repeats; steps group under a field with hollow subtotal checkpoints, and start and end draw as a line from zero to a dot. It reuses the Waterfall chart's calculation.                                                                 | `budget-report`                                                                       |
 | `donut`     | Each category's share of the repeat's live rows as a ring, largest first, with the smaller categories pooled into Other. Category colors follow one order across repeats. It reuses the Donut chart's calculation.                                                                                                                                                                     | `budget-report`                                                                       |
+
+Points and paths take these further options, each usable on any table:
+
+- **Cells:** `shape=cell` fills one step of each scale, so points on a regular grid join into a heatmap.
+- **Rasters:** `raster=true` draws a mark's points into one image, for tens of thousands of rows. Hover, trace, and workspace selection still find each row. `blend=add` adds light where points overlap and `glow` softens them.
+- **Drop lines:** `drop=bottom` draws a line from each point to that edge of the frame. With `radius=0` and `dropWidth`, the lines alone make thin bars.
+- **Point labels:** size, italic, color, rotation, and an offset. A label's paper outline can be turned off.
+- **Closed paths:** `close=true` joins each series back to its start and fills it, such as a coastline.
+- **Varying paths:** `widthField` draws each stretch as wide as its row, and `colorPer=row` reads the color at every row.
 
 Value scales can also take class edges (`breaks=`), which give each value the flat color of its class, and a fixed start (`min=`).
 
@@ -156,7 +166,7 @@ Paths are relative to `packages/explorEDA/src/components/charts/Composition/`.
 - `CompositionInspector.tsx`, `UnitInspector.tsx`, `ScaleInspector.tsx`, `AnnotationInspector.tsx`: the editor.
 - `compositionTrace.ts`, `CompositionTraceBody.tsx`: contributors and trace views.
 - `axes.ts`, `axisLines.ts`: numeric axes and placed axis lines.
-
+- `projection.ts`, `ribbon.ts`, `raster.ts`: map frames, varying-width paths, and points drawn as one image with their hit test.
 - `partsMarks.ts`: waterfall and donut marks, built on the chart types' `waterfallPlan.ts` and `donutPlan.ts`.
 - `CompositionQuickMenu.tsx`, `quickActions.ts`, `markSummary.ts`: the right-click menu and mark summaries.
 - `compositionOutput.ts`: PNG copy.
@@ -174,7 +184,7 @@ Each of these needs Byron's go-ahead before it becomes work:
 
 Out of scope until a selected reference needs it:
 
-- Gradients along paths and areas (research entries 22 and 23).
+- Smooth gradients along paths and areas (research entries 22 and 23). A path can change color at each row.
 - Weighted summaries and a survey-weighting engine.
 - Automatic annotation collision resolution beyond the path-end label dodge.
 - Exact publication replicas, or live reference data fetched during tests.

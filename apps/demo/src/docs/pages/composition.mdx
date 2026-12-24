@@ -21,9 +21,27 @@ Each built-in version filters, traces, and saves like any chart. The composed ve
 - Text and labels can show values computed from the data.
 - A single repeat can carry its own visual changes, kept apart from the template.
 
-## Rows, axes, classes, and type
+## Maps, thick paths, and dense points
+
+A unit's frame can be a map, a path can change width and color along its length, and a point mark can draw tens of thousands of rows.
+
+```eda
+unit March at=30,70 size=1410x590 axis=false {
+  label show=false
+  path Army x=Longitude y=Latitude orderField=order seriesField=group widthField=survivors strokeWidth=118 colorField=direction colorPer=row
+  point Cities x=Longitude y=Latitude radius=0 labelField=city labelEvery=1 where=source:cities
+}
+```
 
 - **Rows:** `where=field:value,value` picks the rows a unit or mark draws. Shared scales still span every row, so one frame can hold several tables stacked with `append`.
+- **Maps:** `projection stereographic rotate=150,90 graticule=15` on its own line makes the frame a map of its marks' longitude and latitude. The other types are `mercator`, `equirectangular`, `equalEarth`, `albers`, and `orthographic`. The scales' limits set what the map shows.
+- **Paths:** `widthField=` with `strokeWidth=` sets the widest stretch. `colorPer=row` reads the color at each row. `close=true fill=#dddddd` fills an outline, such as a coast.
+- **Dense points:** `raster=true` draws a point mark as one image. Hovering still finds each row. `blend=add` and `glow=` make overlaps brighter, as on a night map.
+- **Cells:** `shape=cell` fills one step of each scale, for a heatmap of counts.
+- **Drop lines:** `drop=bottom` joins each point to an edge of the frame.
+
+## Axes, classes, and type
+
 - **Axes:** an `axis` line inside a unit places one axis on a side of the frame and replaces the automatic one. Two axes can name one scale. `step=15m` spaces ticks on a time scale. `values=` with `labels=` names given places. `ticks=data labelField=station` puts a tick at each value.
 - **Direction:** `reverse=true` on a numeric scale runs it the other way.
 - **Classes:** `breaks=9000,10500,11000` on a value scale gives each value the flat color of its class, with one more color than breaks.

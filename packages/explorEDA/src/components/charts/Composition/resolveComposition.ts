@@ -1,5 +1,6 @@
 import { timestampOf } from "@/lib/valueParsing";
 import { numericPixel, readNumber } from "./axes";
+import { rasterItem } from "./raster";
 import {
   evaluateCalc,
   fillCalcTokens,
@@ -88,6 +89,8 @@ export interface TextNode extends NodeBase {
   tracking?: number;
   /** Degrees to turn the text about its first line's anchor, such as -90 for a y-axis title. */
   rotate?: number;
+  /** The point a label names. */
+  glyph?: GlyphDatum;
 }
 
 export interface RectNode extends NodeBase {
@@ -126,6 +129,13 @@ export interface LineNode extends NodeBase {
   dash?: string;
   /** A wider, solid line beneath in this color, so the line reads over dense marks. */
   casing?: string;
+  /** The point a drop line stands for. */
+  glyph?: GlyphDatum;
+}
+
+/** The datum a node draws, when it draws one. */
+export function nodeGlyph(node: SceneNode | undefined) {
+  return node && "glyph" in node ? node.glyph : undefined;
 }
 
 /** One slice of a ring, such as a donut's share of its repeat. Angles run clockwise from the top, in radians. */
@@ -152,7 +162,44 @@ export interface PathNode extends NodeBase {
   strokeWidth: number;
   /** Smooth curves through the vertices instead of straight runs. */
   curve?: "smooth";
+  /** Join each run back to its start. */
+  close?: boolean;
+  fill?: string;
+  /** Ready path data that draws instead of the runs, such as a map line or a band of varying width. */
+  d?: string;
   path: PathDatum;
+}
+
+/** Drawing with no data behind it, such as a map's graticule. */
+export interface ShapeNode extends NodeBase {
+  type: "shape";
+  d: string;
+  stroke: string;
+  strokeWidth: number;
+  dash?: string;
+}
+
+/** Many points drawn as one image. Items keep their rows, so each can still be found. */
+export interface RasterNode extends NodeBase {
+  type: "raster";
+  /** The frame the points sit in. */
+  frame: Bounds;
+  count: number;
+  /** Each item's center in artboard pixels, its radius, and its color in `palette`. */
+  x: Float32Array;
+  y: Float32Array;
+  size: Float32Array;
+  color: Uint32Array;
+  rowIds: Int32Array;
+  palette: string[];
+  maxSize: number;
+  /** The size of every item when they are cells rather than dots. */
+  cell?: { width: number; height: number };
+  itemOpacity: number;
+  blend?: "add";
+  glow: number;
+  /** What one item stands for, built when it is needed. */
+  glyphOf: (rowId: number) => GlyphDatum;
 }
 
 /** The area between two bounds along ordered points, drawn as connected runs. */
@@ -181,7 +228,9 @@ export type SceneNode =
   | LineNode
   | PathNode
   | AreaNode
-  | ArcNode;
+  | ArcNode
+  | ShapeNode
+  | RasterNode;
 
 /** Why a guide or annotation sits where it does. */
 export interface ResolvedAnchor {
@@ -704,6 +753,16 @@ function keyGlyph(
       return [rect(mark.fill, 1 - clear)];
     }
     case "path":
+      // A filled shape and a band of varying width key as a swatch.
+      if (mark.close || mark.widthField)
+        return [
+          rect(
+            part === "muted"
+              ? (mark.mutedStroke ?? MUTED_MARK)
+              : ((mark.close ? mark.fill : undefined) ?? mark.stroke),
+            mark.opacity
+          ),
+        ];
       return [
         part === "muted"
           ? line(mark.mutedStroke ?? MUTED_MARK, mark.strokeWidth)
@@ -1256,6 +1315,7 @@ function resolveGuide(
     : [instances];
   let label: { x: number; y: number; text: string } | undefined;
   const horizontal = guide.axis === "y";
+  const mapped = instances.some((instance) => instance.geo);
   groups.forEach((group, index) => {
     const first = group[0]!;
     let input: { number?: number; text?: string } | undefined;
@@ -1273,6 +1333,33 @@ function resolveGuide(
       text = text.replace(/\{value\}/g, result.text);
     }
     if (!input) return;
+    if (mapped) {
+      // On a map a rule is one parallel or meridian.
+      const place = input.number ?? Number(input.text);
+      if (!Number.isFinite(place)) return;
+      group.forEach((item, part) => {
+        if (!item.geo || !item.xy) return;
+        nodes.push({
+          type: "shape",
+          key: `${guide.id}:${index}:${part}`,
+          elementId: guide.id,
+          instanceKey: perRepeat ? first.key : undefined,
+          d: item.geo.guide(horizontal ? "y" : "x", place),
+          stroke: guide.color,
+          strokeWidth: 1.5,
+          dash: "5 3",
+          clip: item.frame,
+        });
+        const other = item.xy[horizontal ? "x" : "y"].domain;
+        const middle = (other[0] + other[1]) / 2;
+        const at = horizontal
+          ? item.geo.place(middle, place)
+          : item.geo.place(place, middle);
+        if (text && at && !label)
+          label = { x: at[0] + 4 + guide.x, y: at[1] - 5 + guide.y, text };
+      });
+      return;
+    }
     if (horizontal) {
       // A horizontal rule per frame, at the value on that frame's own y
       // scale, with the shade above or below it.
@@ -1384,6 +1471,21 @@ function resolveGuide(
       anchor: "start",
       halo: paper,
     });
+  if (mapped && nodes.length) {
+    const frames = instances.map((instance) => instance.frame);
+    const x = Math.min(...frames.map((frame) => frame.x));
+    const y = Math.min(...frames.map((frame) => frame.y));
+    return {
+      nodes,
+      bounds: {
+        x,
+        y,
+        width: Math.max(...frames.map((frame) => frame.x + frame.width)) - x,
+        height: Math.max(...frames.map((frame) => frame.y + frame.height)) - y,
+      },
+      anchor: { kind: "guide" as const, point: { x, y }, values },
+    };
+  }
   const lines = nodes.filter((node): node is LineNode => node.type === "line");
   if (!lines.length)
     return {
@@ -1492,7 +1594,16 @@ function resolveAnnotation(
       };
     } else {
       let picked: RectNode | CircleNode | undefined;
-      for (const node of unit.nodes) {
+      const drawn = unit.nodes.flatMap((node) =>
+        node.type === "raster" &&
+        node.instanceKey === anchor.instanceKey &&
+        node.key.split(":")[2] === anchor.markId
+          ? Array.from({ length: node.count }, (_, item) =>
+              rasterItem(node, item)
+            )
+          : [node]
+      );
+      for (const node of drawn) {
         if (node.type !== "rect" && node.type !== "circle") continue;
         if (
           node.glyph?.instanceKey !== anchor.instanceKey ||

@@ -345,6 +345,35 @@ export interface PointMark {
    * as close to the line as it can get: a beeswarm.
    */
   spread?: "swarm";
+  /**
+   * A cell fills the space one step of each scale takes, so points on a
+   * regular grid join into a heatmap. Dots unless set.
+   */
+  shape?: "circle" | "cell";
+  opacity?: number;
+  /** A thin line from each point to this edge of the frame, in its color. */
+  drop?: AxisSide;
+  /** How wide the drop lines draw; 1 unless set. */
+  dropWidth?: number;
+  labelSize?: number;
+  labelItalic?: boolean;
+  /** Degrees to turn the labels about their points. */
+  labelRotate?: number;
+  labelColor?: string;
+  /** Pixels to move each label right and down from its usual place. */
+  labelDx?: number;
+  labelDy?: number;
+  /** Outline labels in the paper color where they cross marks; on unless set. */
+  labelHalo?: boolean;
+  /**
+   * Draw every point into one image instead of a shape each, for tens of
+   * thousands of rows. Hovering and tracing still find each row.
+   */
+  raster?: boolean;
+  /** On a raster, overlapping points add their light, as on a night map. */
+  blend?: "add";
+  /** On a raster, a soft halo this many pixels past each point's edge. */
+  glow?: number;
 }
 
 export type RankOrder = "desc" | "asc";
@@ -401,6 +430,23 @@ export interface PathMark {
   curve?: MarkCurve;
   /** Plot ranks at each x by the y field instead of values, as a bump chart. */
   rank?: RankOrder;
+  /**
+   * Join each series back to its start as one filled shape, such as a
+   * country's border. A color or value field then fills the shape.
+   */
+  close?: boolean;
+  /** What fills a closed path; none unless set. */
+  fill?: string;
+  /**
+   * Draw each stretch as wide as this field says at its start: the largest
+   * value takes `strokeWidth`, and the rest keep proportion.
+   */
+  widthField?: string;
+  /** The narrowest a stretch with a value draws; 0 unless set. */
+  minWidth?: number;
+  /** Read the color at every row, so it changes along the path. */
+  colorPer?: "row";
+  opacity?: number;
 }
 
 export type PathLabels = "none" | "start" | "end" | "both";
@@ -869,9 +915,12 @@ function drawnFields(mark: MarkDefinition): string[] {
         mark.valueField,
       ].filter((field): field is string => Boolean(field));
     case "path":
-      return [mark.orderField, mark.colorField, mark.valueField].filter(
-        (field): field is string => Boolean(field)
-      );
+      return [
+        mark.orderField,
+        mark.colorField,
+        mark.valueField,
+        mark.widthField,
+      ].filter((field): field is string => Boolean(field));
     case "band":
       return [mark.orderField, mark.lowerField, mark.upperField];
     case "span":
@@ -1030,6 +1079,28 @@ export interface AxisLine {
   tick?: number;
 }
 
+export const PROJECTIONS = [
+  "mercator",
+  "equirectangular",
+  "equalEarth",
+  "albers",
+  "stereographic",
+  "orthographic",
+] as const;
+
+/**
+ * Makes a frame a map: its marks' x and y are longitude and latitude, and
+ * the box their scales span fits the frame.
+ */
+export interface FrameProjection {
+  type: (typeof PROJECTIONS)[number];
+  /** Degrees to turn the globe: longitude, latitude, and roll. */
+  rotate?: number[];
+  /** Draw meridians and parallels every so many degrees. */
+  graticule?: number;
+  graticuleColor?: string;
+}
+
 /** A chart template: a frame, its marks, and the rule that repeats it. */
 export interface UnitElement extends ElementBase {
   kind: "unit";
@@ -1045,6 +1116,10 @@ export interface UnitElement extends ElementBase {
     show: boolean;
     width: number;
     fontSize: number;
+    /** The names' color and weight, and the side of their column they sit on. */
+    color?: string;
+    fontWeight?: number;
+    align?: "start" | "end";
     /** A calculation shown beside each repeat's name. */
     valueCalcId?: string;
     /** Name every nth repeat in order, such as every fifth year; every one unless set. */
@@ -1059,6 +1134,8 @@ export interface UnitElement extends ElementBase {
   };
   /** Draw position labels under the units. */
   axis: boolean;
+  /** Draw the main frame as a map. */
+  projection?: FrameProjection;
   /** Placed axes. Any of these replaces the automatic axis and its grid. */
   axes?: AxisLine[];
   /** A line around each frame, and its fill. */

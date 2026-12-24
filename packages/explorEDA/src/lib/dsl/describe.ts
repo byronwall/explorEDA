@@ -208,6 +208,10 @@ generated ID wouldn't match. Settings equal to a part's default are left out.
   Placed axes, as unit child lines, replace the automatic one:
     axis Time side=left step=15m      values= with labels=, ticks=data labelField=,
                                       grid=true, rotate=, offset=, title=
+  A map: child line projection stereographic rotate=0,90 graticule=15; the
+  marks' x and y are longitude and latitude, and scale min= and max= crop it.
+  Paths: widthField=, colorPer=row, close=true fill=. Points: shape=cell,
+  drop=bottom, labelDx=, and raster=true for tens of thousands of rows.
   Type: font=sans, serif, mono, condensed, or script on the composition or text.
   exploreda-dsl reference composition lists every part's settings.
 

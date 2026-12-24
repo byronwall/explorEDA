@@ -193,6 +193,8 @@ describe("checking composition parts", () => {
       'path "P" needs orderField=, so it was left out.',
       "shade is not a path setting, so it was ignored.",
       'band "B" needs upperField=, so it was left out.',
+      // A field the data doesn't have says so, rather than drawing nothing.
+      "P10 is not a field, alias, or calculation, so this band can't read it.",
       'annotation "No place" needs at=, so it was left out.',
     ]);
     expect(definition.elements).toMatchObject([

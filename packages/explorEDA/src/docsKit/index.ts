@@ -15,6 +15,20 @@ import type { DatumObject } from "@/providers/DataLayerProvider";
 export { CHART_SETTING_KEYS };
 export { settingWords } from "@/lib/dsl/schema";
 export { compositionWords } from "@/lib/dsl/composition";
+// What a composition draws and what the pointer finds in it, which the daily
+// pieces' tests compare.
+export { estimateTextWidth } from "@/components/charts/Composition/measureText";
+export { traceIdOf } from "@/components/charts/Composition/quickActions";
+export {
+  rasterBounds,
+  rasterHit,
+  rasterImage,
+  rasterKeyOfRow,
+} from "@/components/charts/Composition/raster";
+export {
+  resolveComposition,
+  type RasterNode,
+} from "@/components/charts/Composition/resolveComposition";
 
 export type SettingReference = {
   /** The saved setting, which is also its Dashboard text path. */
