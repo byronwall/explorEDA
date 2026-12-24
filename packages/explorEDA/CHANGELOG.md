@@ -1,5 +1,37 @@
 # exploreda
 
+## 0.9.0
+
+### Minor Changes
+
+- 48a943e: A new line chart starts on the data's date field. Rows that share a date are counted by day, week, month or year; data with one row per date draws its values on their dates.
+
+### Patch Changes
+
+- d4ed7fd: A data file refreshed to only its header keeps the charts on its columns. The explorer starts over when a source's undeclared key moves to another column, instead of keeping a selection that matches no rows.
+- 076d983: A date filter typed as a month, such as 2024-05..2024-06, now draws the Calendar and weekly Heatmap selection through the end of that month, and chart settings no longer call such a range inverted. A Shift-click on the Calendar now moves only the end it passes.
+- 60fcbaf: A legend in a standalone chart is now plain text. It was a row of buttons that said Filter and did nothing. The buttons in a table's column header are now named by the column's label, not its internal field name.
+- be472d1: A notebook edited in a project folder reads its queries as a reload does: a query the project doesn't have shows an error in its block, and an edited project query draws its new rows at once. `ExplorEdaNotebook` takes the host's `problems`. The Schema diagram marks the key behind a looked-up field and the fields a notebook finding reads.
+- 5aaddb7: A project folder reads CSV files as file import does: each column's type comes from all its values, so codes keep their leading zeros and declared text stays text. A repeated header gets its own column, with a warning. A number links to the same number written as text. Filters still find TRUE, a code such as 007 by its number, and whole numbers too long for JavaScript, and a quoted value in `summarize` matches text exactly.
+- ef88423: A range brushed along a line chart's row sequence now stays on its rows when the data arrives in another order, in a workspace and in a saved project view. Before, it could select other rows with no message. A project view saved with an older range that doesn't name its rows opens without that selection and says so. When new data drops a row selection, a message now says so. A project view also says how many of its selected rows are not in the result.
+- 19b6336: A standalone chart that sums or averages a field now reports its grouped summary in the config, as `aggregates`, so a stored config draws again. Row and bar charts set to Share of total say why when a value is negative, instead of showing shares over 100%.
+- 55a2541: Dashboard and project text reads the same however it is indented. Pasted text with no indentation no longer reports a missing closing brace.
+- 1ae41f2: Duplicate saves the copy where it lands, so the layout comes back the same in a narrow window. Turning a workspace into a project keeps the fields that Sankey, hierarchy, pivot, scatter matrix and other charts name in a list.
+- fb18f53: `exploreda/analysis` no longer loads React. It runs in workers, scripts, and servers without `react` installed, as documented.
+- f5e66eb: exploreda-dsl --help and -h now exit with 0. They exited with 64, the code for wrong usage, after they printed the help.
+- 46be93d: In the Add chart dialog, Tab now goes through the preview to Cancel and Add to grid, so you can add a chart with the keyboard alone. Escape returns focus to Add chart. Shift+Tab stays inside a popover that starts with tabs, such as a chart's settings. Closing a trace returns focus to the mark that opened it.
+- dcf3ff6: In the project app, a chart title still being typed is kept when another file changes and the project reloads. When a changed folder can't be read, the page tries again, then says that edits to that file aren't saved.
+- 88d839e: Install fewer packages with exploreda: three dependencies that no code used are gone, and so are components that nothing could reach.
+- 9ee46c1: Names, labels, filter values, and file paths that hold braces, quotes, equals signs, colons, line breaks, or other special characters now survive saving a dashboard or project as text and opening it again. A formula with line breaks saves on one line.
+- 55a2541: Saving a dashboard as text now names each unfinished chart that opening the text will skip. seriesSettings.<series>.<key>= sets one series setting by its path. A date line past the range of dates no longer stops the save, and the setting reference says which values need another setting.
+- 7e2e93b: Saving an analysis file with shared charts writes each view's settings once, so a chart no longer goes missing with "names two charts" after a reload. A view that shows a chart the app can't draw still names it after a save.
+- 6c491f8: Tab now stops once at a chart's marks and once at its axes, instead of at every bar, tick, and grid line. Arrow keys, Home, and End move inside each group. Bars now say that Alt+Enter inspects them, as ticks do.
+- bbf285d: Text being typed in a chart, a callout or a histogram's bin settings stays when the host sends new rows or settings, and is reported when the host removes the chart. A 3D chart keeps a camera the host sets, even when a reader's own move hasn't saved yet.
+- 391d360: The line above a project's charts no longer repeats the row count, which the status bar shows, and section labels in menus and panels are in sentence case.
+- a1d159a: Treemap, sunburst and Sankey charts that sum a field say how many negative values they leave out. A JSON file in a project folder keeps the digits of whole numbers that are too long for a JavaScript number, so two IDs no longer become one.
+- a480f6d: Two tabs, or a tab and an agent, that change one project at the same moment no longer drop each other's sources. A save by another program that lands while the server saves the same file is kept.
+- ae21ca2: Undo or Delete during a drag no longer leaves the drop outline on the grid, and the next chart you add shows.
+
 ## 0.8.0
 
 ### Minor Changes
