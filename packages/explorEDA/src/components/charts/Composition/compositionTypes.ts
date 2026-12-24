@@ -62,6 +62,32 @@ export interface CompositionArtboard {
   height: number;
   /** The paper color. Report graphics keep it in either app theme. */
   background: string;
+  /** The type family for the whole graphic: a named stack or a CSS family. */
+  font?: string;
+}
+
+/** How a line of text is set, beyond its size, weight, and color. */
+export interface TextStyle {
+  /** A named stack or a CSS family; the artboard's unless set. */
+  font?: string;
+  italic?: boolean;
+  /** Extra space between letters, in artboard pixels. */
+  tracking?: number;
+  /** Text sits from its x, around it, or before it. Page text aligns in its width. */
+  align?: TextAlign;
+}
+
+export type TextAlign = "start" | "middle" | "end";
+
+/**
+ * Picks rows by one field's values, such as the stations in a table that
+ * also holds trips. It chooses what draws; it is not a filter, so a shared
+ * scale still spans every row.
+ */
+export interface RowTest {
+  field: string;
+  /** Kept values, separated by commas. */
+  values: string;
 }
 
 export type CompositionElement =
@@ -85,8 +111,17 @@ export interface LegendElement extends ElementBase {
   direction: "row" | "column";
   fontSize: number;
   color: string;
-  /** A row wraps to the next line past this width; the artboard's edge unless set. */
+  /**
+   * A row wraps to the next line past this width; the artboard's edge unless
+   * set. A value scale's swatches share this width between them.
+   */
   width?: number;
+  /**
+   * Text for a value scale's key, in order: one per swatch for classes and
+   * placed stops, or spread evenly along a ramp. An empty entry leaves its
+   * place bare.
+   */
+  labels?: string[];
   /**
    * A key of chosen marks instead of categories or a ramp: each entry draws
    * a mark's glyph, such as a band's fill or a muted path, beside its label.
@@ -118,7 +153,7 @@ interface ElementBase {
 
 export type TextRole = "title" | "subtitle" | "note";
 
-export interface TextElement extends ElementBase {
+export interface TextElement extends ElementBase, TextStyle {
   kind: "text";
   role: TextRole;
   text: string;
@@ -170,6 +205,17 @@ export interface ValueScale {
    * the end color, so one extreme value does not wash out the rest.
    */
   max?: number;
+  /**
+   * A fixed start for the ramp, in the value's units: values at or below it
+   * take the first color. Zero, or a shaded field's lowest value, unless set.
+   */
+  min?: number;
+  /**
+   * Class edges in the value's units, ascending. Each value takes the flat
+   * color of its class; an edge belongs to the class above it. `colors`
+   * holds one more entry than this.
+   */
+  breaks?: number[];
   /**
    * Fit this extent to the rows the filters leave. Absent, it reads every
    * row, so filtering keeps lengths and colors on one scale.
@@ -251,6 +297,8 @@ export interface PointMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Without a y scale, points sit on the frame's middle line: a dot row. */
   yScaleId?: string;
@@ -311,6 +359,8 @@ export interface PathMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Without a y scale, the path runs along the frame's middle line. */
   yScaleId?: string;
@@ -364,6 +414,8 @@ export interface SpanMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   /** Spans fill the frame's height and ignore y; the field exists so the mark fits the x–y family. */
   yScaleId?: string;
@@ -417,6 +469,8 @@ export interface BandMark {
   name: string;
   /** The inset the mark draws in; the main frame when unset. */
   frameId?: string;
+  /** The rows this mark draws; all of the unit's unless set. */
+  where?: RowTest;
   xScaleId: string;
   yScaleId: string;
   orderField: string;
@@ -795,6 +849,11 @@ export function markHasCategories(mark: MarkDefinition): boolean {
 
 /** The fields a mark reads, beyond its scales. */
 export function markFields(mark: MarkDefinition): string[] {
+  const fields = drawnFields(mark);
+  return isXyMark(mark) && mark.where ? [...fields, mark.where.field] : fields;
+}
+
+function drawnFields(mark: MarkDefinition): string[] {
   switch (mark.type) {
     case "strip":
       return mark.measureField ? [mark.measureField] : [];
@@ -926,6 +985,8 @@ export interface InsetFrame {
 export interface UnitElement extends ElementBase {
   kind: "unit";
   frame: { width: number; height: number };
+  /** The rows this unit repeats over and draws; every row unless set. */
+  where?: RowTest;
   /** A display window on the main frame. */
   window?: FrameWindow;
   /** Smaller frames inside each repeat, drawn after the main frame's marks. */
@@ -1062,11 +1123,13 @@ export type AnchorPick = "max" | "min" | "first" | "last" | "at";
  * anchors, x and y are a visual offset from the anchor point, so a nudge
  * keeps the attachment.
  */
-export interface AnnotationElement extends ElementBase {
+export interface AnnotationElement extends ElementBase, TextStyle {
   kind: "annotation";
   text: string;
   anchor: AnnotationAnchor;
   fontSize: number;
+  /** Semibold unless set. */
+  fontWeight?: 400 | 600 | 700;
   color: string;
   /** Draw a line from the anchor point to the text. */
   leader: boolean;
@@ -1074,6 +1137,25 @@ export interface AnnotationElement extends ElementBase {
 
 export const COMPOSITION_FONT =
   'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+/**
+ * Type families by the words a definition uses. System fonts only: an
+ * exported PNG draws the artboard as an image, which cannot load web fonts.
+ */
+export const FONT_STACKS: Record<string, string> = {
+  sans: COMPOSITION_FONT,
+  serif: 'Georgia, "Times New Roman", Times, serif',
+  mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  condensed:
+    '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", sans-serif',
+  script:
+    '"Snell Roundhand", "Apple Chancery", "Segoe Script", "URW Chancery L", cursive',
+};
+
+/** The CSS family for a font word; any other text is a CSS family already. */
+export function fontFamily(font: string | undefined) {
+  return font ? (FONT_STACKS[font] ?? font) : COMPOSITION_FONT;
+}
 
 export const INK = "#1f2328";
 export const MUTED_INK = "#5f6368";

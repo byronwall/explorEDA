@@ -21,6 +21,8 @@ import {
   type NumericScale,
   type PathMark,
   STACK_COLORS,
+  isXyMark,
+  type RowTest,
   type PointMark,
   type PositionScale,
   type StackMark,
@@ -72,6 +74,47 @@ export interface CompositionData {
   /** Each ranked mark's ranks per repeat, keyed `markId|repeatKey`, and the deepest rank per mark. */
   ranks?: Map<string, Record<number, number>>;
   rankMax?: Map<string, number>;
+}
+
+/** The rows a test keeps, matched by their value as text. */
+function whereTest(where: RowTest, data: Pick<CompositionData, "column">) {
+  const column = data.column(where.field);
+  const kept = new Set(
+    where.values
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+  return (id: number) => kept.has(categoryKey(column[id]));
+}
+
+/** The data cut to the rows a test keeps; the same data without one. */
+export function rowsWhere(
+  data: CompositionData,
+  where: RowTest | undefined
+): CompositionData {
+  if (!where) return data;
+  const test = whereTest(where, data);
+  return {
+    ...data,
+    allIds: data.allIds.filter(test),
+    liveIds: data.liveIds.filter(test),
+  };
+}
+
+/**
+ * The rows one mark of a unit can draw, across every repeat. Legends read
+ * categories and extents from the same rows as the mark, so the two agree.
+ */
+export function markRows(
+  unit: UnitElement,
+  mark: MarkDefinition,
+  data: CompositionData
+): CompositionData {
+  return rowsWhere(
+    rowsWhere(data, unit.where),
+    isXyMark(mark) ? mark.where : undefined
+  );
 }
 
 export interface PositionBin {
@@ -340,9 +383,12 @@ interface SummaryGroup {
 export function resolveUnit(
   definition: CompositionDefinition,
   unit: UnitElement,
-  data: CompositionData
+  graphic: CompositionData
 ): ResolvedUnit {
-  const subsets = repeatSubsets(unit, data, definition);
+  // The unit draws its own rows. Shared scales and whole-graphic measures
+  // still read every row, so units over one graphic stay aligned.
+  const subsets = repeatSubsets(unit, graphic, definition);
+  let data = rowsWhere(graphic, unit.where);
   const scale = (id: string) =>
     definition.scales.find((item) => item.id === id);
   const marks: ResolvedMark[] = [];
@@ -577,10 +623,13 @@ export function resolveUnit(
       const yColumn = data.column(rankBy!.field);
       const order = ("rank" in mark ? mark.rank : undefined) ?? "desc";
       for (const subset of subsets) {
-        const ids =
+        const rows =
           "population" in mark && mark.population === "composition"
             ? data.liveIds
             : subset.liveIds;
+        const ids = mark.where
+          ? rows.filter(whereTest(mark.where, data))
+          : rows;
         const record = rankRows(ids, xColumn, yColumn, order);
         ranks.set(`${mark.id}|${subset.key}`, record);
         const deepest = Math.max(0, minMax(Object.values(record))[1]);
@@ -621,7 +670,7 @@ export function resolveUnit(
       return positionBins(scale, data.column(scale.field), subset.allIds);
     let bins = sharedBins.get(scale.id);
     if (!bins) {
-      bins = positionBins(scale, data.column(scale.field), data.allIds);
+      bins = positionBins(scale, data.column(scale.field), graphic.allIds);
       sharedBins.set(scale.id, bins);
     }
     return bins;
@@ -649,7 +698,7 @@ export function resolveUnit(
   for (const scale of definition.scales)
     if (
       scale.kind === "numeric" &&
-      isDateColumn(data.column(scale.field), data.allIds)
+      isDateColumn(data.column(scale.field), graphic.allIds)
     )
       dateScales.add(scale.id);
   const axisFor = (
@@ -696,7 +745,7 @@ export function resolveUnit(
       // rows inside the window on every other field.
       const inside = windowTest(window, data);
       const ids = (
-        scale.domain === "instance" ? subset.allIds : data.allIds
+        scale.domain === "instance" ? subset.allIds : graphic.allIds
       ).filter(inside);
       const key = `${scale.id}|${scale.domain === "instance" ? subset.key : ""}|${window.field}|${window.min ?? ""}|${window.max ?? ""}`;
       let domain = windowedDomains.get(key);
@@ -722,7 +771,7 @@ export function resolveUnit(
     if (!domain) {
       domain = bound
         ? numericDomainOf(scale, quartileExtent(scale))
-        : numericDomain(scale, columnsOf(scale), data.allIds);
+        : numericDomain(scale, columnsOf(scale), graphic.allIds);
       sharedDomains.set(scale.id, domain);
     }
     return domain;
@@ -839,6 +888,11 @@ export function resolveUnit(
     })
   );
 
+  // Each x–y mark's rows across the graphic, for its colors and sizes.
+  const rowsOf = new Map(
+    xys.map(({ mark }) => [mark.id, rowsWhere(data, mark.where)])
+  );
+
   const nodes: SceneNode[] = [];
   const instances: ResolvedInstance[] = [];
   const labelSize = unit.label.fontSize;
@@ -878,7 +932,7 @@ export function resolveUnit(
   const sizes = weightCalc
     ? (() => {
         const weights = subsets.map((subset) =>
-          Math.max(0, evaluateCalc(weightCalc, data, subset).value ?? 0)
+          Math.max(0, evaluateCalc(weightCalc, graphic, subset).value ?? 0)
         );
         const total = weights.reduce((sum, weight) => sum + weight, 0);
         const base = unit.frame[weighted] * subsets.length;
@@ -936,7 +990,7 @@ export function resolveUnit(
     const labelCalc = definition.calculations.find(
       (calc) => calc.id === unit.label.valueCalcId
     );
-    const labelValue = labelCalc && evaluateCalc(labelCalc, data, subset);
+    const labelValue = labelCalc && evaluateCalc(labelCalc, graphic, subset);
     // A ridge rises from its baseline, so its name sits on that line;
     // other rows center their names.
     const labelRowY = (bounds: Bounds) =>
@@ -1136,13 +1190,21 @@ export function resolveUnit(
       marksHere: ResolvedXy[]
     ) => {
       const inside = window ? windowTest(window, data) : undefined;
-      const frameData = inside
-        ? { ...data, liveIds: data.liveIds.filter(inside) }
-        : data;
-      const frameSubset = inside
-        ? { ...subset, liveIds: subset.liveIds.filter(inside) }
-        : subset;
       for (const item of marksHere) {
+        const rows = rowsOf.get(item.mark.id)!;
+        const frameData = inside
+          ? { ...rows, liveIds: rows.liveIds.filter(inside) }
+          : rows;
+        const kept = item.mark.where && whereTest(item.mark.where, data);
+        const frameSubset =
+          inside || kept
+            ? {
+                ...subset,
+                liveIds: subset.liveIds.filter(
+                  (id) => (!inside || inside(id)) && (!kept || kept(id))
+                ),
+              }
+            : subset;
         const axes = {
           x: axisFor(
             item.x,
@@ -1168,7 +1230,7 @@ export function resolveUnit(
           shadeScale?.kind === "value" &&
           (item.mark.type === "point" || item.mark.type === "path") &&
           item.mark.valueField
-            ? rowShade(shadeScale, item.mark.valueField, data)
+            ? rowShade(shadeScale, item.mark.valueField, rows)
             : undefined;
         const drawn =
           item.mark.type === "band"
@@ -1723,9 +1785,10 @@ export function windowTest(window: FrameWindow, data: CompositionData) {
  */
 export function repeatSubsets(
   unit: UnitElement,
-  data: CompositionData,
+  graphic: CompositionData,
   definition?: CompositionDefinition
 ): Subset[] {
+  const data = rowsWhere(graphic, unit.where);
   const field = unit.repeat.field;
   if (!field)
     return [
@@ -1769,7 +1832,8 @@ export function repeatSubsets(
     const values = new Map(
       subsets.map((subset) => [
         subset.key,
-        evaluateCalc(calc, data, { ...subset, liveIds: subset.allIds }).value,
+        evaluateCalc(calc, graphic, { ...subset, liveIds: subset.allIds })
+          .value,
       ])
     );
     const sign = unit.repeat.direction === "desc" ? -1 : 1;
@@ -2217,8 +2281,8 @@ export function valueColorSigned(
   value: number,
   maxAbs: number
 ) {
+  if (!scale.center) return rampColor(scale, value, maxAbs);
   const share = valueShare(scale, Math.abs(value), maxAbs);
-  if (!scale.center) return valueColor(scale, share);
   const end =
     value < 0 ? scale.colors[0]! : scale.colors[scale.colors.length - 1]!;
   return scaleLinear<string>()
@@ -2959,8 +3023,11 @@ export function shadeColor(
       value,
       Math.max(Math.abs(domain[0]), Math.abs(domain[1]))
     );
-  const span = domain[1] - domain[0];
-  return valueColor(scale, span > 0 ? (value - domain[0]) / span : 0);
+  if (scale.breaks) return classColor(scale, value);
+  const read = scaleTransform(scale);
+  const low = read(domain[0]);
+  const span = read(domain[1]) - low;
+  return valueColor(scale, span > 0 ? (read(value) - low) / span : 0);
 }
 
 /** Colors a row by a numeric field through a value scale. */
@@ -2991,6 +3058,7 @@ function rowShade(
     max = scale.max;
     if (scale.center !== undefined) min = -scale.max;
   }
+  if (scale.min !== undefined && scale.center === undefined) min = scale.min;
   const domain: [number, number] = Number.isFinite(min) ? [min, max] : [0, 1];
   return {
     color: (rowId) => {
@@ -4220,16 +4288,44 @@ export function inkOn(fill: string): { fill: string; halo?: string } {
   return { fill: onInk >= onWhite ? INK : "#ffffff" };
 }
 
-/** Maps a value to 0–1 along a value scale with this maximum. */
+/** A value scale's spacing. Square root and log read values below zero as zero. */
+function scaleTransform(scale: ValueScale): (value: number) => number {
+  if (scale.transform === "sqrt")
+    return (value) => Math.sqrt(Math.max(0, value));
+  if (scale.transform === "log")
+    return (value) => Math.log1p(Math.max(0, value));
+  return (value) => value;
+}
+
+/** Maps a value to 0–1 along a value scale, from its low end to this maximum. */
 export function valueShare(scale: ValueScale, value: number, max: number) {
-  if (max <= 0 || value <= 0) return 0;
-  const transform =
-    scale.transform === "sqrt"
-      ? Math.sqrt
-      : scale.transform === "log"
-        ? Math.log1p
-        : (input: number) => input;
-  return Math.min(1, transform(value) / transform(max));
+  const min = scale.center === undefined ? (scale.min ?? 0) : 0;
+  if (max <= min || value <= min) return 0;
+  const read = scaleTransform(scale);
+  return Math.min(1, (read(value) - read(min)) / (read(max) - read(min)));
+}
+
+/** The class a value falls in, from zero; an edge belongs to the class above. */
+export function classIndex(breaks: number[], value: number) {
+  let index = 0;
+  while (index < breaks.length && value >= breaks[index]!) index += 1;
+  return index;
+}
+
+function classColor(scale: ValueScale, value: number) {
+  return scale.colors[classIndex(scale.breaks!, value)]!;
+}
+
+/** A value's color on a scale that does not diverge: its class, or its place on the ramp. */
+export function rampColor(scale: ValueScale, value: number, max: number) {
+  return scale.breaks
+    ? classColor(scale, value)
+    : valueColor(scale, valueShare(scale, magnitude(scale, value), max));
+}
+
+/** How far a value reaches along its scale: its size, or itself from a set low end. */
+function magnitude(scale: ValueScale, value: number) {
+  return scale.min === undefined ? Math.abs(value) : value;
 }
 
 export function valueColor(scale: ValueScale, share: number) {
@@ -4240,8 +4336,9 @@ export function valueColor(scale: ValueScale, share: number) {
           scale.colors.length > 1 ? index / (scale.colors.length - 1) : 0
         );
   // Even the smallest value stays visible against the paper on a plain ramp;
-  // a placed multistop ramp maps shares exactly.
-  const position = scale.stops ? share : 0.1 + 0.9 * share;
+  // a ramp with placed stops or a set low end maps shares exactly.
+  const exact = scale.stops || scale.min !== undefined;
+  const position = exact ? share : 0.1 + 0.9 * share;
   return scaleLinear<string>().domain(stops).range(scale.colors).clamp(true)(
     position
   );
@@ -4266,14 +4363,14 @@ function glyphNodes(
     // A diverging scale reads the sign; other scales read the magnitude.
     const share = glyph.missing
       ? 0
-      : valueShare(scale, Math.abs(glyph.value), max);
+      : valueShare(scale, magnitude(scale, glyph.value), max);
     const left = frame.x + position * band;
     const fill = glyph.missing
       ? (mark.missing ?? mark.fill)
       : mark.encoding === "color"
         ? scale.center
           ? valueColorSigned(scale, glyph.value, max)
-          : valueColor(scale, share)
+          : rampColor(scale, glyph.value, max)
         : mark.fill;
     // A missing cell draws as a full, neutral cell whatever the encoding.
     const encoding = glyph.missing ? "color" : mark.encoding;

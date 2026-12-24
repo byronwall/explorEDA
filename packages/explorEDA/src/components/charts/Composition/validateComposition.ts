@@ -18,8 +18,27 @@ function isPlaced(value: Value) {
   );
 }
 
+const optional = (value: unknown, check: (value: unknown) => boolean) =>
+  value === undefined || check(value);
+const isBoolean = (value: unknown) => typeof value === "boolean";
+
+function isTextStyle(value: Value) {
+  return (
+    optional(value.font, isString) &&
+    optional(value.italic, isBoolean) &&
+    optional(value.tracking, isNumber) &&
+    optional(value.align, (item) => oneOf(item, ["start", "middle", "end"]))
+  );
+}
+
+/** Rows picked by a field's values. */
+function isRowTest(value: unknown) {
+  return isRecord(value) && isString(value.field) && isString(value.values);
+}
+
 function isTextElement(value: Value) {
   return (
+    isTextStyle(value) &&
     ["title", "subtitle", "note"].includes(value.role as string) &&
     isString(value.text) &&
     isNumber(value.width) &&
@@ -46,6 +65,7 @@ function isFocus(value: unknown) {
 function isMark(value: unknown) {
   if (!isRecord(value) || !isString(value.id) || !isString(value.name))
     return false;
+  if (!optional(value.where, isRowTest)) return false;
   if (value.type === "point")
     return (
       (value.valueField === undefined || isString(value.valueField)) &&
@@ -345,7 +365,8 @@ function isUnitElement(value: Value) {
     )
   )
     return false;
-  if (!isWindow(value.window)) return false;
+  if (!isWindow(value.window) || !optional(value.where, isRowTest))
+    return false;
   return (
     isRecord(frame) &&
     isNumber(frame.width) &&
@@ -430,6 +451,20 @@ function isScale(value: unknown) {
         value.stops.every(
           (stop: unknown) => isNumber(stop) && stop >= 0 && stop <= 1
         ))) &&
+    optional(value.min, isNumber) &&
+    // Flat classes: ascending edges, one color more than edges, and no ramp.
+    optional(
+      value.breaks,
+      (breaks) =>
+        Array.isArray(breaks) &&
+        breaks.length + 1 === (value.colors as unknown[]).length &&
+        breaks.every(
+          (edge, index) =>
+            isNumber(edge) && (index === 0 || edge > breaks[index - 1])
+        ) &&
+        value.stops === undefined &&
+        value.center === undefined
+    ) &&
     (value.center === undefined || isString(value.center)) &&
     (value.max === undefined || (isNumber(value.max) && value.max > 0))
   );
@@ -518,6 +553,8 @@ function isAnchor(value: unknown) {
 function isAnnotationElement(value: Value) {
   return (
     isString(value.text) &&
+    isTextStyle(value) &&
+    optional(value.fontWeight, (item) => oneOf(item, [400, 600, 700])) &&
     isAnchor(value.anchor) &&
     isNumber(value.fontSize) &&
     value.fontSize > 0 &&
@@ -548,6 +585,10 @@ function isElement(value: unknown) {
         isString(value.color) &&
         (value.width === undefined ||
           (isNumber(value.width) && value.width > 0)) &&
+        optional(
+          value.labels,
+          (labels) => Array.isArray(labels) && labels.every(isString)
+        ) &&
         (value.items === undefined ||
           (Array.isArray(value.items) &&
             value.items.every(
@@ -640,6 +681,7 @@ export function isCompositionDefinition(
     isNumber(artboard.height) &&
     artboard.height > 0 &&
     isString(artboard.background) &&
+    optional(artboard.font, isString) &&
     Array.isArray(elements) &&
     elements.every(isElement) &&
     new Set(elements.map((element) => (element as Value).id)).size ===

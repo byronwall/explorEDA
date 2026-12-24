@@ -2471,6 +2471,7 @@ export function compileDocument(
           return value && value > 0 ? value : undefined;
         };
         const background = take("background");
+        const font = take("font");
         const problems: CompositionProblem[] = [];
         const composition = lowerComposition(
           declaration,
@@ -2478,6 +2479,7 @@ export function compileDocument(
             width: size("width"),
             height: size("height"),
             background: background && single(background.value),
+            font: font && single(font.value),
           },
           problems
         );
