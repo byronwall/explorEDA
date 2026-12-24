@@ -8,6 +8,7 @@ source @train_stops path=data/train-stops.csv {
   field station string
   field stop_order number
   field hours number
+  field time date
   field position number
 }
 
@@ -22,10 +23,17 @@ source @stations path=data/stations.csv {
   field position number
 }
 
-query @train_stops "train_stops" glyph=◆ {
-  source train_stops
+source @track path=data/track.csv {
+  field run string
+  field order number
+  field line string
+  field station string
+  field lat number
+  field lon number
 }
 
-query @stations "stations" glyph=◆ {
-  source stations
+query @train_stops "Train stops, stations and track" glyph=◆ {
+  source train_stops
+  append stations keep-fields
+  append track keep-fields
 }

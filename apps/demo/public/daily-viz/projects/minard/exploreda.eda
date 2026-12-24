@@ -17,19 +17,15 @@ source @cities key=city path=data/cities.csv {
 
 source @temperature key=long path=data/temperature.csv {
   field long number
+  field lat number
   field temp number
   field days number
   field date string
+  field label string
 }
 
-query @troops "troops" glyph=◆ {
+query @march "Troops, cities and temperatures" glyph=◆ {
   source troops
-}
-
-query @cities "cities" glyph=◆ {
-  source cities
-}
-
-query @temperature "temperature" glyph=◆ {
-  source temperature
+  append cities keep-fields
+  append temperature keep-fields
 }

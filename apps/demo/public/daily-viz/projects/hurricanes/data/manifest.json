@@ -24,6 +24,7 @@
     "fixes.csv holds 00 and 12 UTC fixes; a storm with neither keeps its 06/18 fixes.",
     "wind: USA_WIND in knots, else WMO_WIND, else blank. Agencies average over different periods (US 1 minute; most WMO centres 10 minutes), so values are not strictly comparable.",
     "basin and name: from the storm's first kept fix. max_wind: over all 6-hourly fixes. fixes: rows in fixes.csv.",
+    "seasons.csv and strength.csv: 6-hourly fixes with a recorded wind, counted by season. storm_fixes are under 64 knots, hurricane_fixes 64 and over. category: 0 under 64 knots, then the Saffir-Simpson categories 1 to 5.",
     "lon: -180 to 180. Tracks that cross the antimeridian jump between the two edges."
   ],
   "files": [
@@ -54,6 +55,28 @@
       ],
       "bytes": 338273,
       "sha256": "046d91407463a9c35e4f90214882a34c92496bb4c20b3be636b037fdaa773bf0"
+    },
+    {
+      "file": "seasons.csv",
+      "rows": 177,
+      "columns": [
+        "season",
+        "storm_fixes",
+        "hurricane_fixes"
+      ],
+      "bytes": 2288,
+      "sha256": "187cb3f48b101d7787b3ab63d01e1ef7e966fe49f7f464de073a126c35f8c6ab"
+    },
+    {
+      "file": "strength.csv",
+      "rows": 871,
+      "columns": [
+        "season",
+        "category",
+        "fixes"
+      ],
+      "bytes": 9008,
+      "sha256": "601c6f49591f1239f6de61f71560e05a323b2f0b1044a28c6ae4ba474f596cbb"
     },
     {
       "file": "land.csv",

@@ -43,7 +43,34 @@ const troops: Row[] = data("Minard.troops").map((row, index) => ({
   order: index + 1,
 }));
 const cities = data("Minard.cities");
-const temperature = data("Minard.temp");
+// The retreat's main column, east to west, places each reading on the map.
+const retreat = troops
+  .filter((row) => row.group === 1 && row.direction === "R")
+  .map((row) => [row.long as number, row.lat as number] as const);
+const latitudeAt = (long: number) => {
+  for (let i = 1; i < retreat.length; i++) {
+    const [[east, a], [west, b]] = [retreat[i - 1]!, retreat[i]!];
+    if (long <= east && long >= west)
+      return east === west ? a : a + ((east - long) / (east - west)) * (b - a);
+  }
+  throw new Error(`No retreat position at ${long}`);
+};
+// Minard numbers the old Roman months: 8bre is October and Xbre December.
+const MONTHS: Record<string, string> = {
+  Oct: "8bre",
+  Nov: "9bre",
+  Dec: "Xbre",
+};
+const reading = (temp: number, date: string | null) => {
+  const [, month, day] = /^([A-Z][a-z]+)(\d+)$/.exec(date ?? "") ?? [];
+  const degrees = temp === 0 ? "Zéro" : `−${Math.abs(temp)}°`;
+  return month ? `${degrees} le ${Number(day)} ${MONTHS[month]}` : degrees;
+};
+const temperature = data("Minard.temp").map((row) => ({
+  ...row,
+  lat: Math.round(latitudeAt(row.long as number) * 1000) / 1000,
+  label: reading(row.temp as number, row.date as string | null),
+})) as Row[];
 
 const range = (rows: Row[], field: string) => {
   const values = rows.map((row) => row[field] as number);
@@ -78,7 +105,7 @@ const files = [
   writeCsv(path.join(outDir, "cities.csv"), ["city", "long", "lat"], cities),
   writeCsv(
     path.join(outDir, "temperature.csv"),
-    ["long", "temp", "days", "date"],
+    ["long", "lat", "temp", "days", "date", "label"],
     temperature
   ),
 ];
@@ -96,6 +123,8 @@ const manifest = {
   },
   preparation: [
     "Values are as packaged. direction: A is advance, R is retreat.",
+    "temperature lat: computed here, not in the package: the retreat's main column interpolated at the reading's longitude.",
+    "temperature label: the reading and its date in French, written here from temp and date.",
     "order: row position in Minard.troops.",
     "temp: degrees Réaumur on Minard's graphic; the package documentation gives no unit.",
   ],

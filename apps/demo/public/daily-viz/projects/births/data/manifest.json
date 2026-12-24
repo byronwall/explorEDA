@@ -34,14 +34,15 @@
       "rows": 366,
       "columns": [
         "month",
+        "month_short",
         "month_name",
         "day",
         "births_per_day",
         "years",
         "rank"
       ],
-      "bytes": 10134,
-      "sha256": "0cea562f75bce60fec901fc7c1286966ca55dca435a1506ecd4b3e629fe9600e"
+      "bytes": 12036,
+      "sha256": "bf1538cc59fea9ed2c09dbc94689ee263b3c93e9437aa29f93310bd48e451b4d"
     }
   ],
   "audit": {

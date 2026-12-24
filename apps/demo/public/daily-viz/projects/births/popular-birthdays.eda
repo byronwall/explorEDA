@@ -1,16 +1,19 @@
 eda query=birthdays
-dashboard "How popular is your birthday?"
+dashboard "How common is your birthday?"
 grid columns=12 rowHeight=76
-composition @cp-births-popular-birthdays width=960 height=610 at=0,0,12,9 {
-  title "HOW POPULAR IS YOUR BIRTHDAY?" at=32,28 fontSize=22 color=#666666
-  subtitle "Two decades of American birthdays, averaged by month and day." at=32,62 fontSize=13
+composition @cp-births-popular-birthdays width=1160 height=700 at=0,0,12,10 {
   scale position birthdays.day
-  scale value "Births" colors=#fff7f3,#fde0dd,#fcc5c0,#fa9fb5,#f768a1,#dd3497,#ae017e,#7a0177,#49006a stops=0,0.5,0.6,0.68,0.75,0.8,0.86,0.92,0.97
-  unit Months at=32,150 size=810x24 {
-    repeat birthdays.month gap=1 order=label
-    label width=60 fontSize=12
-    strip Days position=birthdays.day valueScale=Births aggregation=average measureField=birthdays.births_per_day inset=0.5
+  scale value "U.S. average daily births, 1994–2014" colors=#fff7f3,#fde0dd,#fcc5c0,#fa9fb5,#f768a1,#dd3497,#ae017e,#7a0177,#49006a breaks=9000,10500,10750,11000,11250,11500,11850,12050
+  measure max(birthdays.month) name="Month number" filters=ignore
+  title "HOW COMMON IS YOUR BIRTHDAY?" at=0,12 width=700 fontSize=25 color=#666666
+  subtitle "American births on each day of the year, averaged over two decades." at=0,48 width=700 fontSize=16 italic=true
+  legend Key at=790,106 unit=Months mark=Days scale="U.S. average daily births, 1994–2014" width=350 fontSize=13 color=#666666 labels="< 9k","","","",11k,"","","","> 12k"
+  unit Months at=0,186 size=890x27 {
+    repeat birthdays.month_short gap=2 order=value orderBy="Month number" direction=asc limit=12
+    label width=46 fontSize=13 align=end fontWeight=400 color=#777777
+    axis birthdays.day side=top step=1 fontSize=13 color=#777777
+    strip Days position=birthdays.day valueScale="U.S. average daily births, 1994–2014" aggregation=average measureField=birthdays.births_per_day inset=1
   }
-  legend "Births a day" at=600,100 unit=Months mark=Days scale=Births fontSize=10
-  footnote "Data: CDC/NCHS (1994-1999) and Social Security Administration (2000-2014), via FiveThirtyEight. After Matt Stiles, The Daily Viz (2016)." at=32,570 fontSize=10
+  footnote "Leap day averages only the leap years. Data: CDC/NCHS (1994–1999) and Social Security Administration (2000–2014), via FiveThirtyEight." at=0,590 width=1100 fontSize=14 italic=true color=#888888
+  footnote "After Matt Stiles, The Daily Viz, 2016." at=0,616 width=1100 fontSize=14 italic=true color=#888888
 }

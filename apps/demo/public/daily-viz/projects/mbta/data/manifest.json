@@ -27,12 +27,13 @@
   "preparation": [
     "Routes Red, Orange, and Blue; Mattapan is excluded. Trips with at least 2 observed stops, first seen at or after 05:00.",
     "hours: decimal hours after service-day midnight in America/New_York, so it can pass 24. Nothing is filled from the schedule.",
+    "time: the same moment as a local date and time with no zone. track: each run of track once, with the Braintree branch from the fork at JFK/UMass.",
     "A trip's first stop is timed by its departure, the next stop's observed move_timestamp (its own stop_timestamp if that is missing), because its arrival includes the layover.",
     "Every other stop is timed by its arrival, stop_timestamp (first stopped status, or LAMP's last arrival prediction when there is none). A stop without one is dropped: its move_timestamp is the departure from the previous stop.",
     "A stop whose time breaks the trip's stop order is left out, keeping the longest increasing run.",
     "trip: LAMP trip_id, including added trips, renumbered in order of first time. stop_order: position among the trip's kept stops. branch: from branch_route_id; blank for Red trips never seen south of JFK/UMass.",
     "stations: order and km from Alewife, Oak Grove, or Bowdoin. Both Red branches continue the count after JFK/UMass.",
-    "position: km on one shared axis that lays the panels side by side, 1.2 km apart: Alewife to Ashmont, North Quincy to Braintree, Wonderland to Bowdoin, Oak Grove to Forest Hills.",
+    "position: station count on one shared axis that lays the panels side by side: Alewife to Ashmont, North Quincy to Braintree, Wonderland to Bowdoin, Oak Grove to Forest Hills.",
     "km: distance along the trip shape from shapes.txt (summed segment lengths, each station projected to its nearest point); shape_dist_traveled is empty."
   ],
   "files": [
@@ -47,10 +48,11 @@
         "station",
         "stop_order",
         "hours",
+        "time",
         "position"
       ],
-      "bytes": 916493,
-      "sha256": "403e4f2ed161cc28786e6c6cdc5cacf3792016a305235aceec2852d13e4ec574"
+      "bytes": 1215291,
+      "sha256": "77672d93cbac1e56fe110e86f4b652b9a0da4f1062cf6195100f1e172473d168"
     },
     {
       "file": "stations.csv",
@@ -65,8 +67,22 @@
         "lon",
         "position"
       ],
-      "bytes": 3058,
-      "sha256": "cc1ed1c6752399985651dec209a66e926640338d73af98b737cc19dfb42b7897"
+      "bytes": 2849,
+      "sha256": "141c37ab990c2f1a102f66a2904d4c28fc0c8c9d38f53fece4763038b8c17070"
+    },
+    {
+      "file": "track.csv",
+      "rows": 55,
+      "columns": [
+        "run",
+        "order",
+        "line",
+        "station",
+        "lat",
+        "lon"
+      ],
+      "bytes": 2813,
+      "sha256": "2d2f418f7f10bf17bf733e1ed675e287499da1f837d6b4e903ca0b9a811f257c"
     }
   ],
   "audit": {

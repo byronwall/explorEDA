@@ -74,6 +74,9 @@ const monthName = new Intl.DateTimeFormat("en-US", {
   month: "long",
   timeZone: "UTC",
 });
+// Newspaper style: the short months keep their names.
+const MONTHS =
+  "Jan. Feb. March April May June July Aug. Sept. Oct. Nov. Dec.".split(" ");
 const means = [...dates.values()]
   .map((entry) => ({
     ...entry,
@@ -83,6 +86,7 @@ const means = [...dates.values()]
 const ranked = [...means].sort((a, b) => b.mean - a.mean);
 const rows: Row[] = means.map((entry) => ({
   month: entry.month,
+  month_short: MONTHS[entry.month - 1]!,
   month_name: monthName.format(Date.UTC(2000, entry.month - 1, 1)),
   day: entry.day,
   births_per_day: round(entry.mean, 2),

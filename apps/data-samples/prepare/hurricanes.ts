@@ -229,6 +229,47 @@ const stormsFile = writeCsv(
   stormRows
 );
 
+// Six-hourly fixes with a recorded wind, counted by season and category.
+const categoryOf = (wind: number) =>
+  wind >= 137
+    ? 5
+    : wind >= 113
+      ? 4
+      : wind >= 96
+        ? 3
+        : wind >= 83
+          ? 2
+          : wind >= 64
+            ? 1
+            : 0;
+const seasonCounts = new Map<number, number[]>();
+for (const storm of ordered) {
+  const counts = seasonCounts.get(storm.season) ?? [0, 0, 0, 0, 0, 0];
+  for (const fix of storm.fixes) {
+    if (fix.wind !== null) counts[categoryOf(fix.wind)]!++;
+  }
+  seasonCounts.set(storm.season, counts);
+}
+const seasons = [...seasonCounts].sort((a, b) => a[0] - b[0]);
+const seasonsFile = writeCsv(
+  path.join(outDir, "seasons.csv"),
+  ["season", "storm_fixes", "hurricane_fixes"],
+  seasons.map(([season, counts]) => ({
+    season,
+    storm_fixes: counts[0]!,
+    hurricane_fixes: counts.slice(1).reduce((sum, count) => sum + count, 0),
+  }))
+);
+const strengthFile = writeCsv(
+  path.join(outDir, "strength.csv"),
+  ["season", "category", "fixes"],
+  seasons.flatMap(([season, counts]) =>
+    counts.flatMap((fixes, category) =>
+      fixes ? [{ season, category, fixes }] : []
+    )
+  )
+);
+
 // --- Land outline ------------------------------------------------------------
 
 const landSource = await cachedDownload(LAND_URL, cacheDir);
@@ -351,9 +392,10 @@ const manifest = {
       : "fixes.csv holds every 6-hourly fix.",
     "wind: USA_WIND in knots, else WMO_WIND, else blank. Agencies average over different periods (US 1 minute; most WMO centres 10 minutes), so values are not strictly comparable.",
     "basin and name: from the storm's first kept fix. max_wind: over all 6-hourly fixes. fixes: rows in fixes.csv.",
+    "seasons.csv and strength.csv: 6-hourly fixes with a recorded wind, counted by season. storm_fixes are under 64 knots, hurricane_fixes 64 and over. category: 0 under 64 knots, then the Saffir-Simpson categories 1 to 5.",
     "lon: -180 to 180. Tracks that cross the antimeridian jump between the two edges.",
   ],
-  files: [fixesFile!, stormsFile, landFile],
+  files: [fixesFile!, stormsFile, seasonsFile, strengthFile, landFile],
   audit,
 };
 writeFileSync(

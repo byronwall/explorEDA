@@ -261,30 +261,25 @@ for (const line of LINES) {
 }
 
 // Each station's place on one shared axis: the Red Line to Ashmont, then its
-// Braintree branch, then Blue from Wonderland and Orange from Oak Grove.
-// Distances stay in km; `PANEL_GAP` separates the panels.
-const PANEL_GAP = 1.2;
-const kmOf = (line: string, station: string) =>
-  Number(stations.find((r) => r.line === line && r.station === station)!.km);
-const ashmont = kmOf("Red", "Ashmont");
-const quincy = kmOf("Red", "North Quincy");
-const braintreeEnd = ashmont + PANEL_GAP + kmOf("Red", "Braintree") - quincy;
-const wonderland = kmOf("Blue", "Wonderland");
-const orangeStart = braintreeEnd + PANEL_GAP + wonderland + PANEL_GAP;
+// Braintree branch, then Blue from Wonderland and Orange from Oak Grove. Every
+// station is one step from the next, and so is every panel.
+const placed = (line: string, branch?: string) =>
+  stations.filter(
+    (row) =>
+      row.line === line &&
+      (branch === undefined || (row.branch === "Braintree") === (branch !== ""))
+  );
+const axis = [
+  ...placed("Red", ""),
+  ...placed("Red", "Braintree"),
+  ...placed("Blue").reverse(),
+  ...placed("Orange"),
+];
 const position = new Map<string, number>();
-for (const row of stations) {
-  const km = Number(row.km);
-  const at =
-    row.line === "Orange"
-      ? orangeStart + km
-      : row.line === "Blue"
-        ? braintreeEnd + PANEL_GAP + wonderland - km
-        : row.branch === "Braintree"
-          ? ashmont + PANEL_GAP + km - quincy
-          : km;
-  row.position = round(at, 3);
-  position.set(`${row.line}|${row.station}`, round(at, 3));
-}
+axis.forEach((row, index) => {
+  row.position = index;
+  position.set(`${row.line}|${row.station}`, index);
+});
 // --- Observed train stops from LAMP. ----------------------------------------
 
 type Event = {
@@ -411,6 +406,15 @@ const observed = [...Map.groupBy(events, (row) => row.trip_id).values()]
       a.row.trip_id.localeCompare(b.row.trip_id)
   );
 
+/** Seconds after service-day midnight as a local date and time without a zone. */
+const clockTime = (seconds: number) =>
+  new Date(
+    Date.parse(`${OBSERVED_DATE}T00:00:00Z`) + Math.round(seconds) * 1000
+  )
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
+
 const trainStops: Row[] = observed.flatMap(({ row, branch, list }, index) =>
   list.map((call, order) => {
     const at = position.get(`${row.route_id}|${call.name}`);
@@ -432,6 +436,7 @@ const trainStops: Row[] = observed.flatMap(({ row, branch, list }, index) =>
       station: call.name,
       stop_order: order + 1,
       hours: round(call.time / 3600, 4),
+      time: clockTime(call.time),
       position: at,
     };
   })
@@ -479,6 +484,36 @@ const files = [
     stations
   ),
 ];
+// Each run of track once, for a map: the Braintree branch starts at the fork.
+const fork = stations.find((row) => row.station === "JFK/UMass")!;
+const track = [
+  [
+    "Red to Ashmont",
+    stations.filter((r) => r.line === "Red" && r.branch !== "Braintree"),
+  ],
+  [
+    "Red to Braintree",
+    [fork, ...stations.filter((r) => r.branch === "Braintree")],
+  ],
+  ["Orange", stations.filter((r) => r.line === "Orange")],
+  ["Blue", stations.filter((r) => r.line === "Blue")],
+] as const;
+files.push(
+  writeCsv(
+    path.join(outDir, "track.csv"),
+    ["run", "order", "line", "station", "lat", "lon"],
+    track.flatMap(([run, rows]) =>
+      rows.map(({ line, station, lat, lon }, index) => ({
+        run,
+        order: index + 1,
+        line,
+        station,
+        lat,
+        lon,
+      }))
+    )
+  )
+);
 const retrieved = (file: string) =>
   statSync(file).mtime.toISOString().slice(0, 10);
 const manifest = {
@@ -511,12 +546,13 @@ const manifest = {
   preparation: [
     "Routes Red, Orange, and Blue; Mattapan is excluded. Trips with at least 2 observed stops, first seen at or after 05:00.",
     "hours: decimal hours after service-day midnight in America/New_York, so it can pass 24. Nothing is filled from the schedule.",
+    "time: the same moment as a local date and time with no zone. track: each run of track once, with the Braintree branch from the fork at JFK/UMass.",
     "A trip's first stop is timed by its departure, the next stop's observed move_timestamp (its own stop_timestamp if that is missing), because its arrival includes the layover.",
     "Every other stop is timed by its arrival, stop_timestamp (first stopped status, or LAMP's last arrival prediction when there is none). A stop without one is dropped: its move_timestamp is the departure from the previous stop.",
     "A stop whose time breaks the trip's stop order is left out, keeping the longest increasing run.",
     "trip: LAMP trip_id, including added trips, renumbered in order of first time. stop_order: position among the trip's kept stops. branch: from branch_route_id; blank for Red trips never seen south of JFK/UMass.",
     "stations: order and km from Alewife, Oak Grove, or Bowdoin. Both Red branches continue the count after JFK/UMass.",
-    "position: km on one shared axis that lays the panels side by side, 1.2 km apart: Alewife to Ashmont, North Quincy to Braintree, Wonderland to Bowdoin, Oak Grove to Forest Hills.",
+    "position: station count on one shared axis that lays the panels side by side: Alewife to Ashmont, North Quincy to Braintree, Wonderland to Bowdoin, Oak Grove to Forest Hills.",
     "km: distance along the trip shape from shapes.txt (summed segment lengths, each station projected to its nearest point); shape_dist_traveled is empty.",
   ],
   files,

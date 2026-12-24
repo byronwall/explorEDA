@@ -16,7 +16,21 @@ source @land path=data/land.csv {
   field lat number
 }
 
-query @storms "Storm fixes and land" glyph=◆ {
+source @seasons path=data/seasons.csv {
+  field season number
+  field storm_fixes number
+  field hurricane_fixes number
+}
+
+source @strength path=data/strength.csv {
+  field season number
+  field category number
+  field fixes number
+}
+
+query @storms "Storm fixes, seasons and land" glyph=◆ {
   source fixes
-  append land
+  append land keep-fields
+  append seasons keep-fields
+  append strength keep-fields
 }

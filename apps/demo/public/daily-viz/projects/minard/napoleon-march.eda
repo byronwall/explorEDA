@@ -1,13 +1,27 @@
-eda query=troops
+eda query=march
 dashboard "Napoleon's march to Moscow and back"
 grid columns=12 rowHeight=76
-composition @cp-minard-napoleon-march width=1100 height=560 at=0,0,12,8 {
-  title "Napoleon's march to Moscow and back" at=32,28 fontSize=24
-  scale numeric troops.long nice=false
-  scale numeric troops.lat nice=false
-  unit March at=60,100 size=980x300 {
+composition @cp-minard-napoleon-march width=1500 height=872 background=#fffdf8 font=serif at=0,0,12,10 {
+  scale numeric troops.long name=Longitude min=23.6 max=38.2 nice=false
+  scale numeric troops.lat name=Latitude min=53.8 max=56.05 nice=false
+  scale numeric temperature.temp name=Temperature min=-32 max=10 nice=false
+  title "Carte figurative des pertes successives en hommes de l’Armée Française dans la campagne de Russie 1812–1813." at=30,18 width=1410 fontSize=29 fontWeight=400 font=script align=middle color=#1c1a17
+  subtitle "Each band is as wide as the number of men still marching: tan going in, black coming back." at=30,62 width=1410 fontSize=15 italic=true align=middle color=#4a463e
+  unit March at=30,70 size=1410x590 axis=false {
     label show=false
-    path Advance x=troops.long y=troops.lat orderField=troops.order seriesField=troops.group colorField=troops.direction colors=#e8c9a0,#111111 strokeWidth=8
-    point Strength x=troops.long y=troops.lat sizeField=troops.survivors radius=30 fill=#00000022
+    point Drops x=Longitude y=Latitude radius=0 drop=bottom fill=#a39c8f where=source:temperature
+    path Army x=Longitude y=Latitude orderField=troops.order seriesField=troops.group widthField=troops.survivors strokeWidth=118 minWidth=2 colorField=troops.direction colorPer=row colors=#e5c8a4,#1c1a17 where=source:troops
+    point Advance x=Longitude y=Latitude radius=0 labelField=troops.survivors labelEvery=1 labelSize=11 labelRotate=-75 labelDx=4 labelDy=18 labelHalo=false labelColor=#1c1a17 where=troops.direction:A
+    point Retreat x=Longitude y=Latitude radius=0 labelField=troops.survivors labelEvery=1 labelSize=11 labelRotate=-75 labelDx=-4 labelDy=58 labelColor=#1c1a17 where=troops.direction:R
+    point Cities x=Longitude y=Latitude radius=0 labelField=cities.city labelEvery=1 labelSize=16 labelItalic=true labelDx=6 labelDy=26 labelColor=#1c1a17 where=source:cities
   }
+  title "TABLEAU GRAPHIQUE de la température en degrés du thermomètre de Réaumur au-dessous de zéro." at=30,662 width=1100 fontSize=21 fontWeight=400 font=script align=middle color=#1c1a17
+  unit Cold at=30,660 size=1410x160 axis=false {
+    label show=false
+    axis Temperature side=right values=0,-10,-20,-30 labels=0,10,20,30 grid=true gridColor=#c4bdb0 color=#1c1a17 fontSize=12
+    point Drops x=Longitude y=Temperature radius=0 drop=top fill=#a39c8f where=source:temperature
+    path Reading x=Longitude y=Temperature orderField=troops.long stroke=#1c1a17 strokeWidth=2 where=source:temperature
+    point Dates x=Longitude y=Temperature radius=0 labelField=temperature.label labelEvery=1 labelSize=13 labelItalic=true labelDy=18 labelColor=#1c1a17 where=source:temperature
+  }
+  footnote "After Charles-Joseph Minard, 1869. Data: HistData (Michael Friendly and others)." at=30,846 width=900 fontSize=11
 }

@@ -1,0 +1,11 @@
+project @gaia
+
+source @stars path=data/stars.csv {
+  field color number
+  field magnitude number
+  field stars number
+}
+
+query @stars "Star counts" glyph=◆ {
+  source stars
+}

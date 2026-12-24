@@ -11,6 +11,8 @@
   },
   "preparation": [
     "Values are as packaged. direction: A is advance, R is retreat.",
+    "temperature lat: computed here, not in the package: the retreat's main column interpolated at the reading's longitude.",
+    "temperature label: the reading and its date in French, written here from temp and date.",
     "order: row position in Minard.troops.",
     "temp: degrees Réaumur on Minard's graphic; the package documentation gives no unit."
   ],
@@ -45,12 +47,14 @@
       "rows": 9,
       "columns": [
         "long",
+        "lat",
         "temp",
         "days",
-        "date"
+        "date",
+        "label"
       ],
-      "bytes": 161,
-      "sha256": "9a10d2f868609a06ffe2771c05a8e9adb113174a612a177fccf2d6b602abbc33"
+      "bytes": 375,
+      "sha256": "eea41f259ea2f794354efe2e3b2902ffabb2a6823e03280ca19ee6a8360774a7"
     }
   ],
   "audit": {

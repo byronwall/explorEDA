@@ -12705,7 +12705,7 @@
     "family": "minard",
     "entry": "napoleon-march.eda",
     "companion": "napoleon-march.design.md",
-    "query": "troops",
+    "query": "march",
     "industry": "History",
     "analysis": "Geography",
     "findings": []
@@ -12723,6 +12723,21 @@
     "query": "storms",
     "industry": "Weather",
     "analysis": "Geography",
+    "findings": []
+  },
+  {
+    "id": "cp-gaia-star-colors",
+    "slug": "gaia-star-colors",
+    "kind": "composition",
+    "title": "Two million stars by colour and brightness",
+    "question": "What kinds of stars are there?",
+    "summary": "TODO: two sentences on what the reader learns.",
+    "family": "gaia",
+    "entry": "star-colors.eda",
+    "companion": "star-colors.design.md",
+    "query": "stars",
+    "industry": "Science",
+    "analysis": "Distribution",
     "findings": []
   }
 ]

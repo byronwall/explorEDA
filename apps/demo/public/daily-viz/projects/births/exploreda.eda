@@ -3,6 +3,7 @@ project @births
 source @birthdays path=data/birthdays.csv {
   field month number
   field month_name string
+  field month_short string
   field day number
   field births_per_day number
   field years number
