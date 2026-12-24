@@ -14,8 +14,16 @@ vi.mock("../PlotManager", async () => {
     PlotManager() {
       const chart = useDataLayer((state) => state.charts[0]!);
       const updateChart = useDataLayer((state) => state.updateChart);
+      const fillDefaults = useDataLayer((state) => state.fillDefaults);
       return (
         <>
+          <button
+            onClick={() =>
+              fillDefaults(() => updateChart(chart.id, { title: "Filled" }))
+            }
+          >
+            Fill default
+          </button>
           <button
             onClick={() =>
               updateChart(chart.id, {
@@ -88,4 +96,12 @@ it("reads initial and edited chart settings from the same rendered state", async
     title: "Edited chart",
     layout: { x: 3, y: 4 },
   });
+
+  // A default that a chart fills in by itself is not an edit.
+  fireEvent.click(screen.getByRole("button", { name: "Fill default" }));
+  await waitFor(() => expect(onStateChange).toHaveBeenCalledTimes(2));
+  expect(onStateChange.mock.calls.map(([, change]) => change.cause)).toEqual([
+    "edit",
+    "layout",
+  ]);
 });

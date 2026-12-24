@@ -594,6 +594,42 @@ describe("saved view session and history", () => {
     );
   });
 
+  it("opens the view of an undone or redone step and says which", async () => {
+    render(
+      <SavedViewsWorkspace
+        data={[]}
+        initialSettings={makeSettings()}
+        viewName="Sales"
+      />
+    );
+    await screen.findByTestId("workspace");
+    const open = (name: string) =>
+      fireEvent.click(screen.getByRole("tab", { name }));
+    const selected = () =>
+      screen.getByRole("tab", { selected: true }).textContent;
+    fireEvent.click(screen.getByRole("button", { name: "New view" }));
+    open("Sales");
+    fireEvent.click(screen.getByRole("button", { name: "Emit filter" }));
+
+    open("New view");
+    act(() => {
+      fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    });
+    expect(selected()).toBe("Sales");
+    expect(screen.getByText(/^Undid: .* in Sales$/)).toBeInTheDocument();
+
+    open("New view");
+    act(() => {
+      fireEvent.keyDown(document.body, {
+        key: "z",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+    });
+    expect(selected()).toBe("Sales");
+    expect(screen.getByText(/^Redid: .* in Sales$/)).toBeInTheDocument();
+  });
+
   it("captures defaults before labeling the first filter edit", async () => {
     render(<SavedViewsWorkspace data={[]} viewName="Orders" />);
     await screen.findByTestId("workspace");
