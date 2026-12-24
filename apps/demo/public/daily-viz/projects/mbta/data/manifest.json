@@ -1,0 +1,105 @@
+{
+  "dataset": "Observed MBTA Red, Orange, and Blue line train stops, 2026-02-02",
+  "sources": [
+    {
+      "name": "MBTA LAMP subway on-time performance",
+      "use": "train-stops.csv",
+      "url": "https://performancedata.mbta.com/lamp/subway-on-time-performance-v1/2026-02-02-subway-on-time-performance-v1.parquet",
+      "page": "https://performancedata.mbta.com/",
+      "retrieved": "2026-12-24",
+      "sha256": "bb34155e7f508a03c714a4574328915c908e57848fd1287b266642f89e56ff95",
+      "license": "The page says the data is \"publicly available for any and all to use\"; MassDOT Developers License Agreement.",
+      "licenseUrl": "https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf",
+      "credit": "Massachusetts Bay Transportation Authority and MassDOT."
+    },
+    {
+      "name": "MBTA GTFS",
+      "use": "station names, order, distance, and coordinates",
+      "version": "Winter 2027, 2026-12-22T18:48:47+00:00, version D",
+      "url": "https://cdn.mbta.com/MBTA_GTFS.zip",
+      "retrieved": "2026-12-24",
+      "sha256": "bee8924689aa0f81f77815fd9b16ffbd524f3a926d42748fa6d3310929fffa28",
+      "license": "MassDOT Developers License Agreement",
+      "licenseUrl": "https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf",
+      "credit": "Massachusetts Bay Transportation Authority and MassDOT."
+    }
+  ],
+  "preparation": [
+    "Routes Red, Orange, and Blue; Mattapan is excluded. Trips with at least 2 observed stops, first seen at or after 05:00.",
+    "hours: decimal hours after service-day midnight in America/New_York, so it can pass 24. Nothing is filled from the schedule.",
+    "A trip's first stop is timed by its departure, the next stop's observed move_timestamp (its own stop_timestamp if that is missing), because its arrival includes the layover.",
+    "Every other stop is timed by its arrival, stop_timestamp (first stopped status, or LAMP's last arrival prediction when there is none). A stop without one is dropped: its move_timestamp is the departure from the previous stop.",
+    "A stop whose time breaks the trip's stop order is left out, keeping the longest increasing run.",
+    "trip: LAMP trip_id, including added trips, renumbered in order of first time. stop_order: position among the trip's kept stops. branch: from branch_route_id; blank for Red trips never seen south of JFK/UMass.",
+    "stations: order and km from Alewife, Oak Grove, or Bowdoin. Both Red branches continue the count after JFK/UMass.",
+    "position: km on one shared axis that lays the panels side by side, 1.2 km apart: Alewife to Ashmont, North Quincy to Braintree, Wonderland to Bowdoin, Oak Grove to Forest Hills.",
+    "km: distance along the trip shape from shapes.txt (summed segment lengths, each station projected to its nearest point); shape_dist_traveled is empty."
+  ],
+  "files": [
+    {
+      "file": "train-stops.csv",
+      "rows": 18512,
+      "columns": [
+        "trip",
+        "line",
+        "branch",
+        "direction",
+        "station",
+        "stop_order",
+        "hours",
+        "position"
+      ],
+      "bytes": 916493,
+      "sha256": "403e4f2ed161cc28786e6c6cdc5cacf3792016a305235aceec2852d13e4ec574"
+    },
+    {
+      "file": "stations.csv",
+      "rows": 54,
+      "columns": [
+        "line",
+        "branch",
+        "station",
+        "order",
+        "km",
+        "lat",
+        "lon",
+        "position"
+      ],
+      "bytes": 3058,
+      "sha256": "cc1ed1c6752399985651dec209a66e926640338d73af98b737cc19dfb42b7897"
+    }
+  ],
+  "audit": {
+    "lampRows": 18665,
+    "trips": 1146,
+    "tripsPerLine": {
+      "Red": 375,
+      "Orange": 400,
+      "Blue": 371
+    },
+    "stationsPerLine": {
+      "Red": 22,
+      "Orange": 20,
+      "Blue": 12
+    },
+    "lineKm": {
+      "Red": 28.521,
+      "Orange": 17.734,
+      "Blue": 9.575
+    },
+    "dropped": {
+      "noObservedArrival": 36,
+      "outOfTimeOrder": 2,
+      "tripsUnderTwoStops": 137,
+      "stopsOfThoseTrips": 109,
+      "tripsBeforeServiceStart": 2,
+      "stopsOfEarlyTrips": 6
+    },
+    "firstStopsTimedByDeparture": 1145,
+    "firstStopsTimedByArrival": 1,
+    "shareOfTripsMonotonicAsRecorded": 0.9991,
+    "firstHours": 5.1425,
+    "lastHours": 25.7056,
+    "largestStationToShapeMeters": 67.3
+  }
+}

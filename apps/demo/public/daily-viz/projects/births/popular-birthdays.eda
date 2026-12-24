@@ -1,0 +1,16 @@
+eda query=birthdays
+dashboard "How popular is your birthday?"
+grid columns=12 rowHeight=76
+composition @cp-births-popular-birthdays width=960 height=610 at=0,0,12,9 {
+  title "HOW POPULAR IS YOUR BIRTHDAY?" at=32,28 fontSize=22 color=#666666
+  subtitle "Two decades of American birthdays, averaged by month and day." at=32,62 fontSize=13
+  scale position birthdays.day
+  scale value "Births" colors=#fff7f3,#fde0dd,#fcc5c0,#fa9fb5,#f768a1,#dd3497,#ae017e,#7a0177,#49006a stops=0,0.5,0.6,0.68,0.75,0.8,0.86,0.92,0.97
+  unit Months at=32,150 size=810x24 {
+    repeat birthdays.month gap=1 order=label
+    label width=60 fontSize=12
+    strip Days position=birthdays.day valueScale=Births aggregation=average measureField=birthdays.births_per_day inset=0.5
+  }
+  legend "Births a day" at=600,100 unit=Months mark=Days scale=Births fontSize=10
+  footnote "Data: CDC/NCHS (1994-1999) and Social Security Administration (2000-2014), via FiveThirtyEight. After Matt Stiles, The Daily Viz (2016)." at=32,570 fontSize=10
+}

@@ -1,0 +1,14 @@
+project @births
+
+source @birthdays path=data/birthdays.csv {
+  field month number
+  field month_name string
+  field day number
+  field births_per_day number
+  field years number
+  field rank number
+}
+
+query @birthdays "birthdays" glyph=◆ {
+  source birthdays
+}

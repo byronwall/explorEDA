@@ -1,0 +1,79 @@
+{
+  "dataset": "Mean US births by calendar date, 1994-2014",
+  "source": {
+    "name": "FiveThirtyEight births",
+    "license": "CC BY 4.0",
+    "credit": "FiveThirtyEight, from CDC National Center for Health Statistics (1994-1999) and Social Security Administration (2000-2014) counts.",
+    "inputs": [
+      {
+        "url": "https://raw.githubusercontent.com/fivethirtyeight/data/master/births/US_births_1994-2003_CDC_NCHS.csv",
+        "retrieved": "2026-12-24",
+        "sha256": "2d0d0c2734468e22a7195f30bfee99885da2322ccf538dbad5d2125d4a06c011",
+        "rows": 3652,
+        "rowsUsed": 2191,
+        "years": "1994-1999"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/fivethirtyeight/data/master/births/US_births_2000-2014_SSA.csv",
+        "retrieved": "2026-12-24",
+        "sha256": "67ed396cecc999664a737ee75f287cf3472e24c3257fcca795b672579f0ed910",
+        "rows": 5479,
+        "rowsUsed": 5479,
+        "years": "2000-2014"
+      }
+    ]
+  },
+  "preparation": [
+    "CDC NCHS rows for 1994-1999 and SSA rows for 2000-2014; CDC 2000-2003 is left out.",
+    "births_per_day: mean births on the calendar date over the years it occurred.",
+    "rank: 1 is the most births per day."
+  ],
+  "files": [
+    {
+      "file": "birthdays.csv",
+      "rows": 366,
+      "columns": [
+        "month",
+        "month_name",
+        "day",
+        "births_per_day",
+        "years",
+        "rank"
+      ],
+      "bytes": 10134,
+      "sha256": "0cea562f75bce60fec901fc7c1286966ca55dca435a1506ecd4b3e629fe9600e"
+    }
+  ],
+  "audit": {
+    "calendarDates": 366,
+    "daysCounted": 7670,
+    "expectedDays": 7670,
+    "totalBirths": 85712738,
+    "datesWith21Years": 365,
+    "february29Years": 5,
+    "highest": [
+      "September 9: 12344.19 (n=21)",
+      "September 19: 12284.81 (n=21)",
+      "September 12: 12281.57 (n=21)",
+      "September 17: 12201.48 (n=21)",
+      "September 10: 12190.05 (n=21)",
+      "September 20: 12161.52 (n=21)",
+      "July 7: 12147.33 (n=21)",
+      "September 15: 12126.29 (n=21)",
+      "September 16: 12113.95 (n=21)",
+      "September 18: 12111.9 (n=21)"
+    ],
+    "lowest": [
+      "December 25: 6601.33 (n=21)",
+      "January 1: 7826.76 (n=21)",
+      "December 24: 8103.14 (n=21)",
+      "July 4: 8824.52 (n=21)",
+      "January 2: 9356.24 (n=21)",
+      "December 26: 9598.9 (n=21)",
+      "November 27: 9769.71 (n=21)",
+      "November 23: 9919.1 (n=21)",
+      "November 25: 10001 (n=21)",
+      "October 31: 10029.95 (n=21)"
+    ]
+  }
+}

@@ -12664,5 +12664,65 @@
       }
     ],
     "published": "2026-11-17"
+  },
+  {
+    "id": "cp-births-popular-birthdays",
+    "slug": "births-popular-birthdays",
+    "kind": "composition",
+    "title": "How popular is your birthday?",
+    "question": "Which birthdays are most common in the United States?",
+    "summary": "TODO: two sentences on what the reader learns.",
+    "family": "births",
+    "entry": "popular-birthdays.eda",
+    "companion": "popular-birthdays.design.md",
+    "query": "birthdays",
+    "industry": "Demography",
+    "analysis": "Seasonality",
+    "findings": []
+  },
+  {
+    "id": "cp-mbta-trains-in-a-day",
+    "slug": "mbta-trains-in-a-day",
+    "kind": "composition",
+    "title": "Every subway train in Boston, one weekday",
+    "question": "How do Boston's trains move through a day?",
+    "summary": "TODO: two sentences on what the reader learns.",
+    "family": "mbta",
+    "entry": "trains-in-a-day.eda",
+    "companion": "trains-in-a-day.design.md",
+    "query": "train_stops",
+    "industry": "Transportation",
+    "analysis": "Trend",
+    "findings": []
+  },
+  {
+    "id": "cp-minard-napoleon-march",
+    "slug": "minard-napoleon-march",
+    "kind": "composition",
+    "title": "Napoleon's march to Moscow and back",
+    "question": "How did Napoleon lose an army of 422,000?",
+    "summary": "TODO: two sentences on what the reader learns.",
+    "family": "minard",
+    "entry": "napoleon-march.eda",
+    "companion": "napoleon-march.design.md",
+    "query": "troops",
+    "industry": "History",
+    "analysis": "Geography",
+    "findings": []
+  },
+  {
+    "id": "cp-hurricanes-since-1851",
+    "slug": "hurricanes-since-1851",
+    "kind": "composition",
+    "title": "Every hurricane since 1851",
+    "question": "Where do the world's tropical storms go?",
+    "summary": "TODO: two sentences on what the reader learns.",
+    "family": "hurricanes",
+    "entry": "since-1851.eda",
+    "companion": "since-1851.design.md",
+    "query": "storms",
+    "industry": "Weather",
+    "analysis": "Geography",
+    "findings": []
   }
 ]

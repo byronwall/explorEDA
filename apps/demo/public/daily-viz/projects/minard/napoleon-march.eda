@@ -1,0 +1,13 @@
+eda query=troops
+dashboard "Napoleon's march to Moscow and back"
+grid columns=12 rowHeight=76
+composition @cp-minard-napoleon-march width=1100 height=560 at=0,0,12,8 {
+  title "Napoleon's march to Moscow and back" at=32,28 fontSize=24
+  scale numeric troops.long nice=false
+  scale numeric troops.lat nice=false
+  unit March at=60,100 size=980x300 {
+    label show=false
+    path Advance x=troops.long y=troops.lat orderField=troops.order seriesField=troops.group colorField=troops.direction colors=#e8c9a0,#111111 strokeWidth=8
+    point Strength x=troops.long y=troops.lat sizeField=troops.survivors radius=30 fill=#00000022
+  }
+}

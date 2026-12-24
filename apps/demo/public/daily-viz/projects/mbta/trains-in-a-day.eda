@@ -1,0 +1,12 @@
+eda query=train_stops
+dashboard "Every subway train in Boston, one weekday"
+grid columns=12 rowHeight=76
+composition @cp-mbta-trains-in-a-day width=1000 height=1500 at=0,0,12,20 {
+  title "Subway trips on one weekday" at=32,28 fontSize=22
+  scale numeric train_stops.position nice=false ticks=none
+  scale numeric train_stops.hours nice=false
+  unit Trains at=60,120 size=880x1300 {
+    label show=false
+    path Trips x=train_stops.position y=train_stops.hours orderField=train_stops.stop_order seriesField=train_stops.trip colorField=train_stops.line colors=#2f5da8,#e0790b,#d12d27 strokeWidth=0.8
+  }
+}

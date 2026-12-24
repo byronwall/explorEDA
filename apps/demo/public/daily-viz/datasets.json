@@ -438,5 +438,45 @@
     "license_url": "https://data.seattle.gov/api/views/76t5-zqzr.json",
     "version": "API extract retrieved 2026-10-29: permits applied for 2014-01-01 to 2019-12-31 that name a contractor",
     "notes": "9,498 permits, one row each: permit number, permit class, application date, and the contractor's company name exactly as typed. Permits without a contractor are left out."
+  },
+  {
+    "id": "births",
+    "title": "TODO: dataset title",
+    "publisher": "TODO: who published it",
+    "url": "TODO: source page",
+    "license": "TODO: license name",
+    "license_url": "TODO: license page",
+    "version": "TODO: version or retrieval date",
+    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+  },
+  {
+    "id": "mbta",
+    "title": "TODO: dataset title",
+    "publisher": "TODO: who published it",
+    "url": "TODO: source page",
+    "license": "TODO: license name",
+    "license_url": "TODO: license page",
+    "version": "TODO: version or retrieval date",
+    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+  },
+  {
+    "id": "minard",
+    "title": "TODO: dataset title",
+    "publisher": "TODO: who published it",
+    "url": "TODO: source page",
+    "license": "TODO: license name",
+    "license_url": "TODO: license page",
+    "version": "TODO: version or retrieval date",
+    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+  },
+  {
+    "id": "hurricanes",
+    "title": "TODO: dataset title",
+    "publisher": "TODO: who published it",
+    "url": "TODO: source page",
+    "license": "TODO: license name",
+    "license_url": "TODO: license page",
+    "version": "TODO: version or retrieval date",
+    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
   }
 ]

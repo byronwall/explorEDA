@@ -1,0 +1,207 @@
+{
+  "dataset": "Tropical cyclone tracks since the 1851 season",
+  "sources": [
+    {
+      "name": "NOAA NCEI IBTrACS v04r01, all basins",
+      "url": "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.ALL.list.v04r01.csv",
+      "sha256": "c416cb2356a2939b7b0347a0cf74017a26b8d0fb0a03c62a54be8405afde0765",
+      "retrieved": "2026-12-24T04:36:20.261Z",
+      "license": "U.S. government (NOAA) data; the download folder states no license text.",
+      "credit": "Knapp et al. (2010), IBTrACS, doi:10.25921/82ty-9e16, NOAA National Centers for Environmental Information."
+    },
+    {
+      "name": "Natural Earth 1:110m land",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson",
+      "sha256": "9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9",
+      "retrieved": "2026-12-24T04:36:01.006Z",
+      "license": "Public domain (Natural Earth)",
+      "credit": "Made with Natural Earth."
+    }
+  ],
+  "preparation": [
+    "Seasons from 1851; spur tracks excluded; main and provisional tracks kept.",
+    "Only fixes at exactly 00, 06, 12, or 18 UTC.",
+    "fixes.csv holds 00 and 12 UTC fixes; a storm with neither keeps its 06/18 fixes.",
+    "wind: USA_WIND in knots, else WMO_WIND, else blank. Agencies average over different periods (US 1 minute; most WMO centres 10 minutes), so values are not strictly comparable.",
+    "basin and name: from the storm's first kept fix. max_wind: over all 6-hourly fixes. fixes: rows in fixes.csv.",
+    "lon: -180 to 180. Tracks that cross the antimeridian jump between the two edges."
+  ],
+  "files": [
+    {
+      "file": "fixes.csv",
+      "rows": 177552,
+      "columns": [
+        "storm",
+        "season",
+        "order",
+        "lon",
+        "lat",
+        "wind"
+      ],
+      "bytes": 4516085,
+      "sha256": "dc0903196d12ae5bae51be61b4b2ceaa417a0763c2fdc67a280512e4bd94dcba"
+    },
+    {
+      "file": "storms.csv",
+      "rows": 13300,
+      "columns": [
+        "storm",
+        "name",
+        "season",
+        "basin",
+        "max_wind",
+        "fixes"
+      ],
+      "bytes": 338273,
+      "sha256": "046d91407463a9c35e4f90214882a34c92496bb4c20b3be636b037fdaa773bf0"
+    },
+    {
+      "file": "land.csv",
+      "rows": 5143,
+      "columns": [
+        "ring",
+        "order",
+        "lon",
+        "lat"
+      ],
+      "bytes": 99706,
+      "sha256": "6a0cea93dad4a308ff9e6c0b5f995d9c6a7db6452977790f64ea3876ec44b80e"
+    }
+  ],
+  "audit": {
+    "sourceLines": 730866,
+    "stormsInSourceFromFirstSeason": 13632,
+    "storms": 13300,
+    "stormsWithoutSynopticFix": 332,
+    "provisionalStorms": 112,
+    "sourceRowsByTrackType": {
+      "main": 714523,
+      "spur-split": 4683,
+      "spur-other": 1621,
+      "spur-merge": 2871,
+      "US-PROVISIONAL": 2075,
+      "PROVISIONAL": 4682
+    },
+    "seasons": {
+      "first": 1851,
+      "last": 2027
+    },
+    "firstDate": "1851-03-20",
+    "lastDate": "2026-12-20",
+    "stormsPerBasin": {
+      "SI": 2617,
+      "NA": 2279,
+      "NI": 1728,
+      "WP": 4107,
+      "SP": 1183,
+      "EP": 1383,
+      "SA": 3
+    },
+    "sixHourlyFixes": 353007,
+    "windFromSixHourlyFixes": {
+      "usa": 203476,
+      "wmo": 12699,
+      "blank": 136832
+    },
+    "writtenBlankWind": 68382,
+    "stormsWithoutWind": 5567,
+    "longitude": {
+      "sourceValuesOutside180": 5475,
+      "antimeridianCrossings": 716,
+      "stormsCrossing": 629
+    },
+    "strongest": [
+      {
+        "storm": 6114,
+        "name": "NANCY",
+        "season": 1961,
+        "basin": "WP",
+        "max_wind": 185
+      },
+      {
+        "storm": 12098,
+        "name": "PATRICIA",
+        "season": 2015,
+        "basin": "EP",
+        "max_wind": 185
+      },
+      {
+        "storm": 5520,
+        "name": "RUTH",
+        "season": 1955,
+        "basin": "WP",
+        "max_wind": 180
+      },
+      {
+        "storm": 6125,
+        "name": "VIOLET",
+        "season": 1961,
+        "basin": "WP",
+        "max_wind": 180
+      },
+      {
+        "storm": 5801,
+        "name": "IDA",
+        "season": 1958,
+        "basin": "WP",
+        "max_wind": 175
+      },
+      {
+        "storm": 5892,
+        "name": "JOAN",
+        "season": 1959,
+        "basin": "WP",
+        "max_wind": 170
+      },
+      {
+        "storm": 6447,
+        "name": "SALLY",
+        "season": 1964,
+        "basin": "WP",
+        "max_wind": 170
+      },
+      {
+        "storm": 6490,
+        "name": "OPAL",
+        "season": 1964,
+        "basin": "WP",
+        "max_wind": 170
+      },
+      {
+        "storm": 6650,
+        "name": "KIT",
+        "season": 1966,
+        "basin": "WP",
+        "max_wind": 170
+      },
+      {
+        "storm": 11899,
+        "name": "HAIYAN",
+        "season": 2013,
+        "basin": "WP",
+        "max_wind": 170
+      }
+    ],
+    "fixesSizeAttempts": [
+      {
+        "columns": "storm,season,order,lon,lat,wind",
+        "interval": "6-hourly",
+        "rows": 353007,
+        "bytes": 9081944
+      },
+      {
+        "columns": "storm,order,lon,lat,wind",
+        "interval": "6-hourly",
+        "rows": 353007,
+        "bytes": 7316902
+      },
+      {
+        "columns": "storm,season,order,lon,lat,wind",
+        "interval": "12-hourly",
+        "rows": 177552,
+        "bytes": 4516085
+      }
+    ],
+    "landRings": 128
+  }
+}

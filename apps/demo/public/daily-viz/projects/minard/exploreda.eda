@@ -1,0 +1,35 @@
+project @minard
+
+source @troops path=data/troops.csv {
+  field group number
+  field direction string
+  field long number
+  field lat number
+  field survivors number
+  field order number
+}
+
+source @cities key=city path=data/cities.csv {
+  field city string
+  field long number
+  field lat number
+}
+
+source @temperature key=long path=data/temperature.csv {
+  field long number
+  field temp number
+  field days number
+  field date string
+}
+
+query @troops "troops" glyph=◆ {
+  source troops
+}
+
+query @cities "cities" glyph=◆ {
+  source cities
+}
+
+query @temperature "temperature" glyph=◆ {
+  source temperature
+}

@@ -1,0 +1,79 @@
+{
+  "dataset": "Minard's map of the 1812 Russian campaign",
+  "source": {
+    "name": "HistData",
+    "version": "1.1.1",
+    "url": "https://cran.r-project.org/src/contrib/HistData_1.1.1.tar.gz",
+    "retrieved": "2026-12-24",
+    "sha256": "b602f00c07c1d954dba8a00bd4d772aa3f9188554c772f6f677d91a3000ce702",
+    "license": "GPL",
+    "credit": "Michael Friendly and others, HistData. Tables originally given by Lee Wilkinson with The Grammar of Graphics."
+  },
+  "preparation": [
+    "Values are as packaged. direction: A is advance, R is retreat.",
+    "order: row position in Minard.troops.",
+    "temp: degrees Réaumur on Minard's graphic; the package documentation gives no unit."
+  ],
+  "files": [
+    {
+      "file": "troops.csv",
+      "rows": 51,
+      "columns": [
+        "group",
+        "direction",
+        "long",
+        "lat",
+        "survivors",
+        "order"
+      ],
+      "bytes": 1180,
+      "sha256": "806a6c6d742dd678bb88f964dde9496298470dd57f12098e9c3a2d6a82e34445"
+    },
+    {
+      "file": "cities.csv",
+      "rows": 20,
+      "columns": [
+        "city",
+        "long",
+        "lat"
+      ],
+      "bytes": 371,
+      "sha256": "8a82cb96fd98b5fc3335334f56b226d0a75d080cc0c40ed1d3ee2b220d503b38"
+    },
+    {
+      "file": "temperature.csv",
+      "rows": 9,
+      "columns": [
+        "long",
+        "temp",
+        "days",
+        "date"
+      ],
+      "bytes": 161,
+      "sha256": "9a10d2f868609a06ffe2771c05a8e9adb113174a612a177fccf2d6b602abbc33"
+    }
+  ],
+  "audit": {
+    "troops": 51,
+    "cities": 20,
+    "temperatures": 9,
+    "troopPaths": {
+      "1 A": 16,
+      "1 R": 19,
+      "2 A": 6,
+      "2 R": 4,
+      "3 A": 3,
+      "3 R": 3
+    },
+    "survivors": [
+      4000,
+      340000
+    ],
+    "temp": [
+      -30,
+      0
+    ],
+    "missingTemperatureDates": 1,
+    "duplicateCities": 0
+  }
+}

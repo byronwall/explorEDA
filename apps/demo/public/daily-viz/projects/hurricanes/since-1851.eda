@@ -1,0 +1,11 @@
+eda query=storms
+dashboard "Every hurricane since 1851"
+grid columns=12 rowHeight=76
+composition @cp-hurricanes-since-1851 width=1600 height=400 at=0,0,12,8 {
+  scale position fixes.season
+  scale value Fixes colors=#dddddd,#000000
+  unit World at=20,20 size=1500x300 {
+    label show=false
+    strip Seasons position=fixes.season valueScale=Fixes encoding=height
+  }
+}
