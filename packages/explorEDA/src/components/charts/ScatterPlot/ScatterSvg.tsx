@@ -622,10 +622,8 @@ export function ScatterSvg({
           onInspectGuide(id);
           return;
         }
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          brush.clear();
-        }
+        // Escape drops a drag under way; the panel clears the pick.
+        if (event.key === "Escape" && brush.cancel()) event.stopPropagation();
       }}
       onPointerDownCapture={(event) => {
         altAtDown.current = event.altKey;

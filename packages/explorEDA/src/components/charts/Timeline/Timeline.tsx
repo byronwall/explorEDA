@@ -381,10 +381,8 @@ export function Timeline({
         tabIndex={0}
         style={{ cursor: brush.getCursor(), touchAction: "none" }}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && window) {
-            event.stopPropagation();
-            brush.clear();
-          }
+          // Escape drops a drag under way; the panel clears the pick.
+          if (event.key === "Escape" && brush.cancel()) event.stopPropagation();
         }}
         onPointerDownCapture={(event) => {
           if (!event.altKey) brush.handlePointerDown(event);

@@ -1,3 +1,4 @@
+import { isClearClick } from "../emptyPlotClick";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
@@ -175,6 +176,9 @@ export function Heatmap({
         settings.columnField,
       ]),
     });
+  const clear = () => {
+    if (settings.filters.length) updateChart(settings.id, { filters: [] });
+  };
   const select = (cell: HeatmapCell, mode: PickMode) => {
     if (cell.state === "empty") {
       return;
@@ -306,6 +310,9 @@ export function Heatmap({
         width={width}
         height={height}
         className="block select-none overflow-visible"
+        onClick={(event) => {
+          if (isClearClick(event)) clear();
+        }}
       >
         <defs>
           <pattern

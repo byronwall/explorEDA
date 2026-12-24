@@ -318,9 +318,7 @@ export function EcdfChart({
       const value = plan.values[index]!;
       commit(sameThreshold(value) ? undefined : value);
     } else if (
-      (event.key === "Delete" ||
-        event.key === "Backspace" ||
-        event.key === "Escape") &&
+      (event.key === "Delete" || event.key === "Backspace") &&
       plan.selection
     ) {
       event.preventDefault();

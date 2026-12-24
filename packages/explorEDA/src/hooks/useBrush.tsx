@@ -68,10 +68,13 @@ export function useBrush({
     if (mode === "2d") return boxGrips(extent, [x, y]);
     return [spanGrip([extent[0][0], extent[1][0]], x), "hold"];
   };
+  /** Drops a drag under way, and tells whether there was one. */
   const cancel = () => {
+    const active = gesture.current !== null;
     gesture.current = null;
     draftRef.current = null;
     setDraft(null);
+    return active;
   };
   const clear = () => {
     cancel();

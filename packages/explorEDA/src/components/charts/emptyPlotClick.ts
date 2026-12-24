@@ -10,6 +10,8 @@ const MARK_SELECTOR = [
   "[data-marginal-id]",
   "[data-mark-id]",
   ".eda-sankey-label",
+  ".eda-heat-label",
+  "button",
 ].join(", ");
 
 /**
@@ -24,3 +26,17 @@ export function isEmptyPlotTarget(target: EventTarget | null) {
 
 /** Pointer travel, in pixels, past which a press is a drag and not a click. */
 export const CLICK_SLOP = 3;
+
+/**
+ * True when a click on a chart without a brush should clear its pick. A press
+ * in a dialog the chart opened, and a drag that selects text, are not clicks
+ * on the chart.
+ */
+export function isClearClick(event: React.MouseEvent) {
+  return (
+    !event.altKey &&
+    event.currentTarget.contains(event.target as Node) &&
+    isEmptyPlotTarget(event.target) &&
+    !window.getSelection()?.toString()
+  );
+}

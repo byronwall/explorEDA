@@ -166,6 +166,57 @@ it("previews filtered rows without adding a chart and clears the chart filter fr
   ).not.toBeInTheDocument();
 });
 
+it("closes the open layer with Escape, then clears the pick of the focused chart", async () => {
+  const chart = {
+    ...barChartDefinition.createDefaultSettings(
+      { x: 0, y: 0, w: 6, h: 4 },
+      "value"
+    ),
+    title: "Values",
+    filters: [{ type: "range" as const, field: "value", min: 2 }],
+  };
+  function Panel() {
+    const settings = useDataLayer((s) => s.charts)[0]!;
+    return (
+      <PlotChartPanel
+        settings={settings}
+        width={500}
+        height={400}
+        onDelete={() => {}}
+        onDuplicate={() => {}}
+      />
+    );
+  }
+  render(
+    <DataLayerProvider data={[{ value: 1 }, { value: 2 }]} charts={[chart]}>
+      <button>Elsewhere</button>
+      <Panel />
+    </DataLayerProvider>
+  );
+  const picked = () =>
+    screen.queryByRole("button", { name: "Clear filters for Values" }) !== null;
+  const press = () =>
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+
+  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+  press();
+  expect(picked()).toBe(true);
+
+  const panel = screen.getByRole("region", { name: "Values" });
+  act(() => panel.focus());
+  fireEvent.contextMenu(panel, { clientX: 20, clientY: 20 });
+  await screen.findByRole("menu");
+  press();
+  await waitFor(() =>
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+  );
+  expect(picked()).toBe(true);
+  press();
+  expect(picked()).toBe(false);
+});
+
 it("marks the chart whose settings are open", async () => {
   const chart = {
     ...barChartDefinition.createDefaultSettings(
