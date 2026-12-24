@@ -82,7 +82,13 @@ function EntryFacts({
     <p
       className={`flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground ${className}`}
     >
-      <time dateTime={entry.published}>{formatDay(entry.published)}</time>
+      {entry.original ? (
+        <span>
+          After {entry.original.author}, {entry.original.year}
+        </span>
+      ) : (
+        <time dateTime={entry.published}>{formatDay(entry.published)}</time>
+      )}
       <span>{kindLabel(entry)}</span>
       <span>{highlight(entry.industry, query)}</span>
     </p>

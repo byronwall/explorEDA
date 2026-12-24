@@ -13,10 +13,10 @@ import { round } from "./stats.ts";
 
 const BASE =
   "https://raw.githubusercontent.com/fivethirtyeight/data/master/births";
-// CDC covers 2000-2003 too; SSA supplies those years, so none counts twice.
+// SSA covers 2000-2003 too; CDC supplies those years, so none counts twice.
 const SOURCES = [
-  { file: "US_births_1994-2003_CDC_NCHS.csv", from: 1994, to: 1999 },
-  { file: "US_births_2000-2014_SSA.csv", from: 2000, to: 2014 },
+  { file: "US_births_1994-2003_CDC_NCHS.csv", from: 1994, to: 2003 },
+  { file: "US_births_2000-2014_SSA.csv", from: 2004, to: 2014 },
 ];
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -123,11 +123,11 @@ const manifest = {
     name: "FiveThirtyEight births",
     license: "CC BY 4.0",
     credit:
-      "FiveThirtyEight, from CDC National Center for Health Statistics (1994-1999) and Social Security Administration (2000-2014) counts.",
+      "FiveThirtyEight, from CDC National Center for Health Statistics (1994-2003) and Social Security Administration (2004-2014) counts.",
     inputs: sources,
   },
   preparation: [
-    "CDC NCHS rows for 1994-1999 and SSA rows for 2000-2014; CDC 2000-2003 is left out.",
+    "CDC NCHS rows for 1994-2003 and SSA rows for 2004-2014; SSA 2000-2003 is left out.",
     "births_per_day: mean births on the calendar date over the years it occurred.",
     "rank: 1 is the most births per day.",
   ],

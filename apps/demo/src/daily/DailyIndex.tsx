@@ -272,7 +272,14 @@ export default function DailyIndex() {
           </h1>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
             One notebook, graphic, or dashboard a day, built from public
-            datasets.
+            datasets. Well-known published charts, rebuilt, are in{" "}
+            <Link
+              to="/remakes"
+              className="text-site-accent transition-colors duration-150 hover:text-foreground"
+            >
+              Remakes
+            </Link>
+            .
           </p>
         </header>
         {!data && (

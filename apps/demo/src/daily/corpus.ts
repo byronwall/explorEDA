@@ -35,7 +35,21 @@ export interface DailyCatalogEntry {
    * series tabs in a few words; without it the tab says "Part n".
    */
   series?: { id: string; title: string; part: number; label?: string };
+  /**
+   * The published chart this piece remakes. A remake is listed at
+   * `/remakes` with its credit, and stays out of the daily stream.
+   */
+  original?: DailyOriginal;
   findings: DailyFinding[];
+}
+
+export interface DailyOriginal {
+  title: string;
+  author: string;
+  year: number;
+  /** Where it appeared, unless the author published it alone. */
+  publisher?: string;
+  url: string;
 }
 
 /** A catalogue entry plus what `dailyCorpus.mjs` derives from its files. */
@@ -87,10 +101,16 @@ export function kindLabel(entry: Pick<DailyEntry, "kind" | "sheets">) {
 /** Today in the reader's own time zone, as `YYYY-MM-DD`. */
 export const todayKey = () => new Date().toLocaleDateString("en-CA");
 
-/** Pieces whose day has come, newest first. */
+/** Remakes of published charts, newest first. */
+export const remakeEntries = (entries: DailyEntry[]) =>
+  entries
+    .filter((entry) => entry.original)
+    .sort((a, b) => b.published.localeCompare(a.published));
+
+/** Daily pieces whose day has come, newest first. */
 export function publishedEntries(entries: DailyEntry[], today = todayKey()) {
   return entries
-    .filter((entry) => entry.published <= today)
+    .filter((entry) => !entry.original && entry.published <= today)
     .sort((a, b) => b.published.localeCompare(a.published));
 }
 

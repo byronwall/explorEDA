@@ -3,28 +3,28 @@
   "source": {
     "name": "FiveThirtyEight births",
     "license": "CC BY 4.0",
-    "credit": "FiveThirtyEight, from CDC National Center for Health Statistics (1994-1999) and Social Security Administration (2000-2014) counts.",
+    "credit": "FiveThirtyEight, from CDC National Center for Health Statistics (1994-2003) and Social Security Administration (2004-2014) counts.",
     "inputs": [
       {
         "url": "https://raw.githubusercontent.com/fivethirtyeight/data/master/births/US_births_1994-2003_CDC_NCHS.csv",
         "retrieved": "2026-12-24",
         "sha256": "2d0d0c2734468e22a7195f30bfee99885da2322ccf538dbad5d2125d4a06c011",
         "rows": 3652,
-        "rowsUsed": 2191,
-        "years": "1994-1999"
+        "rowsUsed": 3652,
+        "years": "1994-2003"
       },
       {
         "url": "https://raw.githubusercontent.com/fivethirtyeight/data/master/births/US_births_2000-2014_SSA.csv",
         "retrieved": "2026-12-24",
         "sha256": "67ed396cecc999664a737ee75f287cf3472e24c3257fcca795b672579f0ed910",
         "rows": 5479,
-        "rowsUsed": 5479,
-        "years": "2000-2014"
+        "rowsUsed": 4018,
+        "years": "2004-2014"
       }
     ]
   },
   "preparation": [
-    "CDC NCHS rows for 1994-1999 and SSA rows for 2000-2014; CDC 2000-2003 is left out.",
+    "CDC NCHS rows for 1994-2003 and SSA rows for 2004-2014; SSA 2000-2003 is left out.",
     "births_per_day: mean births on the calendar date over the years it occurred.",
     "rank: 1 is the most births per day."
   ],
@@ -42,39 +42,39 @@
         "rank"
       ],
       "bytes": 12036,
-      "sha256": "bf1538cc59fea9ed2c09dbc94689ee263b3c93e9437aa29f93310bd48e451b4d"
+      "sha256": "80386b63215e0d52382f1d90e285232bb91ebf136d1140bcfbc8412f0b83f38c"
     }
   ],
   "audit": {
     "calendarDates": 366,
     "daysCounted": 7670,
     "expectedDays": 7670,
-    "totalBirths": 85712738,
+    "totalBirths": 85386227,
     "datesWith21Years": 365,
     "february29Years": 5,
     "highest": [
-      "September 9: 12344.19 (n=21)",
-      "September 19: 12284.81 (n=21)",
-      "September 12: 12281.57 (n=21)",
-      "September 17: 12201.48 (n=21)",
-      "September 10: 12190.05 (n=21)",
-      "September 20: 12161.52 (n=21)",
-      "July 7: 12147.33 (n=21)",
-      "September 15: 12126.29 (n=21)",
-      "September 16: 12113.95 (n=21)",
-      "September 18: 12111.9 (n=21)"
+      "September 9: 12300.57 (n=21)",
+      "September 19: 12229.48 (n=21)",
+      "September 12: 12224 (n=21)",
+      "September 17: 12148.48 (n=21)",
+      "September 10: 12142.52 (n=21)",
+      "July 7: 12108.05 (n=21)",
+      "September 20: 12107.33 (n=21)",
+      "September 15: 12087.1 (n=21)",
+      "September 16: 12072.48 (n=21)",
+      "September 18: 12055.43 (n=21)"
     ],
     "lowest": [
-      "December 25: 6601.33 (n=21)",
-      "January 1: 7826.76 (n=21)",
-      "December 24: 8103.14 (n=21)",
-      "July 4: 8824.52 (n=21)",
-      "January 2: 9356.24 (n=21)",
-      "December 26: 9598.9 (n=21)",
-      "November 27: 9769.71 (n=21)",
-      "November 23: 9919.1 (n=21)",
-      "November 25: 10001 (n=21)",
-      "October 31: 10029.95 (n=21)"
+      "December 25: 6574 (n=21)",
+      "January 1: 7792.1 (n=21)",
+      "December 24: 8068.57 (n=21)",
+      "July 4: 8796.48 (n=21)",
+      "January 2: 9306.57 (n=21)",
+      "December 26: 9542.62 (n=21)",
+      "November 27: 9718.38 (n=21)",
+      "November 23: 9882.67 (n=21)",
+      "November 25: 9953.95 (n=21)",
+      "October 31: 9977.76 (n=21)"
     ]
   }
 }

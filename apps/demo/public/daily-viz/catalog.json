@@ -12669,31 +12669,107 @@
     "id": "cp-births-popular-birthdays",
     "slug": "births-popular-birthdays",
     "kind": "composition",
-    "title": "How popular is your birthday?",
-    "question": "Which birthdays are most common in the United States?",
-    "summary": "TODO: two sentences on what the reader learns.",
+    "title": "The most common birthdays are in September",
+    "question": "How common is your birthday?",
+    "summary": "September holds most of the busiest birth dates in the United States, about nine months after the winter holidays. The holidays themselves are the rarest birthdays, because hospitals schedule few births on them.",
     "family": "births",
     "entry": "popular-birthdays.eda",
     "companion": "popular-birthdays.design.md",
     "query": "birthdays",
     "industry": "Demography",
     "analysis": "Seasonality",
-    "findings": []
+    "published": "2026-12-24",
+    "original": {
+      "title": "How Common Is Your Birthday?",
+      "author": "Matt Stiles",
+      "year": 2016,
+      "publisher": "The Daily Viz",
+      "url": "https://thedailyviz.com/2016/09/17/how-common-is-your-birthday-dailyviz/"
+    },
+    "findings": [
+      {
+        "text": "The busiest date, September 9, averaged {value} births.",
+        "format": ",.0f",
+        "op": "max",
+        "field": "birthdays.births_per_day"
+      },
+      {
+        "text": "Christmas Day averaged {value}, the fewest of any date.",
+        "format": ",.0f",
+        "op": "min",
+        "field": "birthdays.births_per_day"
+      },
+      {
+        "text": "July 4 averaged {value} births, far below the days around it.",
+        "format": ",.0f",
+        "op": "mean",
+        "field": "birthdays.births_per_day",
+        "where": [
+          [
+            "birthdays.month",
+            "eq",
+            7
+          ],
+          [
+            "birthdays.day",
+            "eq",
+            4
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "cp-mbta-trains-in-a-day",
     "slug": "mbta-trains-in-a-day",
     "kind": "composition",
     "title": "Every subway train in Boston, one weekday",
-    "question": "How do Boston's trains move through a day?",
-    "summary": "TODO: two sentences on what the reader learns.",
+    "question": "What does a full day of subway service look like?",
+    "summary": "Every Red, Blue, and Orange Line trip on one Monday, drawn as a line from station to station with time running down the page. Bends and gaps show where trains slowed, bunched, or stopped coming.",
     "family": "mbta",
     "entry": "trains-in-a-day.eda",
     "companion": "trains-in-a-day.design.md",
     "query": "train_stops",
     "industry": "Transportation",
     "analysis": "Trend",
-    "findings": []
+    "published": "2026-12-24",
+    "original": {
+      "title": "Visualizing MBTA Data",
+      "author": "Mike Barry and Brian Card",
+      "year": 2014,
+      "url": "https://mbtaviz.github.io/"
+    },
+    "findings": [
+      {
+        "text": "The chart draws {value} trips on the three lines.",
+        "format": ",.0f",
+        "op": "count",
+        "where": [
+          [
+            "train_stops.trip",
+            "ge",
+            "t0001"
+          ],
+          [
+            "train_stops.stop_order",
+            "eq",
+            1
+          ]
+        ]
+      },
+      {
+        "text": "Together they made {value} observed station stops.",
+        "format": ",.0f",
+        "op": "count",
+        "where": [
+          [
+            "source",
+            "eq",
+            "train_stops"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "cp-minard-napoleon-march",
@@ -12701,43 +12777,157 @@
     "kind": "composition",
     "title": "Napoleon's march to Moscow and back",
     "question": "How did Napoleon lose an army of 422,000?",
-    "summary": "TODO: two sentences on what the reader learns.",
+    "summary": "The tan band is the army marching to Moscow in 1812, and the black band is what came back. The line below follows the cold on the retreat, matched to the map by dropped lines.",
     "family": "minard",
     "entry": "napoleon-march.eda",
     "companion": "napoleon-march.design.md",
     "query": "march",
     "industry": "History",
     "analysis": "Geography",
-    "findings": []
+    "published": "2026-12-24",
+    "original": {
+      "title": "Carte figurative des pertes successives en hommes de l’Armée Française",
+      "author": "Charles-Joseph Minard",
+      "year": 1869,
+      "url": "https://commons.wikimedia.org/wiki/File:Minard.png"
+    },
+    "findings": [
+      {
+        "text": "The main column set out with {value} men.",
+        "format": ",.0f",
+        "op": "max",
+        "field": "troops.survivors",
+        "where": [
+          [
+            "troops.direction",
+            "eq",
+            "A"
+          ]
+        ]
+      },
+      {
+        "text": "It left Moscow with {value}.",
+        "format": ",.0f",
+        "op": "max",
+        "field": "troops.survivors",
+        "where": [
+          [
+            "troops.direction",
+            "eq",
+            "R"
+          ]
+        ]
+      },
+      {
+        "text": "The coldest reading on the retreat was {value} degrees Réaumur.",
+        "format": ".0f",
+        "op": "min",
+        "field": "temperature.temp",
+        "where": [
+          [
+            "source",
+            "eq",
+            "temperature"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "cp-hurricanes-since-1851",
     "slug": "hurricanes-since-1851",
     "kind": "composition",
-    "title": "Every hurricane since 1851",
-    "question": "Where do the world's tropical storms go?",
-    "summary": "TODO: two sentences on what the reader learns.",
+    "title": "Every hurricane since 1851, seen from the South Pole",
+    "question": "Where do hurricanes go, and how strong are they?",
+    "summary": "Each dot is one recorded position of a tropical storm, colored by its strength. Centering the map on Antarctica puts every storm basin in one ring around the equator.",
     "family": "hurricanes",
     "entry": "since-1851.eda",
     "companion": "since-1851.design.md",
     "query": "storms",
     "industry": "Weather",
     "analysis": "Geography",
-    "findings": []
+    "published": "2026-12-24",
+    "original": {
+      "title": "Hurricanes Since 1851",
+      "author": "John Nelson",
+      "year": 2012,
+      "publisher": "IDV Solutions",
+      "url": "https://coolinfographics.com/blog/2012/10/9/hurricanes-since-1851.html"
+    },
+    "findings": [
+      {
+        "text": "The map draws {value} recorded positions.",
+        "format": ",.0f",
+        "op": "count",
+        "where": [
+          [
+            "source",
+            "eq",
+            "fixes"
+          ]
+        ]
+      },
+      {
+        "text": "The strongest recorded wind was {value} knots.",
+        "format": ".0f",
+        "op": "max",
+        "field": "fixes.wind",
+        "where": [
+          [
+            "source",
+            "eq",
+            "fixes"
+          ]
+        ]
+      },
+      {
+        "text": "{value}% of the positions have no recorded wind.",
+        "format": ".1f",
+        "op": "missing_share",
+        "field": "fixes.wind",
+        "where": [
+          [
+            "source",
+            "eq",
+            "fixes"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "cp-gaia-star-colors",
     "slug": "gaia-star-colors",
     "kind": "composition",
-    "title": "Two million stars by colour and brightness",
+    "title": "1.9 million nearby stars, sorted by color and brightness",
     "question": "What kinds of stars are there?",
-    "summary": "TODO: two sentences on what the reader learns.",
+    "summary": "Plot each star's color against its true brightness and the kinds separate: a long band of stars like the Sun, a branch of cool giants, and a faint strip of white dwarfs.",
     "family": "gaia",
     "entry": "star-colors.eda",
     "companion": "star-colors.design.md",
     "query": "stars",
-    "industry": "Science",
+    "industry": "Space science",
     "analysis": "Distribution",
-    "findings": []
+    "published": "2026-12-24",
+    "original": {
+      "title": "Gaia's Hertzsprung-Russell diagram",
+      "author": "ESA/Gaia/DPAC",
+      "year": 2018,
+      "url": "https://www.esa.int/ESA_Multimedia/Images/2018/04/Gaia_s_Hertzsprung-Russell_diagram"
+    },
+    "findings": [
+      {
+        "text": "The chart counts {value} stars.",
+        "format": ",.0f",
+        "op": "sum",
+        "field": "stars.stars"
+      },
+      {
+        "text": "The fullest cell holds {value} of them.",
+        "format": ",.0f",
+        "op": "max",
+        "field": "stars.stars"
+      }
+    ]
   }
 ]

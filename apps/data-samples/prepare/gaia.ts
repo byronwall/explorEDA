@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { readCsv, sha256, writeCsv } from "./lib.ts";
+import { cachedDownload, readCsv, sha256, writeCsv } from "./lib.ts";
 
 const TAP_URL = "https://gea.esac.esa.int/tap-server/tap/sync";
 const ORIGINAL_URL =
@@ -221,6 +221,69 @@ for (const [across, down] of GRIDS) {
   if (written.rows <= MAX_ROWS && written.bytes <= MAX_BYTES) break;
 }
 
+// Where the temperature, luminosity, and type marks fall comes from a published
+// table of mean dwarf stars, interpolated between its rows. Rows without a
+// Gaia colour or magnitude, such as O stars, give no mark.
+const DWARFS_URL =
+  "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt";
+const dwarfFile = await cachedDownload(DWARFS_URL, cacheDir);
+const dwarfLines = readFileSync(dwarfFile, "utf8").split("\n");
+const heads = dwarfLines.find((line) => line.startsWith("#SpT"))!;
+const columns = heads.slice(1).trim().split(/\s+/);
+const dwarfs = dwarfLines
+  .filter((line) => /^[OBAFGKM][\d.]+V\s/.test(line))
+  .map((line) => {
+    const cells = line.trim().split(/\s+/);
+    const at = (name: string) => Number(cells[columns.indexOf(name)]);
+    return {
+      type: cells[0]!,
+      logT: at("logT"),
+      logL: at("logL"),
+      color: at("Bp-Rp"),
+      magnitude: at("M_G"),
+    };
+  });
+type Dwarf = (typeof dwarfs)[number];
+const markAt = (
+  from: "logT" | "logL",
+  to: "color" | "magnitude",
+  value: number
+) => {
+  const known = dwarfs.filter(
+    (row: Dwarf) => Number.isFinite(row[from]) && Number.isFinite(row[to])
+  );
+  for (let i = 1; i < known.length; i++) {
+    const [a, b] = [known[i - 1]!, known[i]!];
+    if (value <= a[from] && value >= b[from] && a[from] !== b[from]) {
+      const share = (a[from] - value) / (a[from] - b[from]);
+      return Math.round((a[to] + share * (b[to] - a[to])) * 1000) / 1000;
+    }
+  }
+  return null;
+};
+const marks = {
+  temperature: Object.fromEntries(
+    [30000, 10000, 7000, 5000, 4000, 3000].map((kelvin) => [
+      kelvin,
+      markAt("logT", "color", Math.log10(kelvin)),
+    ])
+  ),
+  luminosity: Object.fromEntries(
+    [10000, 1000, 100, 10, 1, 0.1, 0.01, 0.001].map((suns) => [
+      suns,
+      markAt("logL", "magnitude", Math.log10(suns)),
+    ])
+  ),
+  typeStarts: Object.fromEntries(
+    ["B0V", "A0V", "F0V", "G0V", "K0V", "M0V"].map((type) => {
+      const color = dwarfs.find((row) => row.type === type)!.color;
+      return [type, Number.isFinite(color) ? color : null];
+    })
+  ),
+  bluest: dwarfs.find((row) => Number.isFinite(row.color)),
+  reddest: dwarfs.findLast((row) => Number.isFinite(row.color)),
+};
+
 const densest = cells.reduce((a, b) => (b.stars > a.stars ? b : a));
 const audit = {
   totalStars,
@@ -233,6 +296,7 @@ const audit = {
   cellSize: grid,
   gridAttempts: tried,
   querySlices: slices.length,
+  marks,
 };
 
 const manifest = {
@@ -249,6 +313,13 @@ const manifest = {
     license: "CC BY-NC 3.0 IGO (Gaia data)",
     licenseUrl: LICENSE_URL,
     credit: "ESA/Gaia/DPAC",
+  },
+  scales: {
+    name: "A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence, version 2022.04.16",
+    url: DWARFS_URL,
+    sha256: sha256(dwarfFile),
+    credit: "Eric Mamajek; Pecaut and Mamajek (2013), ApJS 208, 9.",
+    use: "places the temperature, luminosity, and stellar type marks in audit.marks",
   },
   original: {
     url: ORIGINAL_URL,

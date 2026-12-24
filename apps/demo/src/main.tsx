@@ -16,6 +16,7 @@ void Promise.all([
 
 // Opening a project folder loads the app shell only when it's used.
 const DailyIndex = lazy(() => import("./daily/DailyIndex"));
+const RemakesPage = lazy(() => import("./daily/RemakesPage"));
 const DailyEntryPage = lazy(() => import("./daily/DailyEntryPage"));
 
 const FolderPage = lazy(() => import("./folder/FolderPage"));
@@ -37,6 +38,14 @@ createRoot(document.getElementById("root")!).render(
           element={
             <Suspense fallback={null}>
               <DailyEntryPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/remakes"
+          element={
+            <Suspense fallback={null}>
+              <RemakesPage />
             </Suspense>
           }
         />

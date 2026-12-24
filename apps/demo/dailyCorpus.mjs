@@ -177,10 +177,10 @@ export function releaseOrder(entries, history = []) {
  * @param {{ reseed?: boolean, end?: string }} [options]
  */
 export function scheduleCatalog(catalog, { reseed = false, end } = {}) {
-  const dated = reseed ? [] : catalog.filter((entry) => entry.published);
-  const undated = reseed
-    ? catalog
-    : catalog.filter((entry) => !entry.published);
+  // Remakes of published charts have their own page, not a day.
+  const daily = catalog.filter((entry) => !entry.original);
+  const dated = reseed ? [] : daily.filter((entry) => entry.published);
+  const undated = reseed ? daily : daily.filter((entry) => !entry.published);
   const history = [...dated].sort((a, b) =>
     a.published.localeCompare(b.published)
   );
@@ -262,6 +262,9 @@ export async function buildIndex(corpusDir) {
   return { entries, datasets, tables };
 }
 
+const REMAKES_DESCRIPTION =
+  "Well-known published charts, rebuilt in explorEDA from public data. Each one credits and links the original.";
+
 const markdown = new MarkdownIt({ html: false });
 const escape = (text) =>
   String(text).replace(
@@ -299,9 +302,16 @@ export function dailyHtml(template, entry, text) {
     entry.kind === "notebook" && /^# /.test(text)
       ? ""
       : `<h1>${escape(entry.title)}</h1>`;
+  const original = entry.original;
+  const credit = original
+    ? `<p>After <a href="${escape(original.url)}">${escape(original.title)}</a> by ${escape(original.author)}, ${original.year}.</p>`
+    : "";
+  const home = original
+    ? '<a href="/remakes/">Remakes</a>'
+    : '<a href="/daily/">Daily data viz</a>';
   return head(template, entry.title, entry.summary, url).replace(
     '<div id="root"></div>',
-    `<div id="root">${shell(`<a href="/daily/">Daily data viz</a>${title}${markdown.render(prose)}`)}</div>`
+    `<div id="root">${shell(`${home}${title}${credit}${markdown.render(prose)}`)}</div>`
   );
 }
 
@@ -351,13 +361,34 @@ export function dailyCorpus() {
           dailyHtml(template, { ...entry, textPath }, text)
         );
       }
-      const links = index.entries
+      const daily = index.entries.filter((entry) => !entry.original);
+      const remakes = index.entries.filter((entry) => entry.original);
+      const links = daily
         .map(
           (entry) =>
             `<li><a href="/daily/${entry.slug}/">${escape(entry.title)}</a> — ${escape(entry.kind)}</li>`
         )
         .join("\n");
-      const description = `${index.entries.length} notebooks, compositions, and dashboards over real datasets.`;
+      const remakeLinks = remakes
+        .map(
+          ({ slug, title, original }) =>
+            `<li><a href="/daily/${slug}/">${escape(title)}</a>, after <a href="${escape(original.url)}">${escape(original.title)}</a> by ${escape(original.author)}, ${original.year}</li>`
+        )
+        .join("\n");
+      await mkdir(path.join(output, "remakes"), { recursive: true });
+      await writeFile(
+        path.join(output, "remakes/index.html"),
+        head(
+          template,
+          "Remakes",
+          REMAKES_DESCRIPTION,
+          `${SITE}/remakes/`
+        ).replace(
+          '<div id="root"></div>',
+          `<div id="root">${shell(`<h1>Remakes</h1><p>${escape(REMAKES_DESCRIPTION)}</p><ul>${remakeLinks}</ul>`)}</div>`
+        )
+      );
+      const description = `${daily.length} notebooks, compositions, and dashboards over real datasets.`;
       await writeFile(
         path.join(output, "daily/index.html"),
         head(template, "Daily data viz", description, `${SITE}/daily/`).replace(
@@ -376,6 +407,7 @@ export function dailyCorpus() {
         `${SITE}/docs`,
         ...docs,
         `${SITE}/daily/`,
+        `${SITE}/remakes/`,
         ...index.entries.map((entry) => `${SITE}/daily/${entry.slug}/`),
       ];
       await writeFile(

@@ -441,42 +441,52 @@
   },
   {
     "id": "births",
-    "title": "TODO: dataset title",
-    "publisher": "TODO: who published it",
-    "url": "TODO: source page",
-    "license": "TODO: license name",
-    "license_url": "TODO: license page",
-    "version": "TODO: version or retrieval date",
-    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+    "title": "United States births by date, 1994 to 2014",
+    "publisher": "FiveThirtyEight, from CDC/NCHS and Social Security Administration counts",
+    "url": "https://github.com/fivethirtyeight/data/tree/master/births",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "version": "Downloaded December 24, 2026",
+    "notes": "Mean births on each calendar date: CDC counts for 1994 to 2003 and Social Security counts for 2004 to 2014. February 29 averages five leap years."
   },
   {
     "id": "mbta",
-    "title": "TODO: dataset title",
-    "publisher": "TODO: who published it",
-    "url": "TODO: source page",
-    "license": "TODO: license name",
-    "license_url": "TODO: license page",
-    "version": "TODO: version or retrieval date",
-    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+    "title": "MBTA subway trips observed on February 2, 2026",
+    "publisher": "Massachusetts Bay Transportation Authority and MassDOT",
+    "url": "https://performancedata.mbta.com/",
+    "license": "MassDOT Developers License Agreement",
+    "license_url": "https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf",
+    "version": "LAMP file for February 2, 2026; GTFS of December 22, 2026",
+    "notes": "Observed arrivals on the Red, Orange, and Blue Lines from 5 a.m. to the end of service. Trips seen at fewer than two stations are left out, and no time is filled from the schedule."
   },
   {
     "id": "minard",
-    "title": "TODO: dataset title",
-    "publisher": "TODO: who published it",
-    "url": "TODO: source page",
-    "license": "TODO: license name",
-    "license_url": "TODO: license page",
-    "version": "TODO: version or retrieval date",
-    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+    "title": "Minard's figures for the 1812 Russian campaign",
+    "publisher": "Michael Friendly and others, HistData package",
+    "url": "https://cran.r-project.org/package=HistData",
+    "license": "GPL",
+    "license_url": "https://www.r-project.org/Licenses/",
+    "version": "HistData 1.1.1",
+    "notes": "Troop counts, places, and temperatures read from Minard's graphic. Friendly credits Lee Wilkinson for the tables. The latitude of each temperature reading is interpolated along the retreat."
   },
   {
     "id": "hurricanes",
-    "title": "TODO: dataset title",
-    "publisher": "TODO: who published it",
-    "url": "TODO: source page",
-    "license": "TODO: license name",
-    "license_url": "TODO: license page",
-    "version": "TODO: version or retrieval date",
-    "notes": "TODO: one or two sentences on coverage, grain, and gaps."
+    "title": "IBTrACS tropical cyclone tracks, 1851 to 2026",
+    "publisher": "NOAA National Centers for Environmental Information",
+    "url": "https://www.ncei.noaa.gov/products/international-best-track-archive",
+    "license": "U.S. government data",
+    "license_url": "https://www.ncei.noaa.gov/products/international-best-track-archive",
+    "version": "IBTrACS v04r01, downloaded December 24, 2026; doi:10.25921/82ty-9e16",
+    "notes": "Storm positions from every basin, thinned from six-hourly records, with the highest sustained wind where one was recorded. Coverage before satellites is incomplete. Land is from Natural Earth, public domain."
+  },
+  {
+    "id": "gaia",
+    "title": "Gaia DR2 star counts by color and brightness",
+    "publisher": "ESA/Gaia/DPAC",
+    "url": "https://gea.esac.esa.int/archive/",
+    "license": "CC BY-NC 3.0 IGO",
+    "license_url": "https://creativecommons.org/licenses/by-nc/3.0/igo/",
+    "version": "Gaia Data Release 2, queried December 24, 2026",
+    "notes": "Stars within about 333 parsecs that pass the quality cuts in the Gaia team's 2018 paper, counted in cells of 0.0125 by 0.025 magnitudes. The license does not allow commercial use of the data."
   }
 ]

@@ -1,11 +1,12 @@
-# How popular is your birthday?
+# The most common birthdays are in September
 
-**Question.** Which birthdays are most common in the United States?
+**Question.** How common is your birthday?
 
-**Encoding.** What position, length, color, and repetition each stand for.
+The busiest date, September 9, averaged 12,301 births. Christmas Day averaged 6,574, the fewest of any date. July 4 averaged 8,796 births, far below the days around it.
 
-**Why this form.** The chart a default tool would draw, and what this one does better.
+- **Encoding.** One cell per date, with months down the side and days across. Nine color classes run from under 9,000 births a day to 12,000 and over.
+- **From the original.** The grid, the pink-to-purple classes, and the key follow Matt Stiles's chart, and the class limits are set to match it. The sources are his too, and 365 of the 366 dates land in the same class.
 
-## What this design gives up
+## What differs
 
-What a reader can no longer see, and where in the collection they can see it.
+February 29 is averaged over its five leap years. September 2 averages 10,999.9 births, a hair under the 11,000 limit, so it is one class lighter here. The words are our own, and the typeface is the reader's system font.

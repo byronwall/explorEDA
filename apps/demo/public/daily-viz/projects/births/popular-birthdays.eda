@@ -3,7 +3,7 @@ dashboard "How common is your birthday?"
 grid columns=12 rowHeight=76
 composition @cp-births-popular-birthdays width=1160 height=700 at=0,0,12,10 {
   scale position birthdays.day
-  scale value "U.S. average daily births, 1994–2014" colors=#fff7f3,#fde0dd,#fcc5c0,#fa9fb5,#f768a1,#dd3497,#ae017e,#7a0177,#49006a breaks=9000,10500,10750,11000,11250,11500,11850,12050
+  scale value "U.S. average daily births, 1994–2014" colors=#fff7f3,#fde0dd,#fcc5c0,#fa9fb5,#f768a1,#dd3497,#ae017e,#7a0177,#49006a breaks=9000,10500,10750,11000,11250,11500,11750,12000
   measure max(birthdays.month) name="Month number" filters=ignore
   title "HOW COMMON IS YOUR BIRTHDAY?" at=0,12 width=700 fontSize=25 color=#666666
   subtitle "American births on each day of the year, averaged over two decades." at=0,48 width=700 fontSize=16 italic=true
@@ -14,6 +14,6 @@ composition @cp-births-popular-birthdays width=1160 height=700 at=0,0,12,10 {
     axis birthdays.day side=top step=1 fontSize=13 color=#777777
     strip Days position=birthdays.day valueScale="U.S. average daily births, 1994–2014" aggregation=average measureField=birthdays.births_per_day inset=1
   }
-  footnote "Leap day averages only the leap years. Data: CDC/NCHS (1994–1999) and Social Security Administration (2000–2014), via FiveThirtyEight." at=0,590 width=1100 fontSize=14 italic=true color=#888888
+  footnote "Leap day averages only the leap years. Data: CDC/NCHS (1994–2003) and Social Security Administration (2004–2014), via FiveThirtyEight." at=0,590 width=1100 fontSize=14 italic=true color=#888888
   footnote "After Matt Stiles, The Daily Viz, 2016." at=0,616 width=1100 fontSize=14 italic=true color=#888888
 }
