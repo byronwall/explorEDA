@@ -1,0 +1,28 @@
+eda query=train_stops
+dashboard "Every subway train in Boston, one weekday"
+grid columns=12 rowHeight=76
+composition @cp-mbta-trains-in-a-day width=1280 height=2980 at=0,0,12,40 {
+  scale numeric train_stops.position name=Place nice=false
+  scale numeric train_stops.time name=Time nice=false reverse=true
+  scale numeric track.lon name=Longitude nice=false
+  scale numeric track.lat name=Latitude nice=false
+  title "Subway trips on Monday, February 2, 2026" at=0,12 width=1280 fontSize=18 color=#333333 align=middle
+  unit Trains at=518,142 size=473x2790 {
+    label show=false
+    axis Time side=left step=15m tick=7 fontSize=11 color=#111111
+    axis Place @stations side=top ticks=data labelField=train_stops.station labelValues=none where=source:stations grid=true gridColor=#dddddd
+    axis Place @ends side=top ticks=data labelField=train_stops.station where=train_stops.station:"Alewife,Ashmont,Braintree,Wonderland,Bowdoin,Oak Grove,Forest Hills" grid=true gridColor=#888888 rotate=-70 fontSize=11 color=#555555
+    path Trips x=Place y=Time orderField=train_stops.stop_order seriesField=train_stops.trip colorField=train_stops.line colors=#2f5fa7,#e0861a,#d5332c strokeWidth=1 where=source:train_stops
+  }
+  unit Map at=90,150 size=346x300 {
+    projection mercator
+    label show=false
+    path Track x=Longitude y=Latitude orderField=train_stops.stop_order seriesField=track.run stroke=#999999 strokeWidth=1 where=source:track
+    point Stops x=Longitude y=Latitude radius=3 fill=#c4c4c4 where=source:track
+    point Ends x=Longitude y=Latitude radius=4.5 colorField=train_stops.line colors=#2f5fa7,#e0861a,#d5332c labelField=train_stops.station labelEvery=1 where=train_stops.station:"Alewife,Ashmont,Braintree,Wonderland,Bowdoin,Oak Grove,Forest Hills"
+  }
+  footnote "The red, blue, and orange lines, drawn where they run. Each vertical rule at right is one of these stations." at=90,470 width=346 fontSize=13 font=serif color=#333333
+  footnote "Each line is one train, and time runs down the page. A flat line is a fast train. A steep one is slow." at=1005,146 width=185 fontSize=13 font=serif color=#333333
+  footnote "The red line forks, so Ashmont comes first and Braintree sits beside it. Braintree trains jump across the Ashmont stops." at=1005,240 width=185 fontSize=13 font=serif color=#333333
+  footnote "Data: MBTA and MassDOT, observed times. After Mike Barry and Brian Card, 2014." at=90,560 width=346 fontSize=11 font=serif
+}

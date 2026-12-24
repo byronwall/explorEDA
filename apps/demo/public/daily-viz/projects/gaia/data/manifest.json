@@ -1,0 +1,262 @@
+{
+  "dataset": "Gaia DR2 colour and absolute magnitude star counts",
+  "source": {
+    "name": "ESA Gaia archive, gaiadr2.gaia_source",
+    "url": "https://gea.esac.esa.int/tap-server/tap/sync",
+    "query": "SELECT floor((bp_rp-(-1))/0.0125) AS ci, floor((phot_g_mean_mag+5*log10(parallax/100)-(-5))/0.025) AS mi, count(*) AS stars FROM gaiadr2.gaia_source WHERE parallax > 3 AND parallax_over_error > 10 AND phot_g_mean_flux_over_error > 50 AND phot_rp_mean_flux_over_error > 20 AND phot_bp_mean_flux_over_error > 20 AND phot_bp_rp_excess_factor < 1.3+0.06*power(bp_rp,2) AND phot_bp_rp_excess_factor > 1.0+0.015*power(bp_rp,2) AND visibility_periods_used > 8 AND astrometric_chi2_al/(astrometric_n_good_obs_al-5) < 1.44*greatest(1,exp(-0.4*(phot_g_mean_mag-19.5))) GROUP BY ci, mi",
+    "slices": [
+      {
+        "where": "parallax > 3 AND parallax <= 3.05",
+        "sha256": "224460e49bccd365ca076d2844865df3c3ed4d9ea82cd7961a045a98f026648f",
+        "retrieved": "2026-12-24T05:06:59.337Z"
+      },
+      {
+        "where": "parallax > 3.05 AND parallax <= 3.1",
+        "sha256": "92e3cebb806452de9d6279fea3af874de9bb0c5c4f8398e3344e47b82ffdf2e1",
+        "retrieved": "2026-12-24T05:07:37.845Z"
+      },
+      {
+        "where": "parallax > 3.1 AND parallax <= 3.15",
+        "sha256": "beeb63dd299b391b2e368aa8e3c61eff2330b30afcd12ba036cc92bddb741503",
+        "retrieved": "2026-12-24T05:08:32.144Z"
+      },
+      {
+        "where": "parallax > 3.15 AND parallax <= 3.2",
+        "sha256": "3c0f3405e85c1c2f9690489bbd4fbd98a595a16a5227b729ccd0f7b94073483b",
+        "retrieved": "2026-12-24T05:26:23.290Z"
+      },
+      {
+        "where": "parallax > 3.2 AND parallax <= 3.26",
+        "sha256": "866fe2ba40d56c152bfb99d882cfa35c31d7d61a516194b675fa6eb5fc8bb40b",
+        "retrieved": "2026-12-24T05:11:04.865Z"
+      },
+      {
+        "where": "parallax > 3.26 AND parallax <= 3.32",
+        "sha256": "05eecd2e0242f733694cfea5ea2312ee398bf7e58fb8879cb1a6891dc233a1f2",
+        "retrieved": "2026-12-24T05:11:45.290Z"
+      },
+      {
+        "where": "parallax > 3.32 AND parallax <= 3.39",
+        "sha256": "0b786d0b241814a576d5f2fcc17d60822137c33241075dae68fe89bc27fbf100",
+        "retrieved": "2026-12-24T05:12:39.865Z"
+      },
+      {
+        "where": "parallax > 3.39 AND parallax <= 3.46",
+        "sha256": "bc5c84cdf38332a456aced763ae933d76807a5f97267c00e4d30eb5c47a19459",
+        "retrieved": "2026-12-24T05:13:20.434Z"
+      },
+      {
+        "where": "parallax > 3.46 AND parallax <= 3.54",
+        "sha256": "39f5cf901d09fc827fc18c1ae65530aa967416a0b0c0b611a816efad812bbfab",
+        "retrieved": "2026-12-24T05:14:20.052Z"
+      },
+      {
+        "where": "parallax > 3.54 AND parallax <= 3.62",
+        "sha256": "2253e67cf2e92a4c33f18b65368b5b92d17b47de4115461f974ac1db0049efed",
+        "retrieved": "2026-12-24T05:15:24.554Z"
+      },
+      {
+        "where": "parallax > 3.62 AND parallax <= 3.71",
+        "sha256": "c3f1a3e8a9f145be40984afd262190fa8acb3c0503c7b31a4ecc4777b7255076",
+        "retrieved": "2026-12-24T05:16:22.160Z"
+      },
+      {
+        "where": "parallax > 3.71 AND parallax <= 3.8",
+        "sha256": "bbbbc7e68189cbe06814630b4c8bd869dedcfe6eaea275e3b32c2a477d704064",
+        "retrieved": "2026-12-24T05:17:15.571Z"
+      },
+      {
+        "where": "parallax > 3.8 AND parallax <= 3.9",
+        "sha256": "4bb45a7086289f748b39c06265b50ebe9efe6becb31df40d5c7288be3867aeb9",
+        "retrieved": "2026-12-24T05:17:56.783Z"
+      },
+      {
+        "where": "parallax > 3.9 AND parallax <= 4",
+        "sha256": "24fc95d686cacb0201f8a678c12cb61e7d60cf0c5744ef85dd0bdb740bc8314e",
+        "retrieved": "2026-12-24T05:18:33.716Z"
+      },
+      {
+        "where": "parallax > 4 AND parallax <= 4.12",
+        "sha256": "65cd05046f5a4b1ad68217071adcc8493f9dd0ab4fad55ac02b721ff7a690527",
+        "retrieved": "2026-12-24T05:19:34.015Z"
+      },
+      {
+        "where": "parallax > 4.12 AND parallax <= 4.25",
+        "sha256": "2abb635742af8ec7239bd406ac0f900071004727b5e8eb84e5df8ec75702f6fd",
+        "retrieved": "2026-12-24T05:20:24.758Z"
+      },
+      {
+        "where": "parallax > 4.25 AND parallax <= 4.4",
+        "sha256": "3315e46c0342aeb4187d7687d2aa019df6d95bc7d2247cab23f2c5b01067ccb1",
+        "retrieved": "2026-12-24T05:21:30.340Z"
+      },
+      {
+        "where": "parallax > 4.4 AND parallax <= 4.55",
+        "sha256": "3183b996c3f02b57a59a8b60a83ada4a3ed8db3fd9fc2db579f4ec6314909ef0",
+        "retrieved": "2026-12-24T05:22:37.847Z"
+      },
+      {
+        "where": "parallax > 4.55 AND parallax <= 4.75",
+        "sha256": "2847de5cc7f4b06352f836b496a78eefa71150b888e75321cd1c18dafa7e2566",
+        "retrieved": "2026-12-24T05:26:52.133Z"
+      },
+      {
+        "where": "parallax > 4.75 AND parallax <= 5",
+        "sha256": "fa548abf1c1d2f034fe59ca0f1d3091996da8c1a1644c10249f543be418e352b",
+        "retrieved": "2026-12-24T05:26:14.328Z"
+      },
+      {
+        "where": "parallax > 5 AND parallax <= 5.3",
+        "sha256": "e42f537f14913494a75692578bf6f67c96e5a6d3540cf2ebcbaad157bced3542",
+        "retrieved": "2026-12-24T05:26:46.139Z"
+      },
+      {
+        "where": "parallax > 5.3 AND parallax <= 5.65",
+        "sha256": "0c1c9d5f3af639b89efbdbaded7cce91756ab0cc423281fe81a3cd54d0f678fe",
+        "retrieved": "2026-12-24T05:28:01.818Z"
+      },
+      {
+        "where": "parallax > 5.65 AND parallax <= 6.1",
+        "sha256": "c8b985d965b3fd59b721b8c24206409b152261e051a6ef3295539a11ae13f783",
+        "retrieved": "2026-12-24T05:28:37.362Z"
+      },
+      {
+        "where": "parallax > 6.1 AND parallax <= 6.7",
+        "sha256": "89b705aa337f16033e97d45a3ca82cb8ae347a571ff0a08c842af06950dc89b4",
+        "retrieved": "2026-12-24T05:29:15.823Z"
+      },
+      {
+        "where": "parallax > 6.7 AND parallax <= 7.5",
+        "sha256": "40274a8434b5d643caf8a7ff2956fdac43ad15c43c81dd5dbf59e0fc90120ee2",
+        "retrieved": "2026-12-24T05:34:47.113Z"
+      },
+      {
+        "where": "parallax > 7.5 AND parallax <= 9",
+        "sha256": "e5baeb2322e4be5df86baffe34574a17fa663eabfc6fcb8183ddd6ba76418e28",
+        "retrieved": "2026-12-24T05:31:03.055Z"
+      },
+      {
+        "where": "parallax > 9 AND parallax <= 11",
+        "sha256": "5de163328ec515029e40741c5f9a27889d2311b6ec19625329b1b2ebefff992a",
+        "retrieved": "2026-12-24T05:31:34.691Z"
+      },
+      {
+        "where": "parallax > 11 AND parallax <= 15",
+        "sha256": "04624632713c3a4223802efae261fc02cd78c49f9bb07141dd9a6c75bb2c1470",
+        "retrieved": "2026-12-24T05:32:05.142Z"
+      },
+      {
+        "where": "parallax > 15 AND parallax <= 30",
+        "sha256": "bf42b52892459d9a82d3555a5a991fe083b8fc5ae91b90a61c5068c57fcd4808",
+        "retrieved": "2026-12-24T05:32:43.668Z"
+      },
+      {
+        "where": "parallax > 30",
+        "sha256": "2efc89a7b80075d5c59af50645c30c5c97d191aa85a8fd1db53ff08fc03e8cde",
+        "retrieved": "2026-12-24T05:33:10.957Z"
+      }
+    ],
+    "license": "CC BY-NC 3.0 IGO (Gaia data)",
+    "licenseUrl": "https://www.cosmos.esa.int/web/gaia-users/license",
+    "credit": "ESA/Gaia/DPAC"
+  },
+  "scales": {
+    "name": "A Modern Mean Dwarf Stellar Color and Effective Temperature Sequence, version 2022.04.16",
+    "url": "https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt",
+    "sha256": "1de2edeec17bb3346e0e4e70b999de5ee29947df38474e64cddb7cfacc164b7f",
+    "credit": "Eric Mamajek; Pecaut and Mamajek (2013), ApJS 208, 9.",
+    "use": "places the temperature, luminosity, and stellar type marks in audit.marks"
+  },
+  "original": {
+    "url": "https://www.esa.int/ESA_Multimedia/Images/2018/04/Gaia_s_Hertzsprung-Russell_diagram",
+    "stars": "More than four million",
+    "selection": "Stars within five thousand light-years, Gaia DR2",
+    "imageLicense": "CC BY-SA 3.0 IGO or ESA Standard Licence"
+  },
+  "preparation": [
+    "Quality cuts follow Babusiaux et al. (2018): parallax and photometry signal to noise, BP/RP excess factor, visibility periods, and astrometric chi-square.",
+    "parallax > 3 mas (within 333 pc) replaces the original's wider, low-extinction selection; no extinction map is applied.",
+    "color: BP-RP bin centre. magnitude: absolute G, phot_g_mean_mag + 5*log10(parallax/100), bin centre. stars: count.",
+    "Stars outside colour -1 to 5.5 or magnitude -5 to 17.5 are not written."
+  ],
+  "files": [
+    {
+      "file": "stars.csv",
+      "rows": 74200,
+      "columns": [
+        "color",
+        "magnitude",
+        "stars"
+      ],
+      "bytes": 1337234,
+      "sha256": "ac34f758b48dda8d49f04cae1e03d9ea29be36b8f61f8511ab4c56faf67271d5"
+    }
+  ],
+  "audit": {
+    "totalStars": 4327609,
+    "starsInGrid": 4327609,
+    "starsOutsideGrid": 0,
+    "occupiedCells": 74200,
+    "maxCount": 955,
+    "densestCell": {
+      "color": 2.54375,
+      "magnitude": 10.0625,
+      "stars": 955
+    },
+    "whiteDwarfRegionStars": 60994,
+    "cellSize": {
+      "color": 0.0125,
+      "magnitude": 0.025
+    },
+    "gridAttempts": [
+      {
+        "grid": "0.0125 x 0.025",
+        "rows": 74200,
+        "bytes": 1337234
+      }
+    ],
+    "querySlices": 30,
+    "marks": {
+      "temperature": {
+        "3000": 3.518,
+        "4000": 1.727,
+        "5000": 1.141,
+        "7000": 0.438,
+        "10000": -0.059,
+        "30000": null
+      },
+      "luminosity": {
+        "1": 4.669,
+        "10": 2.19,
+        "100": 0.292,
+        "1000": null,
+        "10000": null,
+        "0.1": 7.57,
+        "0.01": 10.768,
+        "0.001": 14.283
+      },
+      "typeStarts": {
+        "B0V": null,
+        "A0V": -0.037,
+        "F0V": 0.377,
+        "G0V": 0.784,
+        "K0V": 0.983,
+        "M0V": 1.84
+      },
+      "bluest": {
+        "type": "B9V",
+        "logT": 4.029,
+        "logL": 1.86,
+        "color": -0.12,
+        "magnitude": 0.515
+      },
+      "reddest": {
+        "type": "M9.5V",
+        "logT": 3.371,
+        "logL": -3.57,
+        "color": 4.86,
+        "magnitude": 16.4
+      }
+    }
+  }
+}

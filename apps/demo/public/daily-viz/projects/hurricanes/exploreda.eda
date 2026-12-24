@@ -1,0 +1,36 @@
+project @hurricanes
+
+source @fixes path=data/fixes.csv {
+  field storm number
+  field season number
+  field order number
+  field lon number
+  field lat number
+  field wind number
+}
+
+source @land path=data/land.csv {
+  field ring number
+  field order number
+  field lon number
+  field lat number
+}
+
+source @seasons path=data/seasons.csv {
+  field season number
+  field storm_fixes number
+  field hurricane_fixes number
+}
+
+source @strength path=data/strength.csv {
+  field season number
+  field category number
+  field fixes number
+}
+
+query @storms "Storm fixes, seasons and land" glyph=◆ {
+  source fixes
+  append land keep-fields
+  append seasons keep-fields
+  append strength keep-fields
+}

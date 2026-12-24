@@ -19,6 +19,7 @@ import { corpusLinks } from "../../dailyLinks.mjs";
 import catalog from "../../public/daily-viz/catalog.json";
 import datasets from "../../public/daily-viz/datasets.json";
 import {
+  publishedEntries,
   queryProblems,
   type DailyCatalogEntry,
   type DailyIndex,
@@ -153,7 +154,8 @@ describe("daily visualization corpus", () => {
   });
 
   it("publishes at most one piece a day, with series parts in order", () => {
-    const days = entries.map((entry) => entry.published);
+    const daily = entries.filter((entry) => !entry.original);
+    const days = daily.map((entry) => entry.published);
     for (const day of days) expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(new Set(days).size).toBe(days.length);
     const series = new Map<string, DailyCatalogEntry[]>();
@@ -171,6 +173,29 @@ describe("daily visualization corpus", () => {
         parts.map((_, index) => index + 1)
       );
     }
+  });
+
+  it("keeps remakes out of the daily stream and its schedule", () => {
+    const remakes = index.entries.filter((entry) => entry.original);
+    expect(remakes.length).toBeGreaterThan(0);
+    for (const entry of remakes) {
+      expect(entry.original!.url).toMatch(/^https?:/);
+      expect(entry.original!.author).toBeTruthy();
+    }
+    expect(
+      publishedEntries(index.entries, "9999-12-31").filter(
+        (entry) => entry.original
+      )
+    ).toEqual([]);
+    const piece = { family: "a", industry: "a", analysis: "a", kind: "a" };
+    const [, next] = scheduleCatalog(
+      [
+        { ...piece, published: "2030-01-01", original: {} },
+        { ...piece, id: "b" },
+      ],
+      { end: "2026-10-16" }
+    );
+    expect(next.published).toBe("2026-10-16");
   });
 
   it("has a thumbnail for every piece (pnpm daily thumbs)", () => {

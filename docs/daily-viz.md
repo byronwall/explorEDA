@@ -55,7 +55,18 @@ The demo's `/daily` collection holds narrative notebooks, compositions, and dash
 - `industry` and `analysis` are the browse facets. Reuse a value from `pnpm daily coverage` when one fits; add a new one when it does not.
 - `published` is the day the piece appears; `pnpm daily schedule` writes it.
 - `series` (optional) is `{ "id", "title", "part" }`; see below.
+- `original` (optional) marks a remake; see [Remakes](#remakes).
 - A finding has `text` with `{value}`, a Python-style `format` (`.2f`, `,.0f`), and a calculation: `op` is one of `count`, `mean`, `median`, `min`, `max`, `sum`, `quantile` (with `q`), `corr` (with `other`), `share` (percent of rows matching `condition`), `missing_share`, `top_share` (with `k`), `ratio_sums` (with `other`, optional `scale`), or `weighted_mean` (with `weight`); `earliest` and `latest` read a date field and take a date `format` instead: `iso` (1986-04-26), `day` (26 April 1986), or `month` (April 1986), so "the first week above 350 ppm was 26 April 1986" is checked like any number. `where` filters rows first: `[["decade", "eq", "1990s"]]`, with `eq`, `ne`, `lt`, `le`, `gt`, `ge`; ISO dates compare as text, so `["date", "ge", "2021-02-14"]` works. `query` reads another query of the family.
+
+## Remakes
+
+A remake rebuilds a well-known published chart as closely as explorEDA can. Its entry has `"original": { "title", "author", "year", "publisher", "url" }`, and it is listed at `/remakes` instead of the daily stream, with no day of its own.
+
+- **Credit first.** The page names and links the original above everything else. Do not suggest that its author endorses the copy or that the copy is better.
+- **Copy the design, not the artwork.** Never add the original's image, text, or code to the repository. Write new words, and never trace data off the picture. Axis marks count as data.
+- **Use the real data.** Find the original's own source when its license allows it. If that data is not available, use other real data and say so.
+- **Say what differs** under a `## What differs` heading in the design note.
+- **Extend the text language, not the chart.** If a remake needs something new, add an option other charts can use.
 
 ## Writing rules
 

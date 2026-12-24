@@ -187,4 +187,4 @@ Out of scope until a selected reference needs it:
 - Smooth gradients along paths and areas (research entries 22 and 23). A path can change color at each row.
 - Weighted summaries and a survey-weighting engine.
 - Automatic annotation collision resolution beyond the path-end label dodge.
-- Exact publication replicas, or live reference data fetched during tests.
+- Live reference data fetched during tests. The [remakes](https://exploreda.dev/remakes) of published charts follow the originals closely, with prepared public data; options they need must also serve other charts.
