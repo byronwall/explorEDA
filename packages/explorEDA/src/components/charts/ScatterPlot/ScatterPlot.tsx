@@ -1,3 +1,4 @@
+import { pickMark, pickRows, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "../chartTypography";
 import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
@@ -22,13 +23,12 @@ import { BubbleLegend } from "./BubbleLegend";
 import { DensityScatter } from "./DensityScatter";
 import { FitLabels, fitLabelBox } from "./FitLabels";
 import { useScatterFits } from "./useScatterFits";
-import { hexBinFilters, planHexbins, type HexTrace } from "./hexPlan";
+import { planHexbins, type HexTrace } from "./hexPlan";
 import { planContours, type ContourTrace } from "./contourPlan";
 import { SurfaceLayer, SurfaceLegend } from "./SurfaceLayer";
 import { buildScale } from "../Axis/axisPlan";
 import { PlannedGrid } from "../Axis/AxisLayer";
 import {
-  marginalBinFilters,
   marginalRangeFilter,
   planMarginals,
   type MarginalTrace,
@@ -374,18 +374,11 @@ function ScatterPoints({
   const activeSelection =
     trace?.selection?.owner === owner ? trace.selection : null;
   const pointAt = (x: number, y: number) => scatterPointAt(plan, x, y);
-  const selectPoint = (id: string) => {
+  const selectPoint = (id: string, mode: PickMode) => {
     const point = plan.points.find((point) => point.id === id);
     if (!point) return;
-    const selected =
-      settings.filters.length === 1 &&
-      settings.filters[0]?.type === "value" &&
-      settings.filters[0].field === "__ID" &&
-      settings.filters[0].values[0] === point.sourceId;
     updateChart(settings.id, {
-      filters: selected
-        ? []
-        : [{ type: "value", field: "__ID", values: [point.sourceId] }],
+      filters: pickRows(settings.filters, [point.sourceId], mode),
     });
   };
   const hoveredPoint = plan.points.find((point) => point.id === hoveredId);
@@ -590,14 +583,14 @@ function ScatterPoints({
               (activeSelection?.kind === "point" ? activeSelection.id : null)
             }
             onHoverPoint={setHoveredId}
-            onActivatePoint={(id, inspect) =>
-              inspect ? choose("point", id) : selectPoint(id)
+            onActivatePoint={(id, inspect, mode) =>
+              inspect ? choose("point", id) : selectPoint(id, mode)
             }
-            onSelectPoint={(x, y) => {
+            onSelectPoint={(x, y, mode) => {
               if (surfaceMode && !showSurfacePoints) return false;
               const point = pointAt(x, y);
               if (!point) return false;
-              selectPoint(point.id);
+              selectPoint(point.id, mode);
               return true;
             }}
             onBrushChange={handleBrushChange}
@@ -633,14 +626,14 @@ function ScatterPoints({
               )
             }
             markFirst={Boolean(hex)}
-            onMark={(id, inspect) => {
+            onMark={(id, inspect, mode) => {
               if (hex) {
                 const bin = hex.bins.find((item) => item.id === id);
                 if (!bin) return false;
                 if (inspect) choose("hex-bin", id);
                 else
                   updateChart(settings.id, {
-                    filters: hexBinFilters(settings, bin),
+                    filters: pickRows(settings.filters, bin.sourceIds, mode),
                   });
                 return true;
               }
@@ -658,13 +651,17 @@ function ScatterPoints({
                 : undefined)
             }
             onHoverMarginal={setHoveredMarginalId}
-            onMarginal={(id, inspect) => {
+            onMarginal={(id, inspect, mode) => {
               const bin = marginals?.bins.find((item) => item.id === id);
               if (!bin) return;
               if (inspect) choose("marginal-bin", id);
               else
                 updateChart(settings.id, {
-                  filters: marginalBinFilters(settings, bin),
+                  filters: pickMark(
+                    settings.filters,
+                    [marginalRangeFilter(bin.field, bin.bounds, bin.last)],
+                    mode
+                  ),
                 });
             }}
             onMarginalBrush={(axis, bounds, last) => {

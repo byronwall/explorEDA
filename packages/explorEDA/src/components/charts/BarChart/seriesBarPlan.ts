@@ -17,16 +17,6 @@ export interface SeriesSummary {
   result: AggregateResult;
 }
 
-export function selectSeriesBar(settings: BarChartSettings, bar: BarMark) {
-  const next = bar.selection ?? [];
-  const fields = new Set(next.map((filter) => filter.field));
-  const own = settings.filters.filter((filter) => fields.has(filter.field));
-  const rest = settings.filters.filter((filter) => !fields.has(filter.field));
-  return JSON.stringify(own) === JSON.stringify(next)
-    ? rest
-    : [...rest, ...next];
-}
-
 export function planSeriesBars({
   settings,
   summaries,

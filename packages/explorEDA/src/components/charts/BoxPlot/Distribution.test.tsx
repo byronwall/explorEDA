@@ -102,3 +102,35 @@ it("draws one box for missing groups, matching what its selection keeps", () => 
   fireEvent.click(boxes[0]!);
   expect(screen.getByLabelText("Matching")).toHaveTextContent(/^0,1$/);
 });
+
+it("narrows a typed condition on the groups to the clicked box", () => {
+  render(
+    <DataLayerProvider
+      charts={[
+        {
+          ...settings,
+          violinOverlay: false,
+          showObservations: false,
+          filters: [
+            {
+              type: "text",
+              field: settings.colorField!,
+              operator: "contains",
+              value: "a",
+            },
+          ],
+        },
+      ]}
+      data={[
+        { group: "Atlas", value: 1 },
+        { group: "Dana", value: 2 },
+        { group: "Elm", value: 3 },
+      ]}
+    >
+      <Harness />
+    </DataLayerProvider>
+  );
+  expect(screen.getByLabelText("Matching")).toHaveTextContent(/^0,1$/);
+  fireEvent.click(document.querySelector("[data-box-group='Atlas']")!);
+  expect(screen.getByLabelText("Matching")).toHaveTextContent(/^0$/);
+});

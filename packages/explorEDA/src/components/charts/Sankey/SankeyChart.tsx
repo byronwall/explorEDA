@@ -1,6 +1,6 @@
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useDisplayColorScale } from "@/hooks/useDisplayColorScales";
-import { pickMark } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
@@ -262,9 +262,9 @@ export function SankeyChart({
       filters: pickMark(settings.filters, nodePick(node)),
     });
   // A link is one value on each of two stages, so a second one replaces it.
-  const selectLink = (link: SankeyLink) =>
+  const selectLink = (link: SankeyLink, mode: PickMode) =>
     updateChart(settings.id, {
-      filters: pickMark(settings.filters, linkPick(link), "only"),
+      filters: pickMark(settings.filters, linkPick(link), mode),
     });
 
   const allIdsInOrder = columns.flat();
@@ -502,11 +502,13 @@ export function SankeyChart({
                         event.preventDefault();
                         inspect("sankey-link", link.id);
                       } else {
-                        selectLink(link);
+                        selectLink(link, pickMode(event));
                       }
                     }}
                     onKeyDown={(event) =>
-                      handleKey(event, link.id, () => selectLink(link))
+                      handleKey(event, link.id, () =>
+                        selectLink(link, pickMode(event))
+                      )
                     }
                   />
                 </g>

@@ -554,70 +554,25 @@ export function planHeatmap({
   };
 }
 
-/** The settings change that selects one cell, or clears it when it is already selected. */
-export function toggleCellFilters(
+/** What a cell stands for: a value on each of the two fields. */
+export const cellPick = (
   settings: HeatmapSettings,
-  plan: HeatmapPlan,
   cell: HeatmapCell
-) {
-  const rest = ownFiltersRemoved(settings);
-  const current = plan.selection;
-  const same =
-    current &&
-    categoryKey(categoryValue(current.row)) === cell.row.key &&
-    categoryKey(categoryValue(current.column)) === cell.column.key;
-  if (same) {
-    return rest;
-  }
-  return [
-    ...rest,
-    { type: "value" as const, field: settings.field, values: [cell.row.value] },
-    columnFilterFor(settings, cell.column),
-  ];
-}
+): Filter[] => [
+  { type: "value", field: settings.field, values: [cell.row.value] },
+  columnFilterFor(settings, cell.column),
+];
 
-/**
- * The settings change that selects a whole row or column, or clears it when
- * it is already the whole selection.
- */
-export function toggleAxisFilters(
+/** What a row or column label stands for: every cell beside it. */
+export const axisPick = (
   settings: HeatmapSettings,
-  plan: HeatmapPlan,
   axis: "row" | "column",
   category: HeatmapCategory
-) {
-  const field = axis === "row" ? settings.field : settings.columnField;
-  const rest = ownFiltersRemoved(settings);
-  const own =
-    axis === "row" ? plan.selectedKeys.rows : plan.selectedKeys.columns;
-  const other =
-    axis === "row" ? plan.selectedKeys.columns : plan.selectedKeys.rows;
-  const same = !other && own?.size === 1 && own.has(category.key);
-  if (same) {
-    return rest;
-  }
-  return [
-    ...rest,
-    axis === "column"
-      ? columnFilterFor(settings, category)
-      : { type: "value" as const, field, values: [category.value] },
-  ];
-}
-
-/** This chart's filters without its own row and column selection. */
-function ownFiltersRemoved(settings: HeatmapSettings) {
-  return settings.filters.filter(
-    (filter) =>
-      !(
-        (filter.type === "value" &&
-          (filter.field === settings.field ||
-            filter.field === settings.columnField)) ||
-        (filter.type === "date-range" &&
-          settings.columnInterval &&
-          filter.field === settings.columnField)
-      )
-  );
-}
+): Filter[] => [
+  axis === "column"
+    ? columnFilterFor(settings, category)
+    : { type: "value", field: settings.field, values: [category.value] },
+];
 
 /** Selects one column: its value, or its period's dates when binned. */
 function columnFilterFor(

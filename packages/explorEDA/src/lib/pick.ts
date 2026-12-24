@@ -1,13 +1,31 @@
 import isEqual from "react-fast-compare";
-import type { datum, Filter } from "@/types/FilterTypes";
+import type {
+  datum,
+  DateRangeFilter,
+  Filter,
+  RangeFilter,
+} from "@/types/FilterTypes";
 import { categoryKey } from "./categories";
+import { dateBound } from "./valueParsing";
 
 /**
  * How a mark joins its chart's pick. `only` makes the mark the whole pick,
- * `add` puts it beside the marks already picked. In both, a mark that is
- * picked already comes out.
+ * `add` puts it beside the marks already picked. A click on the whole pick
+ * clears it, and `add` also takes one picked mark out of several.
  */
 export type PickMode = "only" | "add";
+
+/**
+ * The mode of a click or key press on a mark that replaces the pick, such as
+ * a histogram bin, a point, or a heatmap cell: Shift, Command, and Control
+ * add it instead. A mark of one value adds without them.
+ */
+export const pickMode = (event: {
+  shiftKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): PickMode =>
+  event.shiftKey || event.metaKey || event.ctrlKey ? "add" : "only";
 
 const sameKeys = (left: string[], right: string[]) => {
   const keys = new Set(left);
@@ -28,7 +46,64 @@ export function sameFilter(left: Filter, right: Filter) {
     right.type === "missingness-pattern"
   )
     return sameKeys(patternKeys(left.patterns), patternKeys(right.patterns));
+  if (left.type === "range" && right.type === "range")
+    return (
+      left.min === right.min &&
+      left.max === right.max &&
+      !left.minExclusive === !right.minExclusive &&
+      !left.maxExclusive === !right.maxExclusive
+    );
+  if (left.type === "date-range" && right.type === "date-range")
+    return (
+      sameBound(left.min, right.min) && sameBound(left.max, right.max, true)
+    );
   return isEqual(left, right);
+}
+
+/** True for two texts of one moment: a last bound of 2024-02 is 2024-02-29. */
+const sameBound = (left?: string, right?: string, end = false) =>
+  left && right
+    ? dateBound(left, end) === dateBound(right, end)
+    : !left === !right;
+
+/** The shortest range that covers both. A missing end stays open. */
+function hull(own: RangeFilter, mark: RangeFilter): RangeFilter {
+  const { rowKeys: _, ...rest } = own;
+  // The end that reaches further wins; on a tie, the one that keeps its bound.
+  const wins = (
+    a: number | undefined,
+    b: number | undefined,
+    aOut: boolean | undefined,
+    sign: 1 | -1
+  ) =>
+    a === undefined ||
+    (b !== undefined && (a === b ? !aOut : (a - b) * sign > 0));
+  const low = wins(own.min, mark.min, own.minExclusive, -1) ? own : mark;
+  const high = wins(own.max, mark.max, own.maxExclusive, 1) ? own : mark;
+  return {
+    ...rest,
+    min: low.min,
+    max: high.max,
+    minExclusive: low.minExclusive,
+    maxExclusive: high.maxExclusive,
+  };
+}
+
+/** The same for dates, where each end keeps the text it was picked with. */
+function dateHull(
+  own: DateRangeFilter,
+  mark: DateRangeFilter
+): DateRangeFilter {
+  const low =
+    !own.min || (mark.min && dateBound(own.min) <= dateBound(mark.min))
+      ? own
+      : mark;
+  const high =
+    !own.max ||
+    (mark.max && dateBound(own.max, true) >= dateBound(mark.max, true))
+      ? own
+      : mark;
+  return { ...own, min: low.min, max: high.max };
 }
 
 /** The union of two filters on one field; undefined when they don't combine. */
@@ -44,6 +119,9 @@ function join(own: Filter, mark: Filter): Filter | undefined {
     const added = mark.patterns.filter((_, index) => !held.has(keys[index]!));
     return { ...own, patterns: [...own.patterns, ...added] };
   }
+  if (own.type === "range" && mark.type === "range") return hull(own, mark);
+  if (own.type === "date-range" && mark.type === "date-range")
+    return dateHull(own, mark);
   return undefined;
 }
 
@@ -70,8 +148,10 @@ function without(own: Filter, mark: Filter): Filter | undefined {
  *   when a mark covers only some of them, as a branch covers some levels.
  *   Text conditions and filters on other fields stay.
  * - `add` joins each field's filter, so two marks of two fields also pick the
- *   pairs between them. A mark that covers other fields than the pick can't
- *   join it, so it starts a new pick.
+ *   pairs between them, and a second range stretches the first over what lies
+ *   between. A mark inside the range changes nothing.
+ * - A mark that covers other fields than the pick can't join it, so it starts
+ *   a new pick.
  */
 export function pickMark(
   filters: readonly Filter[],
@@ -98,10 +178,36 @@ export function pickMark(
   const picked = pairs.every((pair, index) =>
     sameFilter(pair.own!, joined[index]!)
   );
-  if (!picked) return [...rest, ...(joined as Filter[])];
+  // Two open tails leave a range with no ends, which is no pick at all.
+  if (!picked)
+    return [
+      ...rest,
+      ...(joined as Filter[]).filter(
+        (filter) =>
+          filter.type !== "range" ||
+          filter.min !== undefined ||
+          filter.max !== undefined
+      ),
+    ];
   // A field the mark shares with every other mark keeps its value.
   return [
     ...rest,
     ...pairs.map((pair) => without(pair.own!, pair.mark) ?? pair.own!),
   ];
 }
+
+/**
+ * `pickMark` for a mark of whole records, such as a point or a density bin.
+ * It joins a pick of records. Beside any other filter its chart holds, such
+ * as a brush or a text condition, it replaces them all.
+ */
+export const pickRows = (
+  filters: readonly Filter[],
+  ids: readonly number[],
+  mode: PickMode
+) =>
+  pickMark(
+    filters.every((filter) => filter.field === "__ID") ? filters : [],
+    [{ type: "value", field: "__ID", values: [...ids] }],
+    mode
+  );

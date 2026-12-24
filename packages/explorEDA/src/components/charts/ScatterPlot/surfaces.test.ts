@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { datum } from "@/types/ChartTypes";
 import { scatterPlotDefinition } from "./definition";
 import { planScatter, type ScatterSnapshot } from "./scatterPlan";
-import { hexBinFilters, planHexbins } from "./hexPlan";
+import { pickRows } from "@/lib/pick";
+import { planHexbins } from "./hexPlan";
 import { planContours } from "./contourPlan";
 
 /** A seeded two-cluster cloud, so results are repeatable. */
@@ -91,11 +92,11 @@ describe("hexagonal bins", () => {
       (item) => item.sourceId === bin.sourceIds[0]
     )!;
     expect(hex.hexAt(point.x, point.y)).toBe(bin);
-    const filters = hexBinFilters(settings, bin);
+    const filters = pickRows([], bin.sourceIds, "only");
     expect(filters).toEqual([
       { type: "value", field: "__ID", values: bin.sourceIds },
     ]);
-    expect(hexBinFilters({ ...settings, filters }, bin)).toEqual([]);
+    expect(pickRows(filters, bin.sourceIds, "only")).toEqual([]);
   });
 
   it("counts only rows that pass the other filters", () => {

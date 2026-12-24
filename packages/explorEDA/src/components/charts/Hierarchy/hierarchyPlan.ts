@@ -471,48 +471,21 @@ function picksSiblings(
   );
 }
 
-export type ToggleResult =
-  | { ok: true; filters: Filter[] }
-  | { ok: false; reason: string };
-
 /**
  * Picks a node's branch, or takes it out when it is picked. A sibling of the
  * picked nodes joins them, and any other node replaces them. With `add`, a
- * node elsewhere is refused, since independent level filters would also
- * select the pairs in between.
+ * node at the same depth joins from anywhere: each level keeps its own
+ * values, so the pairs in between are picked too.
  */
-export function toggleBranch(
+export const toggleBranch = (
   filters: Filter[],
   node: HierarchyNode,
   levels: string[],
   add = false
-): ToggleResult {
-  const siblings = picksSiblings(filters, node, levels);
-  const parent = node.path.length - 1;
-  const inParent =
-    !filters.some((filter) => levels.indexOf(filter.field) >= parent) &&
-    node.path
-      .slice(0, -1)
-      .every((value, index) =>
-        isOnly(levelFilter(filters, levels[index]!), value)
-      );
-  if (
-    add &&
-    !siblings &&
-    !inParent &&
-    filters.some((filter) => levels.includes(filter.field))
-  )
-    return {
-      ok: false,
-      reason: "Shift-click adds values under the same parent only.",
-    };
-  return {
-    ok: true,
-    filters: pickMark(
-      filters,
-      branchFilters(node, levels),
-      siblings ? "add" : "only",
-      levels
-    ),
-  };
-}
+) =>
+  pickMark(
+    filters,
+    branchFilters(node, levels),
+    add || picksSiblings(filters, node, levels) ? "add" : "only",
+    levels
+  );

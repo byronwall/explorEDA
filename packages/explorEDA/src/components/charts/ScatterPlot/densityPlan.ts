@@ -175,22 +175,6 @@ export function planDensity(
 }
 
 export type DensityPlan = ReturnType<typeof planDensity>;
-export function densityBinFilters(
-  settings: ScatterPlotSettings,
-  bin: DensityBin
-): Filter[] {
-  const filter = settings.filters[0];
-  const selected =
-    settings.filters.length === 1 &&
-    filter?.type === "value" &&
-    filter.field === "__ID" &&
-    filter.values.length === bin.sourceIds.length &&
-    bin.sourceIds.every((id) => filter.values.includes(id));
-  return selected
-    ? []
-    : [{ type: "value", field: "__ID", values: bin.sourceIds }];
-}
-
 export interface DensityTrace {
   kind: "density-bin" | "density-omissions" | "density-row";
   id: string;

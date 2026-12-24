@@ -4,11 +4,7 @@ import { planScatter, type ScatterSnapshot } from "./scatterPlan";
 import { pairedStats, planPairedSummary } from "./pairedSummary";
 import type { datum } from "@/types/ChartTypes";
 import { applyFilter } from "@/hooks/applyFilter";
-import {
-  marginalBinFilters,
-  marginalRangeFilter,
-  planMarginals,
-} from "./marginalPlan";
+import { marginalRangeFilter, planMarginals } from "./marginalPlan";
 
 function setup(x: (number | null)[], y: (number | null)[], groups?: string[]) {
   const settings = scatterPlotDefinition.createDefaultSettings({
@@ -155,24 +151,6 @@ describe("marginal histograms", () => {
     expect(plainMarginals.bins[0]!.segments).toBeUndefined();
   });
 
-  it("toggles a range filter on the bin's field", () => {
-    const { settings, snapshot } = setup([0, 1, 2, 3], [0, 1, 2, 3]);
-    settings.marginals = { bins: 5 };
-    const plan = planScatter(settings, snapshot, 400, 300);
-    const bin = planMarginals(settings, plan)!.bins[0]!;
-    const filters = marginalBinFilters(settings, bin);
-    expect(filters).toEqual([
-      {
-        type: "range",
-        field: "x",
-        min: bin.bounds[0],
-        max: bin.bounds[1],
-        maxExclusive: true,
-      },
-    ]);
-    expect(marginalBinFilters({ ...settings, filters }, bin)).toEqual([]);
-  });
-
   it("selects a bin's half-open range, closed only for the last bin", () => {
     const x = [0, 2, 4, 6, 8, 10];
     const { settings, snapshot } = setup(x, x);
@@ -185,7 +163,7 @@ describe("marginal histograms", () => {
     const first = bins[0]!;
     expect(first.bounds).toEqual([0, 2]);
     expect(first.sourceIds).toEqual([0]);
-    const [filter] = marginalBinFilters(settings, first);
+    const filter = marginalRangeFilter("x", first.bounds, first.last);
     expect(filter).toEqual({
       type: "range",
       field: "x",
@@ -194,12 +172,15 @@ describe("marginal histograms", () => {
       maxExclusive: true,
     });
     // The row on the next bin's lower edge stays out, as it does in the bar.
-    expect(applyFilter(2, filter!)).toBe(false);
+    expect(applyFilter(2, filter)).toBe(false);
     const last = bins.at(-1)!;
     expect(last.last).toBe(true);
-    expect(marginalBinFilters(settings, last)).toEqual([
-      { type: "range", field: "x", min: 8, max: 10 },
-    ]);
+    expect(marginalRangeFilter("x", last.bounds, last.last)).toEqual({
+      type: "range",
+      field: "x",
+      min: 8,
+      max: 10,
+    });
     // A band drag spans several bins the same way.
     expect(marginalRangeFilter("x", [0, 4], false)).toEqual({
       type: "range",

@@ -1,11 +1,8 @@
+import { pickMark, type PickMode } from "@/lib/pick";
+import type { Filter } from "@/types/FilterTypes";
 import { describe, expect, it } from "vitest";
 import type { datum } from "@/types/ChartTypes";
-import {
-  extendDayFilter,
-  planCalendar,
-  toggleDayFilter,
-  toggleDayRange,
-} from "./calendarPlan";
+import { planCalendar } from "./calendarPlan";
 import { resolveCalendarTrace } from "./calendarTrace";
 import { calendarDefinition, type CalendarSettings } from "./definition";
 
@@ -55,6 +52,14 @@ function plan(
 
 const day = (result: ReturnType<typeof plan>, key: string) =>
   result.days.find((item) => item.day === key)!;
+
+/** The chart's filters after a click on a day, or on a month's name. */
+const pick = (filters: Filter[], min: string, max: string, mode?: PickMode) =>
+  pickMark(
+    filters,
+    [{ type: "date-range", field: "date", min, max }],
+    mode ?? "only"
+  );
 
 describe("planCalendar", () => {
   it("draws every UTC day of the latest year and reports rows it leaves out", () => {
@@ -137,7 +142,7 @@ describe("planCalendar", () => {
     const earlier = plan({ year: 2023 });
     expect(earlier.days).toHaveLength(365);
     const target = day(earlier, "2023-12-31");
-    const filters = toggleDayFilter(settings({ year: 2023 }), earlier, target);
+    const filters = pick([], target.day, target.day);
     expect(filters).toEqual([
       {
         type: "date-range",
@@ -154,13 +159,7 @@ describe("planCalendar", () => {
     const selected = plan({ year: 2023, filters });
     expect(day(selected, "2023-12-31").selected).toBe(true);
     expect(day(selected, "2023-12-30").selected).toBe(false);
-    expect(
-      toggleDayFilter(
-        settings({ filters }),
-        selected,
-        day(selected, "2023-12-31")
-      )
-    ).toEqual([]);
+    expect(pick(filters, "2023-12-31", "2023-12-31")).toEqual([]);
   });
 
   it.each([
@@ -217,35 +216,30 @@ describe("planCalendar", () => {
         max: "2024-02",
       },
     ];
-    const chart = settings({ filters });
     const selected = plan({ filters });
     expect(selected.selection).toEqual({
       min: "2024-02-01",
       max: "2024-02-29",
     });
     // Shift on a day inside keeps the run; the month's own name clears it.
-    expect(
-      extendDayFilter(chart, selected, day(selected, "2024-02-10"))
-    ).toMatchObject([{ min: "2024-02", max: "2024-02" }]);
-    expect(toggleDayRange(chart, selected, "2024-02-01", "2024-02-29")).toEqual(
-      []
-    );
+    expect(pick(filters, "2024-02-10", "2024-02-10", "add")).toMatchObject([
+      { min: "2024-02", max: "2024-02" },
+    ]);
+    expect(pick(filters, "2024-02-01", "2024-02-29")).toEqual([]);
   });
 
   it("does not take a range that cuts a day short for that whole day", () => {
     const min = "2024-02-10T12:00";
     const max = "2024-02-10T18:00";
     const filters = [{ type: "date-range" as const, field: "date", min, max }];
-    const chart = settings({ filters });
-    const selected = plan({ filters });
     // A click selects the whole day rather than clearing the filter.
-    expect(
-      toggleDayFilter(chart, selected, day(selected, "2024-02-10"))
-    ).toMatchObject([{ min: "2024-02-10", max: "2024-02-10" }]);
+    expect(pick(filters, "2024-02-10", "2024-02-10")).toMatchObject([
+      { min: "2024-02-10", max: "2024-02-10" },
+    ]);
     // Shift moves only the end the day passes.
-    expect(
-      extendDayFilter(chart, selected, day(selected, "2024-02-12"))
-    ).toMatchObject([{ min, max: "2024-02-12" }]);
+    expect(pick(filters, "2024-02-12", "2024-02-12", "add")).toMatchObject([
+      { min, max: "2024-02-12" },
+    ]);
   });
 
   it("switches to one month when a year would not fit", () => {
@@ -269,17 +263,9 @@ describe("planCalendar", () => {
   });
 
   it("stretches a selection with Shift and selects a whole month from its name", () => {
-    const base = settings();
     const start = plan();
-    const first = toggleDayFilter(base, start, day(start, "2024-02-29"));
-    const selected = plan({ filters: first });
-    expect(
-      extendDayFilter(
-        { ...base, filters: first },
-        selected,
-        day(selected, "2024-01-01")
-      )
-    ).toEqual([
+    const first = pick([], "2024-02-29", "2024-02-29");
+    expect(pick(first, "2024-01-01", "2024-01-01", "add")).toEqual([
       {
         type: "date-range",
         field: "date",
@@ -288,7 +274,7 @@ describe("planCalendar", () => {
       },
     ]);
     // Without a selection, Shift selects the one day.
-    expect(extendDayFilter(base, start, day(start, "2024-01-01"))).toEqual([
+    expect(pick([], "2024-01-01", "2024-01-01", "add")).toEqual([
       {
         type: "date-range",
         field: "date",
@@ -298,15 +284,8 @@ describe("planCalendar", () => {
     ]);
     const february = start.monthLabels[1]!;
     expect(february).toMatchObject({ first: "2024-02-01", last: "2024-02-29" });
-    const month = toggleDayRange(base, start, february.first, february.last);
-    expect(
-      toggleDayRange(
-        { ...base, filters: month },
-        plan({ filters: month }),
-        february.first,
-        february.last
-      )
-    ).toEqual([]);
+    const month = pick([], february.first, february.last);
+    expect(pick(month, february.first, february.last)).toEqual([]);
   });
 
   it("parts months in year view by a gap, not a line", () => {

@@ -34,6 +34,7 @@ it("does not start a brush from a guide and keeps Alt+Enter inspection", () => {
         settings={settings}
       >
         <rect width={300} height={200} />
+        <circle role="button" aria-label="Point" cx={100} cy={100} r={4} />
       </BaseChart>
     </DataLayerProvider>
   );
@@ -42,6 +43,12 @@ it("does not start a brush from a guide and keeps Alt+Enter inspection", () => {
   expect(tick).toHaveAttribute("aria-description", "Alt+Enter to inspect");
   fireEvent.pointerDown(tick, { button: 0, clientX: 100, clientY: 200 });
   fireEvent.pointerUp(tick, { button: 0, clientX: 100, clientY: 200 });
+  expect(onBrushChange).not.toHaveBeenCalled();
+
+  // A click on a mark leaves the pick for the mark's own handler to extend.
+  const point = screen.getByRole("button", { name: "Point" });
+  fireEvent.pointerDown(point, { button: 0, clientX: 160, clientY: 110 });
+  fireEvent.pointerUp(point, { button: 0, clientX: 160, clientY: 110 });
   expect(onBrushChange).not.toHaveBeenCalled();
 
   fireEvent.keyDown(tick, { altKey: true, key: "Enter" });

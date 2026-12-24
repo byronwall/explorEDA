@@ -1,3 +1,4 @@
+import { pickMode, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "./chartTypography";
 import { ReactNode, useId, useMemo, useRef, useState } from "react";
 import { ScaleBand, ScaleLinear, scaleLinear } from "d3-scale";
@@ -50,7 +51,7 @@ interface BaseChartProps {
    * Receives a plain click in the plot, in plot coordinates. Returning true
    * means the chart set its own selection, so the brush keeps it.
    */
-  onSelectPlot?: (point: [number, number]) => boolean;
+  onSelectPlot?: (point: [number, number], mode: PickMode) => boolean;
   /**
    * A plain click on empty plot space, away from every mark. The chart clears
    * its filters, as its clear-filter action does. Called only while it filters.
@@ -286,7 +287,10 @@ export function BaseChart({
       const handled = inspectTarget(event);
       inspectedByBrush.current = handled;
       if (event.altKey || handled) return true;
-      return onSelectPlot?.(point) ?? false;
+      // A mark picks itself on the click that follows, from these filters.
+      return onSelectPlot
+        ? onSelectPlot(point, pickMode(event))
+        : !isEmptyPlotTarget(event.target);
     },
     defaultExtent: extent,
     // A histogram's selection spans the plot's height, so a click inside it

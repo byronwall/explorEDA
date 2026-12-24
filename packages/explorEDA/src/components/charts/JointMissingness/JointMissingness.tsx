@@ -2,7 +2,7 @@ import { useId, useMemo, useState, type CSSProperties } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useNotebookKeep } from "@/components/notebook/NotebookKeep";
 import { Button } from "@/components/ui/button";
-import { pickMark, type PickMode } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { SavedChartSettings } from "@/types/SavedDataTypes";
 import type { BaseChartProps } from "@/types/ChartTypes";
@@ -210,8 +210,8 @@ export function JointMissingness({
       keys.every((key) => selectedKeys.has(key))
     );
   };
-  const selectField = (field: string, add: boolean) =>
-    pick(fieldPatterns(field).map(canonicalPattern), add ? "add" : "only");
+  const selectField = (field: string, mode: PickMode) =>
+    pick(fieldPatterns(field).map(canonicalPattern), mode);
   const setSort = (sort: "rows" | "fields") =>
     updateChart(settings.id, {
       sort: sort === "rows" ? undefined : "fields",
@@ -470,12 +470,7 @@ export function JointMissingness({
                       data-field={field}
                       aria-label={`Select every pattern missing ${name}: ${total} rows`}
                       aria-pressed={fieldSelected(field)}
-                      onClick={(event) =>
-                        selectField(
-                          field,
-                          event.shiftKey || event.metaKey || event.ctrlKey
-                        )
-                      }
+                      onClick={(event) => selectField(field, pickMode(event))}
                       onPointerEnter={() => setHovered(`field:${field}`)}
                       onPointerLeave={() => setHovered(null)}
                     >

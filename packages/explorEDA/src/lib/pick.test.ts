@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { datum, Filter } from "@/types/FilterTypes";
-import { pickMark } from "./pick";
+import { applyFilter } from "@/hooks/applyFilter";
+import { pickMark, pickRows } from "./pick";
 
 const value = (field: string, ...values: datum[]): Filter => ({
   type: "value",
@@ -106,5 +107,50 @@ describe("pickMark", () => {
     expect(pickMark([value("size", null)], [value("size", undefined)])).toEqual(
       []
     );
+  });
+
+  const range = (min?: number, max?: number, ends = {}): Filter => ({
+    type: "range",
+    field: "days",
+    min,
+    max,
+    ...ends,
+  });
+  const keeps = (filters: Filter[]) =>
+    [0, 1, 2, 3, 4, 5].filter((n) => filters.every((f) => applyFilter(n, f)));
+
+  it("stretches a range over what lies between, and keeps open ends", () => {
+    const first = [range(1, 2, { maxExclusive: true })];
+    const far = pickMark(first, [range(4, 5, { maxExclusive: true })]);
+    expect(keeps(far)).toEqual([1, 2, 3, 4]);
+    // A bin inside the range changes nothing; the whole range clears.
+    expect(pickMark(far, first)).toEqual(far);
+    expect(pickMark(far, far)).toEqual([]);
+    // The last bin holds its upper edge, so a tie keeps the value there.
+    expect(
+      keeps(pickMark([range(3, 5, { maxExclusive: true })], [range(5, 5)]))
+    ).toEqual([3, 4, 5]);
+    // A tail past the last edge joins as an open end, from either side.
+    const tail = [range(4, undefined, { minExclusive: true })];
+    expect(keeps(pickMark(first, tail))).toEqual([1, 2, 3, 4, 5]);
+    expect(keeps(pickMark(tail, first))).toEqual([1, 2, 3, 4, 5]);
+    // Both open tails cover every row, missing values too, so nothing is picked.
+    expect(pickMark([range(undefined, 1)], tail)).toEqual([]);
+  });
+
+  it("replaces a brush and every other filter with a clicked record", () => {
+    expect(pickRows([range(1, 2), ...home], [7], "only")).toEqual([
+      value("__ID", 7),
+    ]);
+    const typed: Filter = {
+      type: "text",
+      field: "room",
+      operator: "contains",
+      value: "Atlas",
+    };
+    expect(pickRows([typed], [7], "add")).toEqual([value("__ID", 7)]);
+    const two = pickRows([value("__ID", 7)], [9], "add");
+    expect(two).toEqual([value("__ID", 7, 9)]);
+    expect(pickRows(two, [7], "add")).toEqual([value("__ID", 9)]);
   });
 });

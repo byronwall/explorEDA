@@ -76,12 +76,15 @@ it("selects a branch by click, adds a sibling, and clears on empty space", () =>
     { type: "value", field: "Category", values: ["Home", "Office"] },
   ]);
 
-  // A sibling under another parent is refused, and the selection stays.
+  // Shift adds a branch under another parent.
   fireEvent.click(
     screen.getByRole("button", { name: "South › Home: 1 row, 100% of South" }),
     { shiftKey: true }
   );
-  expect(filters()[1].values).toEqual(["Home", "Office"]);
+  expect(filters()).toEqual([
+    { type: "value", field: "Region", values: ["North", "South"] },
+    { type: "value", field: "Category", values: ["Home", "Office"] },
+  ]);
 
   fireEvent.click(document.querySelector("svg > rect")!);
   expect(filters()).toEqual([]);

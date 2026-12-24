@@ -281,26 +281,6 @@ export function marginalRangeFilter(
     : { type: "range", field, min, max, maxExclusive: true };
 }
 
-/** Clicking a bin filters this chart's axis field to its range, or clears it. */
-export function marginalBinFilters(
-  settings: ScatterPlotSettings,
-  bin: MarginalBin
-): Filter[] {
-  const others = settings.filters.filter(
-    (filter) => !(filter.field === bin.field && filter.type === "range")
-  );
-  const current = settings.filters.find(
-    (filter) => filter.field === bin.field && filter.type === "range"
-  );
-  const next = marginalRangeFilter(bin.field, bin.bounds, bin.last);
-  const same =
-    current?.type === "range" &&
-    current.min === next.min &&
-    current.max === next.max &&
-    !current.maxExclusive === !next.maxExclusive;
-  return same ? others : [...others, next];
-}
-
 export interface MarginalTrace {
   kind: "marginal-bin";
   id: string;

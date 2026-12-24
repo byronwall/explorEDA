@@ -134,6 +134,12 @@ describe("Waterfall", () => {
     ).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }));
     expect(savedFilters()).toEqual([]);
+    // Two states can't join, so Shift replaces.
+    fireEvent.click(screen.getByRole("button", { name: /^Plan, total/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Actual, total 555" }), {
+      shiftKey: true,
+    });
+    expect(savedFilters()).toEqual(settings.states![1]!.filters);
   });
 
   it("traces a step to both states' rows", () => {

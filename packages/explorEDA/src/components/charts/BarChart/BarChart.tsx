@@ -1,7 +1,7 @@
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
 import { useAxisTypography } from "../chartTypography";
-import { pickMark } from "@/lib/pick";
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import type { datum } from "@/types/ChartTypes";
 import { useColorScales } from "@/hooks/useColorScales";
 import { useDataLayer } from "@/providers/DataLayerProvider";
@@ -22,14 +22,13 @@ import {
   type BarChartPlan,
   type BarMark,
 } from "./barPlan";
-import { getRangeFilterForField } from "@/hooks/getAxisFilter";
 import {
   binRangeFilter,
   histogramBrushRange,
   sameRange,
   snapRangeToBins,
 } from "./bins";
-import { binSelection, samePredicate } from "./histogramPlan";
+import { binSelection } from "./histogramPlan";
 import { HistogramSummary } from "./HistogramSummary";
 import type { SpecRegion } from "@/types/FilterTypes";
 
@@ -372,7 +371,7 @@ function SingleBarChart({
   // A click on a bin filters to its bounds. A second click on the only
   // selected bin clears the filter. A click above a bar is empty space, but a
   // short bar keeps a few pixels of target.
-  const selectBinAt = ([x, y]: [number, number]) => {
+  const selectBinAt = ([x, y]: [number, number], mode: PickMode) => {
     const bar = plan.bars.find(
       (bar) =>
         bar.bin &&
@@ -387,7 +386,7 @@ function SingleBarChart({
         y <= bar.y + bar.height
     );
     if (!bar) return false;
-    selectBin(bar);
+    selectBin(bar, mode);
     return true;
   };
 
@@ -412,37 +411,29 @@ function SingleBarChart({
   };
 
   // An engineering histogram selects a bin's exact interval, or a tail's
-  // strict range, and replaces any other selection on the measurement.
-  const selectBin = (bar: BarMark) => {
+  // strict range. Either replaces any other selection on the measurement.
+  const selectBin = (bar: BarMark, mode: PickMode) => {
     const bin = bar.bin;
     if (!bin) return;
-    const rest = settings.filters.filter((f) => f.field !== settings.field);
-    if (plan.histogram) {
-      const range = binSelection({ key: bar.tail ?? 0, ...bin });
-      const own = settings.filters.filter((f) => f.field === settings.field);
-      const same =
-        own.length === 1 &&
-        own[0]!.type === "range" &&
-        samePredicate(own[0]!, range);
-      updateChart(settings.id, {
-        filters: same
-          ? rest
-          : [...rest, { type: "range", field: settings.field, ...range }],
-      });
-      return;
-    }
-    const current = getRangeFilterForField(settings.filters, settings.field);
-    const range = binRangeFilter(
-      plan.binEdges,
-      { min: bin.start, max: bin.end },
-      plan.wholeNumberBins
-    );
-    updateChart(settings.id, {
-      filters:
-        current && sameRange(current, range, plan.binEdges)
-          ? rest
-          : [...rest, { type: "range", field: settings.field, ...range }],
-    });
+    const range = plan.histogram
+      ? binSelection({ key: bar.tail ?? 0, ...bin })
+      : binRangeFilter(
+          plan.binEdges,
+          { min: bin.start, max: bin.end },
+          plan.wholeNumberBins
+        );
+    const mark = { type: "range" as const, field: settings.field, ...range };
+    // A saved range can miss its bar's edges by a rounding error.
+    const filters = plan.histogram
+      ? settings.filters
+      : settings.filters.map((filter) =>
+          filter.type === "range" &&
+          filter.field === settings.field &&
+          sameRange(filter, range, plan.binEdges)
+            ? mark
+            : filter
+        );
+    updateChart(settings.id, { filters: pickMark(filters, [mark], mode) });
   };
 
   // When the bins change under a range filter, move its bounds to the nearest
@@ -791,7 +782,7 @@ function SingleBarChart({
                     toggleCategory(bar.groupValue);
                   } else if (plan.mode === "bin" && !event.altKey) {
                     event.preventDefault();
-                    selectBin(bar);
+                    selectBin(bar, pickMode(event));
                   }
                 }}
                 onClick={(event) => {

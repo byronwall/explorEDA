@@ -201,7 +201,7 @@ export const CHART_SETTINGS: Readonly<
       "Cohort and period length: a UTC day, a Monday-to-Sunday week, or a month.",
     periods: "How many periods after entry to show, from period 0.",
     selectedCell:
-      "The cell behind the chart's selection, as cohort start and period.",
+      "The cell behind the chart's selection, as cohort start and period, or a list of them.",
   },
   sankey: {
     field: "Not read by this chart type.",

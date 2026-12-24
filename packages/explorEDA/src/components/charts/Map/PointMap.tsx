@@ -1,3 +1,4 @@
+import { pickMode, pickRows, type PickMode } from "@/lib/pick";
 import { MapToolbar } from "./MapToolbar";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
@@ -17,12 +18,7 @@ import {
   wrapLongitude,
 } from "./mapGeometry";
 import { useStreetMapEngine } from "./mapEngine";
-import {
-  type MapPoint,
-  mapPointFilters,
-  planPointMap,
-  pointMapHeight,
-} from "./pointMapPlan";
+import { type MapPoint, planPointMap, pointMapHeight } from "./pointMapPlan";
 import {
   isStreetView,
   OUTLINE_MAX_ZOOM,
@@ -210,10 +206,6 @@ export function PointMap({
     [reference, plan.projection]
   );
   const showMarks = settings.showMarks ?? true;
-  const select = (id: number) =>
-    onSettingsChange
-      ? inspect(id)
-      : updateChart(settings.id, { filters: mapPointFilters(settings, id) });
   // A preview edits a draft, so it never clears the saved chart's filters.
   const clearFilters = () => {
     if (!onSettingsChange && settings.filters.length)
@@ -236,19 +228,12 @@ export function PointMap({
   );
   const drawnPoints = showMarks ? (grouped?.singles ?? plan.points) : NONE;
   const clusters = grouped?.clusters ?? NO_CLUSTERS;
-  const selectRows = (ids: number[]) => {
-    if (onSettingsChange) return inspect(ids[0]!);
-    const current = settings.filters[0];
-    const same =
-      settings.filters.length === 1 &&
-      current?.type === "value" &&
-      current.field === "__ID" &&
-      current.values.length === ids.length &&
-      ids.every((id, index) => current.values[index] === id);
-    updateChart(settings.id, {
-      filters: same ? [] : [{ type: "value", field: "__ID", values: ids }],
-    });
-  };
+  const selectRows = (ids: number[], mode: PickMode) =>
+    onSettingsChange
+      ? inspect(ids[0]!)
+      : updateChart(settings.id, {
+          filters: pickRows(settings.filters, ids, mode),
+        });
   // Arrow keys walk points, then groups; one of them holds the tab stop.
   const order = [
     ...[...drawnPoints]
@@ -366,7 +351,7 @@ export function PointMap({
                 event.stopPropagation();
                 if (suppressClick.current) return;
                 if (event.altKey) inspect(point.sourceId);
-                else select(point.sourceId);
+                else selectRows([point.sourceId], pickMode(event));
               }}
               onKeyDown={(event) => {
                 if (navigate(`p:${point.sourceId}`, event)) return;
@@ -374,7 +359,7 @@ export function PointMap({
                   event.preventDefault();
                   event.stopPropagation();
                   if (event.altKey) inspect(point.sourceId);
-                  else select(point.sourceId);
+                  else selectRows([point.sourceId], pickMode(event));
                 }
               }}
             />
@@ -420,7 +405,7 @@ export function PointMap({
                   event.stopPropagation();
                   if (suppressClick.current) return;
                   if (event.altKey) inspect(cluster.sourceIds[0]!);
-                  else selectRows(cluster.sourceIds);
+                  else selectRows(cluster.sourceIds, pickMode(event));
                 }}
                 onKeyDown={(event) => {
                   if (navigate(key, event)) return;
@@ -428,7 +413,7 @@ export function PointMap({
                     event.preventDefault();
                     event.stopPropagation();
                     if (event.altKey) inspect(cluster.sourceIds[0]!);
-                    else selectRows(cluster.sourceIds);
+                    else selectRows(cluster.sourceIds, pickMode(event));
                   }
                 }}
               />

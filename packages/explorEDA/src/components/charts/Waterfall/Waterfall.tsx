@@ -257,7 +257,8 @@ export function Waterfall({
       return;
     }
     // A total selects its state's rows, or every row for a state without
-    // conditions.
+    // conditions. A state is any set of conditions, so the union of two can't
+    // be saved, and a total replaces with Shift or Command too.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
       filters: isSelected(bar) ? [] : filters.map((filter) => ({ ...filter })),

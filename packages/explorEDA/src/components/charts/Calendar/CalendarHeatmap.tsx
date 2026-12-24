@@ -1,3 +1,4 @@
+import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { Button } from "@/components/ui/button";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { ChartMessage } from "../ChartMessage";
@@ -19,11 +20,8 @@ import { annotationSlot } from "../annotations/ChartAnnotations";
 import { calendarAnnotationFrame } from "./calendarAnnotations";
 import { useGetAllIds, useGetLiveIds } from "../useGetLiveData";
 import {
-  extendDayFilter,
   HEADER_HEIGHT,
   planCalendar,
-  toggleDayFilter,
-  toggleDayRange,
   type CalendarDay,
   type CalendarPlan,
 } from "./calendarPlan";
@@ -168,21 +166,19 @@ export function CalendarHeatmap({
     );
   }
 
-  // Shift stretches the selection over a run of days.
-  const select = (day: CalendarDay, extend = false) => {
-    if (day.state === "empty" && !extend) {
-      return;
-    }
+  const selectRange = (min: string, max: string, mode: PickMode) =>
     updateChart(settings.id, {
-      filters: extend
-        ? extendDayFilter(settings, plan, day)
-        : toggleDayFilter(settings, plan, day),
+      filters: pickMark(
+        settings.filters,
+        [{ type: "date-range", field: settings.field, min, max }],
+        mode
+      ),
     });
+  // An empty day can end a run, but it can't be the whole selection.
+  const select = (day: CalendarDay, mode: PickMode) => {
+    if (day.state === "empty" && mode === "only") return;
+    selectRange(day.day, day.day, mode);
   };
-  const selectRange = (min: string, max: string) =>
-    updateChart(settings.id, {
-      filters: toggleDayRange(settings, plan, min, max),
-    });
   const formatLegend = (value: number) =>
     measureField
       ? formatValue(measureField, value, fieldSettings[measureField], {
@@ -287,7 +283,9 @@ export function CalendarHeatmap({
             aria-live="polite"
             aria-pressed={isRange(periodRange[0]!, periodRange[1]!)}
             tooltip={`Select every day in ${period}. Click again to clear.`}
-            onClick={() => selectRange(periodRange[0]!, periodRange[1]!)}
+            onClick={(event) =>
+              selectRange(periodRange[0]!, periodRange[1]!, pickMode(event))
+            }
           >
             {period}
           </Button>
@@ -354,7 +352,9 @@ export function CalendarHeatmap({
                 data-selected={isRange(label.first, label.last)}
                 x={label.x}
                 y={-5}
-                onClick={() => selectRange(label.first, label.last)}
+                onClick={(event) =>
+                  selectRange(label.first, label.last, pickMode(event))
+                }
               >
                 {label.label}
               </text>
@@ -444,7 +444,7 @@ export function CalendarHeatmap({
                         event.preventDefault();
                         inspect(day.id);
                       } else {
-                        select(day, event.shiftKey);
+                        select(day, pickMode(event));
                       }
                     }}
                     onKeyDown={(event) => {
@@ -456,7 +456,7 @@ export function CalendarHeatmap({
                         if (event.altKey && event.key === "Enter") {
                           inspect(day.id);
                         } else {
-                          select(day, event.shiftKey);
+                          select(day, pickMode(event));
                         }
                       }
                     }}

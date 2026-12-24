@@ -9,7 +9,8 @@ import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { ScatterPlot } from "./ScatterPlot";
 import { scatterPlotDefinition, type ScatterPlotSettings } from "./definition";
 import { planScatter, type ScatterSnapshot } from "./scatterPlan";
-import { densityBinFilters, densityColor, planDensity } from "./densityPlan";
+import { pickRows } from "@/lib/pick";
+import { densityColor, planDensity } from "./densityPlan";
 import { buildScale } from "../Axis/axisPlan";
 
 beforeAll(() => {
@@ -66,11 +67,11 @@ it("assigns every valid pair once, excludes shared upper boundaries, and keeps d
       (cell) => cell.sourceIds
     )
   ).toEqual(plan.cells.map((cell) => cell.sourceIds));
-  const filters = densityBinFilters(settings, middle);
+  const filters = pickRows([], middle.sourceIds, "only");
   expect(
     ids.filter((id) => filters.every((filter) => applyFilter(id, filter)))
   ).toEqual([1, 2, 8]);
-  expect(densityBinFilters({ ...settings, filters }, middle)).toEqual([]);
+  expect(pickRows(filters, middle.sourceIds, "only")).toEqual([]);
   const facet = planDensity(
     settings,
     {

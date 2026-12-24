@@ -28,7 +28,7 @@ import { useColorScales } from "@/hooks/useColorScales";
 import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { BaseChartProps } from "@/types/ChartTypes";
-import { Filter, datum } from "@/types/FilterTypes";
+import type { ValueFilter, datum } from "@/types/FilterTypes";
 import { ScaleLinear, scaleBand } from "d3-scale";
 import { useCallback, useId, useMemo, useState } from "react";
 import { BaseChart } from "../BaseChart";
@@ -423,15 +423,11 @@ export function BoxPlot({
   useTraceSource(owner, source);
   const inspect = (id: string) => api?.inspect(owner, "distribution", id);
 
-  const activeFilter = useMemo(() => {
-    return settings.filters.find(
-      (f: Filter) => f.field === settings.colorField
-    );
-  }, [settings.filters, settings.colorField]);
   const selectedGroups =
-    settings.colorField && activeFilter?.type === "value"
-      ? activeFilter.values
-      : [];
+    settings.filters.find(
+      (filter): filter is ValueFilter =>
+        filter.type === "value" && filter.field === settings.colorField
+    )?.values ?? [];
 
   const handleBoxClick = (group: datum) => {
     if (!settings.colorField) return;

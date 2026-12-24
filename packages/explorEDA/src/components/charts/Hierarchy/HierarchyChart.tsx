@@ -1,3 +1,4 @@
+import { pickMode } from "@/lib/pick";
 import {
   useDisplayColorScale,
   useThemeColors,
@@ -204,7 +205,6 @@ export function HierarchyChart({
   const zoomClipId = `${owner.replace(/:/g, "")}-zoom`;
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const refs = useRef(new Map<string, SVGGraphicsElement>());
   // A first click on a parent selects at once but holds the host's undo
   // step briefly; a second click turns it into a zoom with the old filters.
@@ -221,12 +221,6 @@ export function HierarchyChart({
     },
     []
   );
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const levels = useMemo(
     () => settings.levels.filter(Boolean),
@@ -415,15 +409,10 @@ export function HierarchyChart({
           notation: value >= 10_000 ? "compact" : "standard",
           maximumFractionDigits: 1,
         });
-  const select = (node: HierarchyNode, add: boolean) => {
-    const result = toggleBranch(settings.filters, node, levels, add);
-    if (result.ok) {
-      setNotice(null);
-      updateChart(settings.id, { filters: result.filters });
-    } else {
-      setNotice(result.reason);
-    }
-  };
+  const select = (node: HierarchyNode, add: boolean) =>
+    updateChart(settings.id, {
+      filters: toggleBranch(settings.filters, node, levels, add),
+    });
   const zoomTo = (path: datum[]) =>
     updateChart(settings.id, { focus: path.length ? path : undefined });
   const onMarkClick = (event: MouseEvent, node: HierarchyNode) => {
@@ -453,19 +442,13 @@ export function HierarchyChart({
       pending.current = null;
       edit.commit();
     }
-    const add = event.shiftKey || event.metaKey || event.ctrlKey;
+    const add = pickMode(event) === "add";
     if (!isZoomable(node)) {
       select(node, add);
       return;
     }
-    const result = toggleBranch(settings.filters, node, levels, add);
-    if (!result.ok) {
-      setNotice(result.reason);
-      return;
-    }
-    setNotice(null);
     const before = settings.filters;
-    edit.apply({ filters: result.filters });
+    edit.apply({ filters: toggleBranch(before, node, levels, add) });
     pending.current = {
       id: node.id,
       filters: before,
@@ -510,7 +493,7 @@ export function HierarchyChart({
       if (isZoomable(node)) zoomTo(node.path);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      select(node, event.shiftKey);
+      select(node, pickMode(event) === "add");
     }
   };
   // Only a drawn box can take focus; a selected box too small to draw must not.
