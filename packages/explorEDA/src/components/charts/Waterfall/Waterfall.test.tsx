@@ -10,6 +10,7 @@ import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { waterfallDefinition } from "./definition";
 import { Waterfall } from "./Waterfall";
 import type { WaterfallSettings } from "./waterfallTypes";
+import type { Filter } from "@/types/FilterTypes";
 
 beforeAll(registerAllCharts);
 
@@ -147,6 +148,25 @@ describe("Waterfall", () => {
         "aria-pressed",
         "true"
       );
+  });
+
+  it("replaces a state that the other can't join", () => {
+    const amount = (min?: number, max?: number) =>
+      [{ type: "range", field: "amount", min, max }] as Filter[];
+    renderBridge({
+      ...settings,
+      states: [
+        { label: "Low", filters: amount(-600, -100) },
+        { label: "High", filters: amount(100, 900) },
+      ],
+    });
+    const low = screen.getByRole("button", { name: /^Low, total/ });
+    const high = screen.getByRole("button", { name: /^High, total/ });
+    fireEvent.click(low);
+    fireEvent.click(high, { shiftKey: true });
+    expect(savedFilters()).toEqual(amount(100, 900));
+    expect(high).toHaveAttribute("aria-pressed", "true");
+    expect(low).toHaveAttribute("aria-pressed", "false");
   });
 
   it("traces a step to both states' rows", () => {

@@ -8,6 +8,8 @@ import { stringifySavedData, validateSavedData } from "@/utils/saveDataUtils";
 import { ChartTraceScope } from "../trace/ChartTraceScope";
 import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { Retention, cohortLabel, cohortsSpanYears } from "./Retention";
+import { rowChartDefinition } from "../RowChart/definition";
+import type { ChartSettings } from "@/types/ChartTypes";
 import { retentionDefinition, type RetentionSettings } from "./definition";
 
 beforeAll(registerAllCharts);
@@ -59,9 +61,12 @@ function Harness() {
   );
 }
 
-function renderRetention(chart: RetentionSettings = settings) {
+function renderRetention(
+  chart: RetentionSettings = settings,
+  ...others: ChartSettings[]
+) {
   return render(
-    <DataLayerProvider charts={[chart]} data={rows}>
+    <DataLayerProvider charts={[chart, ...others]} data={rows}>
       <Harness />
     </DataLayerProvider>
   );
@@ -154,6 +159,34 @@ describe("Retention", () => {
     fireEvent.click(week3, { metaKey: true });
     expect(week3).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByLabelText("Matching IDs").textContent).toBe(both);
+  });
+
+  it("takes a cell out whole while another chart hides some of its entities", () => {
+    const id = (day: string) => `${day}:1`;
+    const peer = rowChartDefinition.createDefaultSettings(
+      { x: 0, y: 6, w: 6, h: 6 },
+      "user"
+    );
+    renderRetention(
+      {
+        ...settings,
+        filters: [{ type: "value", field: "user", values: ["a", "b", "c"] }],
+        selectedCell: [id("2025-01-06"), id("2025-01-13")],
+      },
+      {
+        ...peer,
+        id: "peer",
+        filters: [{ type: "value", field: "user", values: ["a", "c"] }],
+      }
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Jan 6 cohort, Week 1/ }),
+      { shiftKey: true }
+    );
+    expect(
+      JSON.parse(screen.getByLabelText("Saved settings").textContent!).charts[0]
+        .filters
+    ).toEqual([{ type: "value", field: "user", values: ["c"] }]);
   });
 
   it("traces a cell to its cohort, rule, and the partial period", () => {

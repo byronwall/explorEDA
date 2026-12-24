@@ -54,6 +54,30 @@ function sameFilters(left: Filter[], right: Filter[]) {
   return right.every((filter) => keys.has(key(filter)));
 }
 
+/**
+ * True when each filter has a partner on its field that is the same, or that
+ * holds values the test accepts.
+ */
+function alignFilters(
+  held: Filter[],
+  filters: Filter[],
+  accepts: (own: ValueFilter, filter: ValueFilter) => boolean
+) {
+  return (
+    held.length === filters.length &&
+    filters.every((filter) =>
+      held.some(
+        (own) =>
+          own.field === filter.field &&
+          (sameFilter(own, filter) ||
+            (own.type === "value" &&
+              filter.type === "value" &&
+              accepts(own, filter)))
+      )
+    )
+  );
+}
+
 export function Waterfall({
   settings,
   width,
@@ -221,22 +245,12 @@ export function Waterfall({
   const selectedValues = valueFilter?.values ?? [];
   // Both totals can be picked, so a state is picked when the pick covers it.
   const stateSelected = (index: number) => {
-    if (running) return false;
     const filters = states[index]?.filters ?? [];
     return (
+      !running &&
       filters.length > 0 &&
-      filters.length === settings.filters.length &&
-      filters.every((filter) =>
-        settings.filters.some(
-          (own) =>
-            sameFilter(own, filter) ||
-            (own.type === "value" &&
-              filter.type === "value" &&
-              own.field === filter.field &&
-              filter.values.every((value) =>
-                categoryIncludes(own.values, value)
-              ))
-        )
+      alignFilters(settings.filters, filters, (own, filter) =>
+        filter.values.every((value) => categoryIncludes(own.values, value))
       )
     );
   };
@@ -273,19 +287,15 @@ export function Waterfall({
       return;
     }
     // A total selects its state's rows, or every row for a state without
-    // conditions. A text condition can't join, so there it replaces.
+    // conditions. Two states join only by the values of the same fields. The
+    // union of any other two conditions can't be saved, so there it replaces.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
       filters:
         mode === "add" &&
         filters.length &&
-        ![...settings.filters, ...filters].some(
-          (filter) => filter.type === "text"
-        )
-          ? pickMark(settings.filters, filters, mode, [
-              ...settings.filters.map((filter) => filter.field),
-              ...filters.map((filter) => filter.field),
-            ])
+        alignFilters(settings.filters, filters, () => true)
+          ? pickMark(settings.filters, filters, mode)
           : sameFilters(settings.filters, filters)
             ? []
             : filters.map((filter) => ({ ...filter })),

@@ -103,11 +103,9 @@ export function Retention({
         ? "Choose the event field in chart settings, or count every event."
         : undefined;
 
-  const plan = useMemo(() => {
-    void nonce;
-    if (setupMessage) return undefined;
-    return planRetention({
-      ids: liveIds,
+  const planFor = (ids: readonly number[]) =>
+    planRetention({
+      ids,
       allIds,
       entity: getColumnData(entityField),
       time: getColumnData(timeField),
@@ -117,6 +115,11 @@ export function Retention({
       period,
       periods: Math.max(1, periods),
     });
+  const plan = useMemo(() => {
+    void nonce;
+    return setupMessage ? undefined : planFor(liveIds);
+    // planFor reads the settings, which the dependencies cover.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     setupMessage,
     liveIds,
@@ -231,20 +234,26 @@ export function Retention({
   // Cells share entities, so the pick is kept as cells and its filter is the
   // entities of all of them. Another chart's filter can hide some of a picked
   // cell's entities, so a second cell changes the saved list and never
-  // rebuilds it from what shows now.
+  // rebuilds it from what shows now. Taking a cell out reads the cells of
+  // every row, so its hidden entities leave with it.
   const select = (cell: RetentionCell, mode: PickMode) => {
     const sole = selectedIds.size === 1 && selectedIds.has(cell.id);
     const add = mode === "add" || sole;
     const ids = new Set(add ? selectedIds : []);
     const held = add && selection ? selection.values : [];
-    const own = new Set(cell.entities.map(categoryKey));
     let values: datum[];
     if (ids.delete(cell.id)) {
-      const kept = new Set(
-        [...ids].flatMap((id) =>
-          (findCell(id)?.cell.entities ?? []).map(categoryKey)
-        )
+      const cells = [plan, ids.size ? planFor(allIds) : undefined].flatMap(
+        (item) => item?.cohorts.flatMap((cohort) => cohort.cells) ?? []
       );
+      const members = (test: (id: string) => boolean) =>
+        new Set(
+          cells
+            .filter((item) => test(item.id))
+            .flatMap((item) => item.entities.map(categoryKey))
+        );
+      const own = members((id) => id === cell.id);
+      const kept = members((id) => ids.has(id));
       values = ids.size
         ? held.filter((value) => {
             const key = categoryKey(value);
