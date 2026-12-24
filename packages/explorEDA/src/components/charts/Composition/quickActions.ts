@@ -7,7 +7,7 @@ import {
 } from "./compositionTypes";
 import type { CompositionMode } from "./compositionEditorStore";
 import { describeMark } from "./markSummary";
-import type { SceneNode } from "./resolveComposition";
+import { nodeGlyph, type SceneNode } from "./resolveComposition";
 
 /** What a quick action can do; the chart wires these to its stores. */
 export interface QuickActionApi {
@@ -56,14 +56,12 @@ export function markOfNode(
 ): MarkDefinition | undefined {
   if (element?.kind !== "unit" || !node) return undefined;
   const markId =
-    (node.type === "rect" || node.type === "circle" || node.type === "arc") &&
-    node.glyph
-      ? node.glyph.markId
-      : node.type === "path"
-        ? node.path.markId
-        : node.type === "area"
-          ? node.band.markId
-          : node.key.split(":")[2];
+    nodeGlyph(node)?.markId ??
+    (node.type === "path"
+      ? node.path.markId
+      : node.type === "area"
+        ? node.band.markId
+        : node.key.split(":")[2]);
   return element.marks.find((mark) => mark.id === markId);
 }
 
@@ -73,11 +71,7 @@ export function traceIdOf(
   element: CompositionElement | undefined
 ): string | undefined {
   if (!node) return undefined;
-  if (
-    (node.type === "rect" || node.type === "circle" || node.type === "arc") &&
-    node.glyph
-  )
-    return `glyph:${node.key}`;
+  if (nodeGlyph(node)) return `glyph:${node.key}`;
   if (node.type === "path") return `path:${node.key}`;
   if (node.type === "area") return `band:${node.key}`;
   if (element?.kind === "unit" && node.instanceKey !== undefined)

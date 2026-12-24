@@ -12,15 +12,18 @@ import {
   isXyMark,
   type RankOrder,
 } from "./compositionTypes";
-import type {
-  ArcNode,
-  AreaNode,
-  CircleNode,
-  CompositionScene,
-  PathNode,
-  RectNode,
-  ResolvedAnchor,
-  RasterNode,
+import {
+  nodeGlyph,
+  type ArcNode,
+  type AreaNode,
+  type CircleNode,
+  type CompositionScene,
+  type LineNode,
+  type PathNode,
+  type RasterNode,
+  type RectNode,
+  type ResolvedAnchor,
+  type TextNode,
 } from "./resolveComposition";
 import { rasterItemByKey, rasterKeyOfRow } from "./raster";
 import type {
@@ -92,7 +95,7 @@ export interface CompositionTrace {
   anchor?: ResolvedAnchor;
 }
 
-type Glyph = RectNode | CircleNode | ArcNode;
+type Glyph = RectNode | CircleNode | ArcNode | LineNode | TextNode;
 
 /** Resolves selections against the drawn scene of one composition. */
 export function makeCompositionTraceSource(
@@ -107,11 +110,7 @@ export function makeCompositionTraceSource(
   const areas = new Map<string, AreaNode>();
   const rasters: RasterNode[] = [];
   for (const node of scene.nodes) {
-    if (
-      (node.type === "rect" || node.type === "circle" || node.type === "arc") &&
-      node.glyph
-    )
-      glyphs.set(node.key, node);
+    if (nodeGlyph(node)) glyphs.set(node.key, node as Glyph);
     if (node.type === "path") paths.set(node.key, node);
     if (node.type === "area") areas.set(node.key, node);
     if (node.type === "raster") rasters.push(node);
@@ -194,7 +193,7 @@ export function makeCompositionTraceSource(
               bar?.aggregation ??
               (point ? "row" : "count"),
             measureField: strip?.measureField ?? bar?.measureField,
-            fill: node.fill,
+            fill: node.type === "line" ? node.stroke : node.fill,
             position: scale(strip?.positionScaleId) as
               | PositionScale
               | undefined,

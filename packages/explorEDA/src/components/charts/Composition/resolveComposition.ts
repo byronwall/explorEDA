@@ -89,6 +89,8 @@ export interface TextNode extends NodeBase {
   tracking?: number;
   /** Degrees to turn the text about its first line's anchor, such as -90 for a y-axis title. */
   rotate?: number;
+  /** The point a label names. */
+  glyph?: GlyphDatum;
 }
 
 export interface RectNode extends NodeBase {
@@ -127,6 +129,13 @@ export interface LineNode extends NodeBase {
   dash?: string;
   /** A wider, solid line beneath in this color, so the line reads over dense marks. */
   casing?: string;
+  /** The point a drop line stands for. */
+  glyph?: GlyphDatum;
+}
+
+/** The datum a node draws, when it draws one. */
+export function nodeGlyph(node: SceneNode | undefined) {
+  return node && "glyph" in node ? node.glyph : undefined;
 }
 
 /** One slice of a ring, such as a donut's share of its repeat. Angles run clockwise from the top, in radians. */
@@ -823,7 +832,7 @@ function resolveRampLegend(
       const column = data.column(mark.valueField);
       let low = Infinity;
       let high = -Infinity;
-      for (const id of markRows(element, mark, data).allIds) {
+      for (const id of data.allIds) {
         const value = readNumber(column[id]);
         if (value === undefined) continue;
         low = Math.min(low, value);

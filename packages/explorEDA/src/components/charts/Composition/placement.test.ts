@@ -214,6 +214,28 @@ describe("paths that change along the way", () => {
   });
 });
 
+describe("drop lines", () => {
+  const rows: Rows = [1, 2, 3].map((x) => ({ x, y: x }));
+  const lines = () =>
+    only(
+      draw(
+        `
+  scale numeric x min=0 max=2 nice=false
+  scale numeric y min=0 max=4 nice=false
+  unit U at=0,0 size=200x100 axis=false {
+    label show=false
+    point P x=x y=y radius=0 drop=bottom
+  }`,
+        rows
+      ),
+      "line"
+    );
+
+  it("stop at a fixed limit and stand for their own row", () => {
+    expect(lines().map((line) => line.glyph?.rowIds)).toEqual([[0], [1]]);
+  });
+});
+
 describe("cells and rasters", () => {
   const rows: Rows = [0, 1, 2].flatMap((x) =>
     [0, 1].map((y) => ({ x, y, v: x + y }))
@@ -234,6 +256,17 @@ describe("cells and rasters", () => {
     expect(b.x - a.x).toBeCloseTo(100, 5);
     expect(a.width).toBeGreaterThanOrEqual(100);
     expect(a.width).toBeLessThan(101);
+  });
+
+  it("keeps a value's color when where hides the largest", () => {
+    const fills = (extra: string) =>
+      new Map(
+        only(draw(body(extra), rows), "rect").map((node) => [
+          node.glyph?.rowIds[0],
+          node.fill,
+        ])
+      );
+    expect(fills("where=v:0,1").get(1)).toBe(fills("").get(1));
   });
 
   it("finds the row under the pointer in one image", () => {

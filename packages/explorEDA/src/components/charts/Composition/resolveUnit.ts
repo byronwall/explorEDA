@@ -1267,7 +1267,14 @@ export function resolveUnit(
             mark: { ...mark, fill: override.accent },
             value: {
               ...value,
-              colors: [value.colors[0]!, override.accent],
+              // Classes keep their edges, so they need as many colors.
+              colors: value.breaks
+                ? value.colors.map((_, step, all) =>
+                    scaleLinear<string>()
+                      .domain([0, all.length - 1])
+                      .range([all[0]!, override.accent!])(step)
+                  )
+                : [value.colors[0]!, override.accent],
               stops: undefined,
             },
           }
@@ -1332,7 +1339,7 @@ export function resolveUnit(
           shadeScale?.kind === "value" &&
           (item.mark.type === "point" || item.mark.type === "path") &&
           item.mark.valueField
-            ? rowShade(shadeScale, item.mark.valueField, rows)
+            ? rowShade(shadeScale, item.mark.valueField, graphic)
             : undefined;
         // Bands and spans follow one axis, which a map does not have.
         if (map && item.mark.type !== "path" && item.mark.type !== "point")
@@ -4216,13 +4223,16 @@ function pointNodes(
       instanceKey: subset.key,
       opacity: mark.opacity,
     };
-    if (mark.drop)
+    const across = mark.drop === "left" || mark.drop === "right";
+    // A point past the frame's sides has no line; one past an end starts there.
+    if (mark.drop && within(frame, across ? [frame.x, cy] : [cx, frame.y]))
       nodes.push({
         ...base,
         type: "line",
         key: `${key}:drop`,
-        x1: cx,
-        y1: cy,
+        glyph: glyphOf(row.id, row.label, series),
+        x1: Math.max(frame.x, Math.min(frame.x + frame.width, cx)),
+        y1: Math.max(frame.y, Math.min(frame.y + frame.height, cy)),
         x2:
           mark.drop === "left"
             ? frame.x
@@ -4282,6 +4292,7 @@ function pointNodes(
           key: `${key}:label`,
           elementId: unit.id,
           instanceKey: subset.key,
+          glyph: glyphOf(row.id, row.label, series),
           x: cx + r + 3 + (mark.labelDx ?? 0),
           lines: [{ text, y: cy - r - 1 + (mark.labelDy ?? 0) }],
           fontSize: mark.labelSize ?? 10,

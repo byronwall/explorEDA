@@ -1,7 +1,7 @@
 import { useChartImageActions } from "../export/chartImageContext";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
-import type { BaseChartProps } from "@/types/ChartTypes";
+import type { BaseChartProps, datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
 import { Maximize, PencilRuler, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ import {
 import type { CompositionSettings } from "./definition";
 import { measureCompositionText } from "./measureText";
 import {
+  nodeGlyph,
   resolveComposition,
   type Bounds,
   type ResolvedElement,
@@ -61,7 +62,11 @@ interface Drag {
 type ValueFilter = Extract<Filter, { type: "value" }>;
 
 /** The repeat value a filter stores: missing values filter as null. */
-const filterValue = (key: string) => (key === "Missing" ? null : key);
+const filterValue = (key: string, column: Record<number, datum>) =>
+  key === "Missing"
+    ? null
+    : // The rows' own value, since a number never equals its text in a filter.
+      (Object.values(column).find((value) => String(value) === key) ?? key);
 
 /** True when an element's position is an offset from an anchor it follows. */
 function isAnchored(definition: CompositionDefinition, id: string) {
@@ -334,18 +339,33 @@ export function CompositionChart({
 
   /** The scene node under a pointer event, from the drawn node's key. */
   const nodeAt = (event: React.MouseEvent): SceneNode | undefined => {
-    const drawn = (event.target as Element).closest?.("[data-node]");
-    const key = drawn?.getAttribute("data-node");
-    const node = key ? scene.nodes.find((item) => item.key === key) : undefined;
-    if (node?.type !== "raster") return node;
-    // One image holds many points, so the pointer's place finds the one.
-    const matrix = (drawn as SVGGraphicsElement).getScreenCTM?.();
-    if (!matrix) return undefined;
-    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
-      matrix.inverse()
-    );
-    const item = rasterHit(node, at);
-    return item === undefined ? undefined : rasterItem(node, item);
+    const find = (target: Element) => {
+      const drawn = target.closest?.("[data-node]");
+      const key = drawn?.getAttribute("data-node");
+      const node = key
+        ? scene.nodes.find((item) => item.key === key)
+        : undefined;
+      if (node?.type !== "raster") return node;
+      // One image holds many points, so the pointer's place finds the one.
+      const matrix = (drawn as SVGGraphicsElement).getScreenCTM?.();
+      if (!matrix) return "miss";
+      const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+        matrix.inverse()
+      );
+      const item = rasterHit(node, at);
+      return item === undefined ? "miss" : rasterItem(node, item);
+    };
+    const top = find(event.target as Element);
+    if (top !== "miss") return top;
+    // Between a raster's dots, the pointer is on what shows through.
+    for (const under of document.elementsFromPoint(
+      event.clientX,
+      event.clientY
+    )) {
+      const node = svgRef.current?.contains(under) ? find(under) : undefined;
+      if (node && node !== "miss") return node;
+    }
+    return undefined;
   };
 
   // Viewing: a click on a repeat selects it everywhere; Alt-click traces.
@@ -374,7 +394,7 @@ export function CompositionChart({
 
   /** Adds a repeat to this composition's value filter, or takes it out. */
   const toggleRepeatFilter = (field: string, key: string) => {
-    const value = filterValue(key);
+    const value = filterValue(key, rows.column(field));
     const current = settings.filters.find(
       (item): item is ValueFilter =>
         item.type === "value" && item.field === field
@@ -554,13 +574,7 @@ export function CompositionChart({
         })
       : null;
 
-  const glyph =
-    hovered &&
-    (hovered.type === "rect" ||
-      hovered.type === "circle" ||
-      hovered.type === "arc")
-      ? hovered.glyph
-      : undefined;
+  const glyph = nodeGlyph(hovered);
   const hoveredField = definition.elements.find(
     (element): element is UnitElement =>
       element.kind === "unit" && element.id === hovered?.elementId

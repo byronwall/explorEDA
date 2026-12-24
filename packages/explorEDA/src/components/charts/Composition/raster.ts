@@ -5,6 +5,9 @@ import type {
   RectNode,
 } from "./resolveComposition";
 
+/** How many canvas pixels draw one artboard pixel, as PNG output does. */
+const DENSITY = 2;
+
 /** Artboard pixels per bucket of the hit index. */
 const BUCKET = 8;
 
@@ -54,8 +57,11 @@ export function rasterHit(
 ): number | undefined {
   const { frame, x, y, size, cell } = node;
   const { columns, rows, starts, items } = hitIndex(node);
-  const reachX = cell ? cell.width / 2 : 3 + node.maxSize;
-  const reachY = cell ? cell.height / 2 : 3 + node.maxSize;
+  const reachX = cell ? cell.width / 2 + 1 : 3 + node.maxSize;
+  const reachY = cell ? cell.height / 2 + 1 : 3 + node.maxSize;
+  // A cell is under the pointer where its whole pixels are.
+  const pixelX = Math.floor((at.x - frame.x) * DENSITY);
+  const pixelY = Math.floor((at.y - frame.y) * DENSITY);
   const bucket = (value: number, from: number, count: number) =>
     Math.max(0, Math.min(count - 1, Math.floor((value - from) / BUCKET)));
   let best: number | undefined;
@@ -73,14 +79,24 @@ export function rasterHit(
       const slot = row * columns + column;
       for (let i = starts[slot]!; i < starts[slot + 1]!; i += 1) {
         const item = items[i]!;
+        if (cell) {
+          const box = cellPixels(node, item, frame);
+          // The last cell painted shows where rounding makes two meet.
+          if (
+            pixelX >= box.left &&
+            pixelX < box.left + box.width &&
+            pixelY >= box.top &&
+            pixelY < box.top + box.height &&
+            (best === undefined || item > best)
+          )
+            best = item;
+          continue;
+        }
         const dx = Math.abs(x[item]! - at.x);
         const dy = Math.abs(y[item]! - at.y);
         const distance = Math.hypot(dx, dy);
-        const inside = cell
-          ? dx <= reachX && dy <= reachY
-          : distance <= size[item]! + 3;
         // The last of equals draws on top.
-        if (inside && distance <= nearest) {
+        if (distance <= size[item]! + 3 && distance <= nearest) {
           best = item;
           nearest = distance;
         }
@@ -127,9 +143,6 @@ export function rasterKeyOfRow(node: RasterNode, rowId: number) {
   return node.rowIds.includes(rowId) ? `${node.key}:${rowId}` : undefined;
 }
 
-/** How many canvas pixels draw one artboard pixel, as PNG output does. */
-const DENSITY = 2;
-
 type Context = CanvasRenderingContext2D;
 
 /** A dot, with its glow, drawn once and stamped for every item that looks the same. */
@@ -172,30 +185,39 @@ function dotSprite(color: string, radius: number, glow: number) {
  */
 const snap = (value: number) => Math.round(value + 1e-2);
 
+/** The whole canvas pixels a cell fills, so neighbors meet without a seam. */
+function cellPixels(
+  { x, y, cell }: RasterNode,
+  item: number,
+  from: { x: number; y: number }
+) {
+  const width = cell!.width * DENSITY;
+  const height = cell!.height * DENSITY;
+  const centerX = (x[item]! - from.x) * DENSITY;
+  const centerY = (y[item]! - from.y) * DENSITY;
+  const left = snap(centerX - width / 2);
+  const top = snap(centerY - height / 2);
+  return {
+    left,
+    top,
+    width: Math.max(1, snap(centerX + width / 2) - left),
+    height: Math.max(1, snap(centerY + height / 2) - top),
+  };
+}
+
 function drawItems(context: Context, node: RasterNode, box: Bounds) {
   const { x, y, size, color, palette, cell, count } = node;
   context.globalAlpha = node.itemOpacity;
   if (node.blend === "add") context.globalCompositeOperation = "lighter";
   if (cell) {
-    const width = cell.width * DENSITY;
-    const height = cell.height * DENSITY;
     let last = -1;
     for (let item = 0; item < count; item += 1) {
       if (color[item] !== last) {
         last = color[item]!;
         context.fillStyle = palette[last]!;
       }
-      // Whole pixels, so neighbors meet without a seam.
-      const left = snap((x[item]! - box.x) * DENSITY - width / 2);
-      const top = snap((y[item]! - box.y) * DENSITY - height / 2);
-      const right = snap((x[item]! - box.x) * DENSITY + width / 2);
-      const bottom = snap((y[item]! - box.y) * DENSITY + height / 2);
-      context.fillRect(
-        left,
-        top,
-        Math.max(1, right - left),
-        Math.max(1, bottom - top)
-      );
+      const { left, top, width, height } = cellPixels(node, item, box);
+      context.fillRect(left, top, width, height);
     }
     return;
   }
