@@ -94,6 +94,20 @@ function rowFieldNames(
   return Array.from(fields);
 }
 
+/** Each field's type alone, which costs much less than its profile. */
+export function rowsFieldTypes(
+  rows: Array<Record<string, datum>>,
+  typeOverrides: Record<string, DataType> = {},
+  fieldNames: Iterable<string> = []
+): Record<string, DataType> {
+  return Object.fromEntries(
+    rowFieldNames(rows, fieldNames).map((name) => [
+      name,
+      typeOverrides[name] ?? detectColumnType(rows.map((row) => row[name])),
+    ])
+  );
+}
+
 /** One field's profile, read from the rows. */
 export function buildRowsFieldProfile(
   rows: Array<Record<string, datum>>,

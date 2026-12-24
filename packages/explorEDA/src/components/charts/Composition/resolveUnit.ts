@@ -4398,11 +4398,12 @@ function rasterLayer(capacity: number) {
   let maxSize = 0;
   return {
     add(cx: number, cy: number, r: number, fill: string, rowId: number) {
-      const shown = coarseColor(fill);
-      let index = known.get(shown);
+      let index = known.get(fill);
       if (index === undefined) {
-        index = palette.push(shown) - 1;
+        const shown = coarseColor(fill);
+        index = known.get(shown) ?? palette.push(shown) - 1;
         known.set(shown, index);
+        known.set(fill, index);
       }
       x[count] = cx;
       y[count] = cy;
@@ -4563,6 +4564,9 @@ function magnitude(scale: ValueScale, value: number) {
   return scale.min === undefined ? Math.abs(value) : value;
 }
 
+/** Each scale's ramp, built once: a dense mark asks for a color per row. */
+const ramps = new WeakMap<ValueScale, (share: number) => string>();
+
 export function valueColor(scale: ValueScale, share: number) {
   const stops =
     scale.stops && scale.stops.length === scale.colors.length
@@ -4574,9 +4578,12 @@ export function valueColor(scale: ValueScale, share: number) {
   // a ramp with placed stops or a set low end maps shares exactly.
   const exact = scale.stops || scale.min !== undefined;
   const position = exact ? share : 0.1 + 0.9 * share;
-  return scaleLinear<string>().domain(stops).range(scale.colors).clamp(true)(
-    position
-  );
+  let ramp = ramps.get(scale);
+  if (!ramp) {
+    ramp = scaleLinear<string>().domain(stops).range(scale.colors).clamp(true);
+    ramps.set(scale, ramp);
+  }
+  return ramp(position);
 }
 
 function glyphNodes(

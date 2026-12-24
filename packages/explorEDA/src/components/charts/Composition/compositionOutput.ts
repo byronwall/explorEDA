@@ -1,3 +1,5 @@
+import { embedRasters } from "./raster";
+
 /** The drawn artboard of each composition, so output reads the viewed scene. */
 const artboards = new Map<string, SVGSVGElement>();
 
@@ -16,6 +18,7 @@ export function registerArtboard(chartId: string, svg: SVGSVGElement | null) {
 export function artboardMarkup(svg: SVGSVGElement) {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.querySelectorAll("[data-overlay]").forEach((node) => node.remove());
+  embedRasters(copy);
   // The paper rect holds the artboard's own size, whatever part is in view.
   const paper = copy.querySelector("[data-artboard]");
   const width = Number(paper?.getAttribute("width") ?? 0);

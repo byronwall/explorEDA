@@ -22,8 +22,8 @@ export { traceIdOf } from "@/components/charts/Composition/quickActions";
 export {
   rasterBounds,
   rasterHit,
-  rasterImage,
   rasterKeyOfRow,
+  rasterPixels,
 } from "@/components/charts/Composition/raster";
 export {
   resolveComposition,
