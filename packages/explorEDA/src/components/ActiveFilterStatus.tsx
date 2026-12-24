@@ -356,7 +356,7 @@ export function ActiveFilterStatus({
     }),
     ...localFilters.map((filter, index) => ({
       key: `rows-${index}`,
-      owner: "Rows",
+      owner: "Only in Rows",
       label: filterLabel(filter),
       removeLabel: `Remove Rows filter: ${filterLabel(filter)}`,
       removeTooltip:
