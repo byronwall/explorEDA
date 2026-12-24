@@ -53,7 +53,7 @@
       "id": "REPO-WORKFLOWS",
       "type": "repository",
       "location": ".github/workflows/",
-      "anchor": "ci.yml, cli-smoke.yml, team-server-smoke.yml, release.yml, deploy.yml",
+      "anchor": "ci.yml, team-server-smoke.yml, release.yml, deploy.yml",
       "authority": "current reality",
       "notes": "About 165 PR workflow runs between 2026-10-11 and 2026-10-13. Version Packages PR #383 (opened by github-actions) reports no checks."
     }

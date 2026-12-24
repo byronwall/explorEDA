@@ -49,7 +49,7 @@ You merge PRs as they are ready, including whole stacks, without a CI gate on ea
 
 ## Current reality that matters
 
-- **PR checks today.** CI (`check:pr`, `pnpm check`, `docs:verify`) runs on every PR. CLI smoke and team server smoke run on PRs that touch the package or app. That was about 165 PR runs from Oct 11 to 13.
+- **PR checks today.** CI (`check:pr`, `pnpm check`, `docs:verify`) runs on every PR. CLI smoke runs in that job too. Team server smoke runs on PRs that touch the package or app. That was about 165 PR runs from Oct 11 to 13.
 - **The release is already partly gated.** The Changesets action publishes with `pnpm run release`, which runs `pnpm check` before `changeset publish`. The docs browser check and the smokes don't run there.
 - **The Version Packages PR gets no checks.** The Changesets action opens it with `GITHUB_TOKEN`, and GitHub doesn't start `pull_request` workflows for PRs opened that way. Checks on "the release PR" therefore need a different trigger, or have to live in the release workflow itself.
 - **The docs site deploys from `main`.** The Pages deploy runs on every push to `main` and runs the build, the demo tests, and `docs:verify` first, so a broken `main` holds the site at its last good version.

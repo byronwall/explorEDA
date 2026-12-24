@@ -40,6 +40,13 @@ jobs:
         timeout-minutes: 20
         run: pnpm check
 
+      # Packs what `pnpm check` just built and runs it the way a user does.
+      - name: Run npx exploreda from its tarball
+        timeout-minutes: 5
+        run: |
+          pnpm --filter exploreda pack --pack-destination "$RUNNER_TEMP/pack"
+          node scripts/cli-smoke.mjs "$RUNNER_TEMP/pack"
+
       # The docs browser check runs every live example's steps against the
       # demo that `pnpm check` just built, so a docs regression fails the PR
       # before it can stop a deploy.
