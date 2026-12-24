@@ -2,7 +2,8 @@ title: explorEDA's whole window, for a normal and a power user
 about: >-
   What is on screen together in one workspace (the order book example), what each part marks when something is picked,
   what each gesture does to the same object in each part, and six jobs walked by two people. Every viewport fact was
-  seen in the running app at 1440x900 on 2026-12-22. Odds are estimates.
+  seen in the running app at 1440x900 on 2026-12-22, and checked again on origin/main (6277b6f8) on 2026-12-23,
+  where it held. Odds are estimates.
 verbs: [Click, Drag, Press, Read, Scroll, Hover, Right-click, Choose]
 groups:
   frame: Frame
@@ -509,6 +510,7 @@ viewport:
       }
     - { in: orders, object: a category, do: click, does: nothing }
     - { in: field_list, object: a category, do: click, does: nothing }
+    - { in: field_list, object: a category, do: double-click, does: nothing }
     - { in: rows_drawer, object: a category, do: click, does: nothing }
     - { in: row_charts, object: a category, do: double-click, does: nothing }
     - { in: scatter, object: a category, do: double-click, does: nothing }
@@ -686,6 +688,27 @@ viewport:
         note: Seen with Home picked in the Sankey itself.,
       }
     - {
+        in: bar_charts,
+        when: [book],
+        object: a second category,
+        do: click,
+        does: Adds a column to the filter and replaces a bin,
+        results: [Adds it to the filter, Replaces the filter with it],
+        tells: "only the chart's look: bins touch on a number axis, columns stand apart",
+        back: the same click,
+        note: "Seen on 2026-12-23: North then South under Revenue by region gives 250 rows; bin 1 then bin 2 in the histogram gives 95.",
+      }
+    - {
+        in: bar_charts,
+        when: [book],
+        object: a second category,
+        do: shift-click,
+        does: Adds a column to the filter and replaces a bin,
+        results: [Adds it to the filter, Replaces the filter with it],
+        tells: "only the chart's look: bins touch on a number axis, columns stand apart",
+        back: the same click,
+      }
+    - {
         in: heatmap,
         when: [home_low],
         object: a second category,
@@ -751,7 +774,7 @@ viewport:
       }
     - {
         in: bar_charts,
-        when: [book],
+        when: [book, low],
         object: a name on the axis,
         do: right-click,
         does: Opens a menu with image export only,
@@ -778,7 +801,7 @@ viewport:
       }
     - {
         in: bar_charts,
-        when: [book],
+        when: [book, low],
         object: a name on the axis,
         do: cmd-click,
         does: Filters every chart in the view to it,
@@ -801,7 +824,7 @@ viewport:
       }
     - {
         in: bar_charts,
-        when: [book],
+        when: [book, low],
         object: a name on the axis,
         do: alt-click,
         does: Shows where it comes from,
@@ -833,6 +856,21 @@ viewport:
       }
     # A field, by its name.
     - { in: bar_charts, object: a field name, do: click, does: nothing }
+    - {
+        in: bar_charts,
+        object: a field name,
+        do: drag,
+        does: nothing,
+        note: A drag of the Region axis title onto the next chart changed nothing.,
+      }
+    - {
+        in: orders,
+        object: a field name,
+        do: drag,
+        does: Moves the column,
+        back: Cmd-Z,
+        hint: false,
+      }
     - {
         in: bar_charts,
         object: a field name,
@@ -1073,6 +1111,17 @@ viewport:
         hint: false,
       }
     - { in: row_charts, when: [home], do: key Esc, does: nothing }
+    - {
+        in: bar_charts,
+        when: [book],
+        do: key Esc,
+        does: Clears a bin in the histogram and does nothing to a column,
+        results: [Clears the pick, nothing],
+        tells: false,
+        back: Cmd-Z,
+        hint: false,
+        note: Seen on 2026-12-23 after a click on a bin or a column in the same chart.,
+      }
     # The frame.
     - {
         in: view_tabs,
@@ -1093,6 +1142,15 @@ viewport:
         to: calendar,
         back: a click on Order book,
       }
+    - {
+        in: view_tabs,
+        when: [low, sales, calendar],
+        object: another view,
+        do: click,
+        does: Shows that view with its own filters,
+        back: a click on the view you came from,
+        note: "Checked on 2026-12-23 from Order book scrolled down, from Sales mix and from Calendar.",
+      }
     - { in: view_tabs, object: another view, do: right-click, does: nothing }
     - {
         in: view_tabs,
@@ -1101,7 +1159,7 @@ viewport:
         does: Opens it and edits its name,
         back: Esc,
         hint: false,
-        when: [book, home],
+        when: [book, home, low, sales, calendar],
       }
     - {
         do: key Cmd-Z,
