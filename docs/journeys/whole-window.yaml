@@ -1118,17 +1118,49 @@ viewport:
         back: Cmd-Z,
         hint: false,
       }
-    - { in: row_charts, when: [home], do: key Esc, does: nothing }
     - {
-        in: bar_charts,
-        when: [book],
+        in: row_charts,
+        when: [home],
         do: key Esc,
-        does: Clears a bin in the histogram and does nothing to a column,
-        results: [Clears the pick, nothing],
-        tells: false,
+        does: Clears the pick,
+        to: book,
         back: Cmd-Z,
         hint: false,
-        note: Seen on 2026-12-23 after a click on a bin or a column in the same chart.,
+        cite: "packages/explorEDA/src/components/PlotChartPanel.tsx::hasNestedLayer",
+        note: Seen on 2026-12-24. With a menu open the first Esc closes the menu.,
+      }
+    - {
+        in: bar_charts,
+        when: [low],
+        do: key Esc,
+        does: Clears the pick,
+        to: book,
+        back: Cmd-Z,
+        hint: false,
+        cite: "packages/explorEDA/src/components/PlotChartPanel.tsx::hasNestedLayer",
+        note: Seen on 2026-12-24 on a bin and on a column.,
+      }
+    - {
+        in: heatmap,
+        when: [home_low],
+        do: key Esc,
+        does: Clears the pick,
+        to: book,
+        back: Cmd-Z,
+        hint: false,
+        cite: "packages/explorEDA/src/components/PlotChartPanel.tsx::hasNestedLayer",
+        note: Seen on 2026-12-24.,
+      }
+    - {
+        in: heatmap,
+        when: [home_low],
+        object: empty space,
+        do: click,
+        does: Clears the pick,
+        to: book,
+        back: Cmd-Z,
+        hint: false,
+        note: "Seen on 2026-12-24. The calendar, missingness and pivot do the same.",
       }
     # The frame.
     - {

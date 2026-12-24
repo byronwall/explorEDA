@@ -750,8 +750,15 @@ export function PlotChartPanel({
 
   // Escape closes the top layer. With none open, it clears the pick of the
   // chart that has focus. Layers are read before they close themselves, and a
-  // tooltip is not one, though it also takes the key.
+  // tooltip is not one, though it also takes the key. A closed menu or a
+  // redrawn mark drops focus on the page, so the chart that had it keeps it.
+  const hadFocus = useRef(false);
   useEffect(() => {
+    const readFocus = ({ target }: Event) => {
+      if (!(target instanceof Element)) return;
+      if (panelRef.current?.contains(target)) hadFocus.current = true;
+      else if (!target.closest(NESTED_LAYERS)) hadFocus.current = false;
+    };
     let layered = false;
     const readLayers = (event: KeyboardEvent) => {
       if (event.key === "Escape") layered = hasNestedLayer(panelRef.current);
@@ -764,7 +771,9 @@ export function PlotChartPanel({
         layered ||
         !hasFilter ||
         !(target instanceof Element) ||
-        !panelRef.current?.contains(target) ||
+        !(target === document.body
+          ? hadFocus.current
+          : panelRef.current?.contains(target)) ||
         target.closest(
           "input, textarea, select, [role='combobox'], [contenteditable='true']"
         )
@@ -773,9 +782,13 @@ export function PlotChartPanel({
       event.preventDefault();
       clearFilter(settings);
     };
+    document.addEventListener("pointerdown", readFocus, true);
+    document.addEventListener("focusin", readFocus);
     window.addEventListener("keydown", readLayers, true);
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      document.removeEventListener("pointerdown", readFocus, true);
+      document.removeEventListener("focusin", readFocus);
       window.removeEventListener("keydown", readLayers, true);
       document.removeEventListener("keydown", onKeyDown);
     };
