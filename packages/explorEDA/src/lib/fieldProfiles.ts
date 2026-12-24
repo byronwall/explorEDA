@@ -87,9 +87,8 @@ function rowFieldNames(
 ): string[] {
   const fields = new Set(fieldNames);
   for (const row of rows) {
-    for (const field of Object.keys(row)) {
-      if (field !== "__ID") fields.add(field);
-    }
+    // Faster than Object.keys, which makes an array for each row.
+    for (const field in row) if (field !== "__ID") fields.add(field);
   }
   return Array.from(fields);
 }

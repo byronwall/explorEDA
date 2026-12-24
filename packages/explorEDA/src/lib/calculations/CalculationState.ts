@@ -46,7 +46,7 @@ export class CalculationManager<T extends DatumObject> {
   setCalculations(calculations: CalculationDefinition[]): Set<string> {
     const sourceFields = new Set(this.fieldNames);
     for (const row of this.data) {
-      for (const field of Object.keys(row)) sourceFields.add(field);
+      for (const field in row) sourceFields.add(field);
     }
     const names = calculations.map((calc) => calc.resultColumnName);
     for (const name of names) {

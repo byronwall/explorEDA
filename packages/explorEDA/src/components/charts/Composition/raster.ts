@@ -470,7 +470,7 @@ function bitmap({ width, height, data }: ImageData) {
   );
   // Plain sRGB.
   header.setUint32(70, 0x73524742, true);
-  return new Blob([header, data as Uint8ClampedArray<ArrayBuffer>], {
+  return new Blob([header, data.buffer as ArrayBuffer], {
     type: "image/bmp",
   });
 }
