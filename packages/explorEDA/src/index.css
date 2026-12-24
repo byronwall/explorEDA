@@ -1819,21 +1819,20 @@ html {
   flex: 1;
   align-items: center;
   gap: 4px;
-  min-width: 0;
+  /* A narrow column keeps something to sort by; the actions clip first. */
+  min-width: 24px;
   text-align: left;
 }
 .eda-column-name {
   flex: 0 1 auto;
 }
-/* Number columns read from the right edge, in line with their cells. The
-   hover actions move to the left so they never cover the name. */
+/* Number columns read from the right edge, in line with their cells, so
+   their actions sit on the left. */
 .eda-column-heading[data-align="right"] .eda-column-sort {
   flex-direction: row-reverse;
 }
-.eda-column-heading[data-align="right"] .eda-column-actions,
-.eda-column-heading[data-align="right"][data-sorted] .eda-column-actions {
-  right: auto;
-  left: 0;
+.eda-column-heading[data-align="right"] .eda-column-actions {
+  order: -1;
 }
 /* A field's distribution under its name. It fills the column up to the
    summary table's width, and follows the name's alignment. */
@@ -2058,28 +2057,32 @@ html {
   color: inherit;
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--warning) 34%, transparent);
 }
+/* The actions hold their own space, shown or not, so they never cover the
+   name and nothing moves when they appear. */
 .eda-column-actions {
   display: flex;
   align-items: center;
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: clip;
+  /* Room for a focus ring around a button. */
+  overflow-clip-margin: 3px;
   height: 24px;
-  gap: 2px;
   pointer-events: none;
 }
-/* Keep the sort arrow at the right edge, clear of the hover actions. */
+/* The sort arrow takes the type icon's place, so sorting moves no name and
+   needs no room of its own. */
 .eda-column-heading > button > svg {
   flex-shrink: 0;
+  order: -1;
 }
-.eda-column-heading[data-sorted] .eda-column-actions {
-  right: 18px;
+.eda-column-heading[data-sorted] .eda-column-name > svg {
+  display: none;
 }
 .eda-column-actions button {
-  width: 24px;
+  width: 20px;
   height: 24px;
-  padding: 3px;
+  padding: 2px;
   color: var(--muted-foreground);
 }
 @media (hover: hover) and (pointer: fine) {
@@ -2090,7 +2093,6 @@ html {
   th:hover .eda-column-actions,
   th:focus-within .eda-column-actions,
   th:has([aria-expanded="true"]) .eda-column-actions {
-    background: var(--muted);
     pointer-events: auto;
   }
   th:hover .eda-column-actions > *,
@@ -2102,9 +2104,9 @@ html {
   }
 }
 .eda-data-table th button[aria-label^="Filter"] {
-  width: 26px;
+  width: 20px;
   height: 26px;
-  padding: 4px;
+  padding: 2px;
 }
 .eda-data-table tbody tr:hover td {
   background: var(--muted);
@@ -3579,9 +3581,9 @@ html {
   height: 36px;
 }
 .eda-data-table .eda-column-filter {
-  width: 24px;
+  width: 20px;
   height: 24px;
-  padding: 4px;
+  padding: 2px;
   flex-shrink: 0;
 }
 .eda-data-table .eda-column-filter.is-active {

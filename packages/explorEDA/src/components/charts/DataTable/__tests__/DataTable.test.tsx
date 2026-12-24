@@ -49,10 +49,11 @@ it("keeps default columns compact and leaves spare width empty", () => {
       <TableWithHeader />
     </DataLayerProvider>
   );
-  // The chart is 400px wide, but the one column needs only its minimum.
-  expect(screen.getByRole("table")).toHaveStyle({ width: "88px" });
+  // The chart is 400px wide, but the one column needs only its name and the
+  // header's two buttons.
+  expect(screen.getByRole("table")).toHaveStyle({ width: "117px" });
   expect(screen.getByRole("table").querySelector("col")?.style.width).toBe(
-    "88px"
+    "117px"
   );
 });
 
