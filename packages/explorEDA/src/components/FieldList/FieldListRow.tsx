@@ -302,6 +302,8 @@ export function FieldListRow({
         <button
           type="button"
           className="eda-field-row-main"
+          // Command-click and the context menu act on the field.
+          data-field={profile.name}
           aria-expanded={expanded}
           aria-controls={expanded ? detailsId : undefined}
           onClick={() => onExpandedChange(!expanded)}
