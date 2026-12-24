@@ -23,6 +23,7 @@ import {
   pushCheckpoint,
   SHARED_KEYS,
   snapshot,
+  viewToShow,
 } from "./savedViewsHistory";
 import {
   addSourceFromRows,
@@ -940,14 +941,24 @@ export function SavedViewsWorkspace({
       session,
       direction < 0 ? selectedHistoryIndex : entryIndex!
     ).headline;
+    // A step that belongs to another view opens it, so the change shows.
+    const shown = viewToShow(
+      session.history[selectedHistoryIndex]?.tabs ?? session.tabs,
+      entry.tabs,
+      session.activeTabId
+    );
     setSession((current) => {
       const tabs = snapshot(entry.tabs);
-      const activeTabId = tabs.some((tab) => tab.id === current.activeTabId)
-        ? current.activeTabId
+      const wanted = shown ?? current.activeTabId;
+      const activeTabId = tabs.some((tab) => tab.id === wanted)
+        ? wanted
         : tabs[0]!.id;
       return { ...current, tabs, project: entry.project, activeTabId, cursor };
     });
-    setAnnouncement(`${direction < 0 ? "Undid" : "Redid"}: ${step}`);
+    const where = entry.tabs.find((tab) => tab.id === shown)?.name;
+    setAnnouncement(
+      `${direction < 0 ? "Undid" : "Redid"}: ${step}${where ? ` in ${where}` : ""}`
+    );
     // The remount replaces the panel; keep keyboard focus in the timeline.
     if (
       document
