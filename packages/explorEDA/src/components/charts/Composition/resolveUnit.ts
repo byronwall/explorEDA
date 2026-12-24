@@ -80,6 +80,8 @@ import {
   type AxisInk,
   type AxisLineScale,
 } from "./axisLines";
+import { geoFrame, type GeoFrame } from "./projection";
+import { ribbonPath } from "./ribbon";
 import { evaluateCalc, formatCalcValue, type CalcResult } from "./calculations";
 import { dodgePositions } from "./labelDodge";
 import { swarmOffsets } from "./swarm";
@@ -171,6 +173,8 @@ export interface ResolvedInstance {
   position?: { scale: PositionScale; bins: PositionBin[] };
   /** Numeric x and y of the first point or path mark, for guides and anchors. */
   xy?: { x: NumericAxis; y: NumericAxis };
+  /** The map the frame draws, when the unit has a projection. */
+  geo?: GeoFrame;
   /** The value shown beside the label, when the unit has one. */
   labelValue?: CalcResult;
   override?: InstanceOverride;
@@ -201,6 +205,8 @@ export interface GlyphDatum {
     series?: string;
     /** The color field's value, when the mark colors by one. */
     category?: string;
+    /** The value that shades the point, when the mark shades by one. */
+    shade?: { field: string; value: number };
   };
   /** The segment's share of its repeat's total, for stack marks; the glyph's value is that share. */
   stack?: {
@@ -393,8 +399,9 @@ export function resolveUnit(
 ): ResolvedUnit {
   const ink = inksOn(definition.artboard.background);
   // Placed axes replace the automatic one.
-  const axisLines = unit.axes ?? [];
-  const autoAxis = unit.axis && !axisLines.length;
+  // A map has no straight axes; its graticule and rules stand in.
+  const axisLines = unit.projection ? [] : (unit.axes ?? []);
+  const autoAxis = unit.axis && !axisLines.length && !unit.projection;
   // The unit draws its own rows. Shared scales and whole-graphic measures
   // still read every row, so units over one graphic stay aligned.
   const subsets = repeatSubsets(unit, graphic, definition);
@@ -1198,6 +1205,21 @@ export function resolveUnit(
         ...frame,
         fill: unit.background,
       });
+    const geo =
+      unit.projection && xy
+        ? geoFrame(unit.projection, xy.x.domain, xy.y.domain, frame)
+        : undefined;
+    if (geo && unit.projection?.graticule)
+      nodes.push({
+        type: "shape",
+        key: `${unit.id}:${subset.key}:graticule`,
+        elementId: unit.id,
+        instanceKey: subset.key,
+        d: geo.graticule(unit.projection.graticule),
+        stroke: unit.projection.graticuleColor ?? ink.grid,
+        strokeWidth: 0.75,
+        clip: frame,
+      });
     cells.push({ row, column, frame, subset });
     for (const line of axisLines) {
       const at = lineScale(line, subset, frame);
@@ -1263,7 +1285,8 @@ export function resolveUnit(
     const drawFrame = (
       frameBounds: Bounds,
       window: FrameWindow | undefined,
-      marksHere: ResolvedXy[]
+      marksHere: ResolvedXy[],
+      map?: GeoFrame
     ) => {
       const inside = window ? windowTest(window, data) : undefined;
       for (const item of marksHere) {
@@ -1308,6 +1331,9 @@ export function resolveUnit(
           item.mark.valueField
             ? rowShade(shadeScale, item.mark.valueField, rows)
             : undefined;
+        // Bands and spans follow one axis, which a map does not have.
+        if (map && item.mark.type !== "path" && item.mark.type !== "point")
+          continue;
         const drawn =
           item.mark.type === "band"
             ? bandNodes(
@@ -1335,7 +1361,9 @@ export function resolveUnit(
                     axes,
                     frameBounds,
                     frameData,
-                    shade
+                    ink,
+                    shade,
+                    map
                   )
                 : pointNodes(
                     unit,
@@ -1344,7 +1372,9 @@ export function resolveUnit(
                     axes,
                     frameBounds,
                     frameData,
-                    shade
+                    ink,
+                    shade,
+                    map
                   );
         // A windowed frame clips, so a path cut at the window's edge stays inside.
         nodes.push(
@@ -1359,7 +1389,8 @@ export function resolveUnit(
       unit.window,
       xys.filter(
         (item) => !item.mark.frameId || !mainInsetIds.has(item.mark.frameId)
-      )
+      ),
+      geo
     );
     stacks.forEach(({ mark, x }, markIndex) => {
       const accented = override?.accent
@@ -1621,7 +1652,10 @@ export function resolveUnit(
     }
     if (opacity < 1)
       for (let index = firstNode; index < nodes.length; index += 1)
-        nodes[index] = { ...nodes[index]!, opacity };
+        nodes[index] = {
+          ...nodes[index]!,
+          opacity: opacity * (nodes[index]!.opacity ?? 1),
+        };
     if (drawAxis) {
       const first = strips[0];
       if (first) {
@@ -1714,6 +1748,7 @@ export function resolveUnit(
         bins: binsFor(strips[0].position, subset),
       },
       xy,
+      geo,
       labelValue,
       override,
       layoutOrigin: { x: layoutX, y: layoutY },
@@ -3603,12 +3638,29 @@ function pathNodes(
   axes: { x: NumericAxis; y: NumericAxis },
   frame: Bounds,
   data: CompositionData,
-  shade?: Shade
+  ink: Inks,
+  shade?: Shade,
+  map?: GeoFrame
 ): SceneNode[] {
   const xs = data.column(axes.x.scale.field);
   const ys = yColumn(axes.y, mark, subset, data);
   const order = data.column(mark.orderField);
-  const clip = fixedLimits(axes.x) || fixedLimits(axes.y) ? frame : undefined;
+  const clip =
+    map || fixedLimits(axes.x) || fixedLimits(axes.y) ? frame : undefined;
+  const widthColumn = mark.widthField
+    ? data.column(mark.widthField)
+    : undefined;
+  // The widest value counts every row, so widths hold still while filtering.
+  let widest = 0;
+  if (widthColumn)
+    for (const id of data.allIds)
+      widest = Math.max(widest, finiteNumber(widthColumn[id]) ?? 0);
+  const widthOf = (id: number) => {
+    const value = finiteNumber(widthColumn?.[id]) ?? 0;
+    return value > 0 && widest > 0
+      ? Math.max(mark.minWidth ?? 0, (mark.strokeWidth * value) / widest)
+      : 0;
+  };
   const groups = seriesGroups(
     mark.population === "composition" ? data.liveIds : subset.liveIds,
     mark.seriesField ? data.column(mark.seriesField) : undefined
@@ -3623,8 +3675,8 @@ function pathNodes(
   const ends: EndLabel[] = [];
   for (const group of groups) {
     const rows = orderedRows(group.ids, order);
-    const segments: PathNode["segments"] = [];
-    let current: PathNode["segments"][number] = [];
+    const segments: PathVertex[][] = [];
+    let current: PathVertex[] = [];
     const skipped: number[] = [];
     for (const row of rows) {
       const x = readNumber(xs[row.id]);
@@ -3635,10 +3687,15 @@ function pathNodes(
         current = [];
         continue;
       }
+      const at = map
+        ? map.place(x, y)
+        : ([numericPixel(axes.x, x), numericPixel(axes.y, y)] as const);
       current.push({
-        x: numericPixel(axes.x, x),
-        y: numericPixel(axes.y, y),
+        // A vertex past the map's edge still shapes the line up to the edge.
+        x: at?.[0] ?? NaN,
+        y: at?.[1] ?? NaN,
         rowId: row.id,
+        place: [x, y],
       });
     }
     if (current.length) segments.push(current);
@@ -3648,42 +3705,102 @@ function pathNodes(
     const category = colorColumn
       ? categoryKey(colorColumn[first.rowId])
       : undefined;
-    const shaded = shade?.color(first.rowId);
-    const stroke = !focused
-      ? (mark.mutedStroke ?? MUTED_MARK)
-      : shaded
-        ? shaded
-        : category !== undefined
-          ? (categoryColors.get(category) ?? mark.stroke)
-          : mark.stroke;
+    /** The color a row's field gives, or undefined when it has none. */
+    const fieldColor = (rowId: number) =>
+      shade?.color(rowId) ??
+      (colorColumn
+        ? categoryColors.get(categoryKey(colorColumn[rowId]))
+        : undefined);
+    const muted = mark.mutedStroke ?? MUTED_MARK;
+    // Each color's runs draw as one node. A path of one color is one node.
+    const pieces = new Map<string, PathVertex[][]>();
+    if (mark.colorPer === "row" && focused && !mark.close)
+      for (const run of segments)
+        for (const [color, piece] of colorRuns(
+          run,
+          (vertex) => fieldColor(vertex.rowId) ?? mark.stroke
+        )) {
+          const list = pieces.get(color);
+          if (list) list.push(piece);
+          else pieces.set(color, [piece]);
+        }
+    else
+      pieces.set(
+        !focused ? muted : (fieldColor(first.rowId) ?? mark.stroke),
+        segments
+      );
     const key =
       group.series === undefined
         ? `${unit.id}:${subset.key}:${mark.id}`
         : `${unit.id}:${subset.key}:${mark.id}:${group.series}`;
-    nodes.push({
-      type: "path",
-      key,
-      elementId: unit.id,
-      instanceKey: subset.key,
-      segments,
-      stroke,
-      strokeWidth: focused
-        ? mark.strokeWidth
-        : Math.max(0.75, mark.strokeWidth * 0.75),
-      curve: mark.curve === "smooth" ? "smooth" : undefined,
-      clip,
-      path: {
+    let part = 0;
+    for (const [color, runs] of pieces) {
+      const ribbon = widthColumn && !mark.close;
+      const seen = runs
+        .map((run) => run.filter((vertex) => Number.isFinite(vertex.x)))
+        .filter((run) => run.length);
+      nodes.push({
+        type: "path",
+        key: part === 0 ? key : `${key}:part-${part}`,
+        elementId: unit.id,
         instanceKey: subset.key,
-        markId: mark.id,
-        orderField: mark.orderField,
-        rowIds: rows.map((row) => row.id),
-        skipped,
-        segments: segments.length,
-        series: group.series,
-        focused,
-        category,
-      },
-    });
+        segments: seen.map((run) =>
+          run.map(({ x, y, rowId }) => ({ x, y, rowId }))
+        ),
+        // A closed path's field colors the shape and leaves its outline.
+        stroke: ribbon ? "none" : mark.close && focused ? mark.stroke : color,
+        strokeWidth: focused
+          ? mark.strokeWidth
+          : Math.max(0.75, mark.strokeWidth * 0.75),
+        curve: mark.curve === "smooth" && !mark.close ? "smooth" : undefined,
+        close: mark.close || undefined,
+        fill: ribbon
+          ? color
+          : mark.close
+            ? !focused || fieldColor(first.rowId)
+              ? color
+              : mark.fill
+            : undefined,
+        d: ribbon
+          ? seen
+              .map((run) =>
+                ribbonPath(
+                  run,
+                  run.map((vertex) => widthOf(vertex.rowId))
+                )
+              )
+              .join("")
+          : map
+            ? mark.close
+              ? runs.map((run) => map.ring(run.map((v) => v.place))).join("")
+              : map.line(runs.map((run) => run.map((v) => v.place)))
+            : undefined,
+        opacity: mark.opacity,
+        clip,
+        path: {
+          instanceKey: subset.key,
+          markId: mark.id,
+          orderField: mark.orderField,
+          rowIds:
+            pieces.size === 1
+              ? rows.map((row) => row.id)
+              : [
+                  ...new Set(
+                    runs.flatMap((run) => run.map((vertex) => vertex.rowId))
+                  ),
+                ],
+          skipped,
+          segments: runs.length,
+          series: group.series,
+          focused,
+          category:
+            pieces.size > 1 && colorColumn
+              ? categoryKey(colorColumn[runs[0]![0]!.rowId])
+              : category,
+        },
+      });
+      part += 1;
+    }
     // End labels name the series, or the repeat when there is none, or
     // the unit itself when it is not repeated.
     const labels = mark.labels ?? "none";
@@ -3696,7 +3813,7 @@ function pathNodes(
     };
     const lastRun = segments[segments.length - 1]!;
     const last = lastRun[lastRun.length - 1]!;
-    if (labels === "start" || labels === "both")
+    if ((labels === "start" || labels === "both") && Number.isFinite(first.x))
       ends.push({
         key: `${key}:label:start`,
         side: "start",
@@ -3705,7 +3822,7 @@ function pathNodes(
         text: [value(first), name].filter(Boolean).join("  "),
         focused,
       });
-    if (labels === "end" || labels === "both")
+    if ((labels === "end" || labels === "both") && Number.isFinite(last.x))
       ends.push({
         key: `${key}:label:end`,
         side: "end",
@@ -3719,8 +3836,38 @@ function pathNodes(
   return [
     ...nodes.filter((node) => !node.path.focused),
     ...nodes.filter((node) => node.path.focused),
-    ...endLabelNodes(unit, subset, ends, frame),
+    ...endLabelNodes(unit, subset, ends, frame, ink),
   ];
+}
+
+/** One vertex of a path: its pixels, or NaN off a map's edge, and its values. */
+interface PathVertex {
+  x: number;
+  y: number;
+  rowId: number;
+  place: [number, number];
+}
+
+/**
+ * Cuts a run where its color changes. A stretch takes the color of the vertex
+ * it starts from, and neighbors share a vertex so the line has no gap.
+ */
+function colorRuns(
+  run: PathVertex[],
+  colorOf: (vertex: PathVertex) => string
+): [string, PathVertex[]][] {
+  const pieces: [string, PathVertex[]][] = [];
+  let start = 0;
+  let color = colorOf(run[0]!);
+  for (let index = 1; index < run.length - 1; index += 1) {
+    const next = colorOf(run[index]!);
+    if (next === color) continue;
+    pieces.push([color, run.slice(start, index + 1)]);
+    start = index;
+    color = next;
+  }
+  pieces.push([color, run.slice(start)]);
+  return pieces;
 }
 
 interface EndLabel {
@@ -3741,7 +3888,8 @@ function endLabelNodes(
   unit: UnitElement,
   subset: Subset,
   ends: EndLabel[],
-  frame: Bounds
+  frame: Bounds,
+  ink: Inks
 ): SceneNode[] {
   const fontSize = 10;
   const spacing = Math.round(fontSize * 1.15);
@@ -3764,7 +3912,7 @@ function endLabelNodes(
         lines: [{ text: label.text, y: placed[index]! + fontSize * 0.35 }],
         fontSize,
         fontWeight: 400,
-        fill: label.focused ? INK : MUTED_INK,
+        fill: label.focused ? ink.strong : ink.text,
         anchor: side === "start" ? "end" : "start",
       })
     );
@@ -3930,7 +4078,9 @@ function pointNodes(
   axes: { x: NumericAxis; y: NumericAxis },
   frame: Bounds,
   data: CompositionData,
-  shade?: Shade
+  ink: Inks,
+  shade?: Shade,
+  map?: GeoFrame
 ): SceneNode[] {
   const xs = data.column(axes.x.scale.field);
   const ys = yColumn(axes.y, mark, subset, data);
@@ -3964,7 +4114,19 @@ function pointNodes(
   const categoryColors = new Map(
     markCategories(mark, data).map((item) => [item.key, item.color])
   );
-  const clip = fixedLimits(axes.x) || fixedLimits(axes.y) ? frame : undefined;
+  const clip =
+    map || fixedLimits(axes.x) || fixedLimits(axes.y) ? frame : undefined;
+  const middle = axes.y.scale.id === MIDDLE_SCALE.id;
+  // A cell takes the space one step of each scale does.
+  const cell =
+    mark.shape === "cell" && !map && !middle
+      ? {
+          width: stepPixels(axes.x, xs, data.allIds) ?? mark.radius * 2,
+          height: stepPixels(axes.y, ys, data.allIds) ?? mark.radius * 2,
+        }
+      : undefined;
+  const shadeColumn =
+    shade && mark.valueField ? data.column(mark.valueField) : undefined;
   const nodes: SceneNode[] = [];
   let drawn = 0;
   // `show` picks within each series, so every country keeps its last point.
@@ -3987,25 +4149,19 @@ function pointNodes(
       Number(isFocused(mark.focus, a.series, subset.key)) -
       Number(isFocused(mark.focus, b.series, subset.key))
   );
-  for (const { row, series } of shown) {
-    const focused = isFocused(mark.focus, series, subset.key);
-    const x = readNumber(xs[row.id]);
-    const y = readY(axes.y, ys, row.id);
-    if (x === undefined || y === undefined) continue;
-    const cx = numericPixel(axes.x, x);
-    const cy = numericPixel(axes.y, y);
-    const key = `${unit.id}:${subset.key}:${mark.id}:${row.id}`;
-    const middle = axes.y.scale.id === MIDDLE_SCALE.id;
-    const category = colorColumn ? categoryKey(colorColumn[row.id]) : undefined;
-    const glyph: GlyphDatum = {
+  const glyphOf = (id: number, label: string, series?: string): GlyphDatum => {
+    const x = readNumber(xs[id])!;
+    const y = middle ? x : readY(axes.y, ys, id)!;
+    const shadeValue = shadeColumn && readNumber(shadeColumn[id]);
+    return {
       instanceKey: subset.key,
       markId: mark.id,
-      bin: { key: row.label, label: row.label },
-      value: middle ? x : y,
-      rowIds: [row.id],
+      bin: { key: label, label },
+      value: y,
+      rowIds: [id],
       point: {
         x,
-        y: middle ? x : y,
+        y,
         xField: axes.x.scale.field,
         yField: middle
           ? axes.x.scale.field
@@ -4013,29 +4169,91 @@ function pointNodes(
             ? `rank by ${mark.rank === "asc" ? "smallest" : "largest"} ${axes.y.scale.name}`
             : axes.y.scale.field,
         series,
-        category,
+        category: colorColumn ? categoryKey(colorColumn[id]) : undefined,
+        shade:
+          shadeValue === undefined
+            ? undefined
+            : { field: mark.valueField!, value: shadeValue },
       },
     };
-    const shaded = shade?.color(row.id);
+  };
+  const layer =
+    mark.raster && mark.spread !== "swarm"
+      ? rasterLayer(shown.length)
+      : undefined;
+  for (const { row, series } of shown) {
+    const focused = isFocused(mark.focus, series, subset.key);
+    const x = readNumber(xs[row.id]);
+    const y = readY(axes.y, ys, row.id);
+    if (x === undefined || y === undefined) continue;
+    const at = map
+      ? map.place(x, y)
+      : ([numericPixel(axes.x, x), numericPixel(axes.y, y)] as const);
+    if (!at) continue;
+    const [cx, cy] = at;
+    const r = radiusOf(row.id);
+    const key = `${unit.id}:${subset.key}:${mark.id}:${row.id}`;
     const fill = !focused
       ? (mark.mutedFill ?? MUTED_MARK)
-      : shaded
-        ? shaded
-        : category !== undefined
-          ? (categoryColors.get(category) ?? mark.fill)
-          : mark.fill;
-    nodes.push({
-      type: "circle",
-      key,
+      : (shade?.color(row.id) ??
+        (colorColumn
+          ? (categoryColors.get(categoryKey(colorColumn[row.id])) ?? mark.fill)
+          : mark.fill));
+    const base = {
       elementId: unit.id,
       instanceKey: subset.key,
-      cx,
-      cy,
-      r: radiusOf(row.id),
-      fill,
-      clip,
-      glyph,
-    });
+      opacity: mark.opacity,
+    };
+    if (mark.drop)
+      nodes.push({
+        ...base,
+        type: "line",
+        key: `${key}:drop`,
+        x1: cx,
+        y1: cy,
+        x2:
+          mark.drop === "left"
+            ? frame.x
+            : mark.drop === "right"
+              ? frame.x + frame.width
+              : cx,
+        y2:
+          mark.drop === "top"
+            ? frame.y
+            : mark.drop === "bottom"
+              ? frame.y + frame.height
+              : cy,
+        stroke: fill,
+        strokeWidth: 1,
+      });
+    if (layer) layer.add(cx, cy, r, fill, row.id);
+    else if (cell)
+      nodes.push({
+        ...base,
+        type: "rect",
+        key,
+        // Half a pixel more each way, so neighbors leave no seam.
+        x: cx - cell.width / 2 - 0.25,
+        y: cy - cell.height / 2 - 0.25,
+        width: cell.width + 0.5,
+        height: cell.height + 0.5,
+        fill,
+        clip,
+        glyph: glyphOf(row.id, row.label, series),
+      });
+    // A radius of zero leaves only the label or the drop line.
+    else if (r > 0)
+      nodes.push({
+        ...base,
+        type: "circle",
+        key,
+        cx,
+        cy,
+        r,
+        fill,
+        clip,
+        glyph: glyphOf(row.id, row.label, series),
+      });
     // Labels follow focused points only, so a muted field stays quiet.
     if (
       labels &&
@@ -4052,17 +4270,43 @@ function pointNodes(
           key: `${key}:label`,
           elementId: unit.id,
           instanceKey: subset.key,
-          x: cx + radiusOf(row.id) + 3,
-          lines: [{ text, y: cy - radiusOf(row.id) - 1 }],
-          fontSize: 10,
+          x: cx + r + 3,
+          lines: [{ text, y: cy - r - 1 }],
+          fontSize: mark.labelSize ?? 10,
           fontWeight: 400,
-          fill: MUTED_INK,
+          italic: mark.labelItalic || undefined,
+          fill: ink.text,
           anchor: "start",
           // A paper outline keeps the label legible where it crosses a path.
-          halo: PAPER,
+          halo: ink.paper,
         });
     }
     drawn += 1;
+  }
+  if (layer) {
+    const labelOf = (id: number) => orderedRows([id], order)[0]!.label;
+    const seriesColumn = mark.seriesField
+      ? data.column(mark.seriesField)
+      : undefined;
+    nodes.unshift({
+      type: "raster",
+      key: `${unit.id}:${subset.key}:${mark.id}`,
+      elementId: unit.id,
+      instanceKey: subset.key,
+      clip,
+      frame,
+      ...layer.arrays(),
+      cell,
+      itemOpacity: mark.opacity ?? 1,
+      blend: mark.blend,
+      glow: mark.glow ?? 0,
+      glyphOf: (id) =>
+        glyphOf(
+          id,
+          labelOf(id),
+          seriesColumn ? categoryKey(seriesColumn[id]) : undefined
+        ),
+    });
   }
   // A swarm pushes each dot off the middle line just far enough to clear
   // its neighbors; its label follows.
@@ -4089,6 +4333,68 @@ function pointNodes(
     }
   }
   return nodes;
+}
+
+/** The pixels one step of a scale takes: the usual gap between a field's values. */
+function stepPixels(
+  axis: NumericAxis,
+  column: Record<number, datum>,
+  ids: number[]
+): number | undefined {
+  const values = new Set<number>();
+  for (const id of ids) {
+    const value = readNumber(column[id]);
+    if (value !== undefined) values.add(value);
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const gaps = sorted
+    .slice(1)
+    .map((value, index) =>
+      Math.abs(numericPixel(axis, value) - numericPixel(axis, sorted[index]!))
+    )
+    .sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)];
+}
+
+/** Collects points into the arrays a raster draws from. */
+function rasterLayer(capacity: number) {
+  const x = new Float32Array(capacity);
+  const y = new Float32Array(capacity);
+  const size = new Float32Array(capacity);
+  const color = new Uint32Array(capacity);
+  const rowIds = new Int32Array(capacity);
+  const palette: string[] = [];
+  const known = new Map<string, number>();
+  let count = 0;
+  let maxSize = 0;
+  return {
+    add(cx: number, cy: number, r: number, fill: string, rowId: number) {
+      const shown = coarseColor(fill);
+      let index = known.get(shown);
+      if (index === undefined) {
+        index = palette.push(shown) - 1;
+        known.set(shown, index);
+      }
+      x[count] = cx;
+      y[count] = cy;
+      size[count] = r;
+      color[count] = index;
+      rowIds[count] = rowId;
+      maxSize = Math.max(maxSize, r);
+      count += 1;
+    },
+    arrays: () => ({ x, y, size, color, rowIds, palette, count, maxSize }),
+  };
+}
+
+/** Rounds a blended color a little, so a smooth ramp needs few distinct ones. */
+function coarseColor(color: string) {
+  const parts = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+  if (!parts) return color;
+  return `rgb(${parts
+    .slice(1)
+    .map((part) => Math.min(255, Math.round(Number(part) / 3) * 3))
+    .join(", ")})`;
 }
 
 /**
@@ -4145,12 +4451,24 @@ function luminance(color: string): number | undefined {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
+/** The inks a unit's own text and rules draw in. */
+interface Inks extends AxisInk {
+  strong: string;
+  /** What outlines a label where it crosses a mark. */
+  paper: string;
+}
+
 /** Default inks for text and rules over an artboard: light ones when it is dark. */
-export function inksOn(background: string): AxisInk & { strong: string } {
+export function inksOn(background: string): Inks {
   const light = luminance(background);
   return light !== undefined && light < 0.18
-    ? { strong: LIGHT_INK, text: LIGHT_MUTED_INK, grid: "#33383f" }
-    : { strong: INK, text: MUTED_INK, grid: GRID };
+    ? {
+        strong: LIGHT_INK,
+        text: LIGHT_MUTED_INK,
+        grid: "#33383f",
+        paper: background,
+      }
+    : { strong: INK, text: MUTED_INK, grid: GRID, paper: PAPER };
 }
 
 /**

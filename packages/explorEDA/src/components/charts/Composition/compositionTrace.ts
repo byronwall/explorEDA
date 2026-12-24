@@ -20,7 +20,9 @@ import type {
   PathNode,
   RectNode,
   ResolvedAnchor,
+  RasterNode,
 } from "./resolveComposition";
+import { rasterItemByKey } from "./raster";
 import type {
   BandDatum,
   CompositionData,
@@ -103,6 +105,7 @@ export function makeCompositionTraceSource(
   const glyphs = new Map<string, Glyph>();
   const paths = new Map<string, PathNode>();
   const areas = new Map<string, AreaNode>();
+  const rasters: RasterNode[] = [];
   for (const node of scene.nodes) {
     if (
       (node.type === "rect" || node.type === "circle" || node.type === "arc") &&
@@ -111,6 +114,7 @@ export function makeCompositionTraceSource(
       glyphs.set(node.key, node);
     if (node.type === "path") paths.set(node.key, node);
     if (node.type === "area") areas.set(node.key, node);
+    if (node.type === "raster") rasters.push(node);
   }
   const units = new Map(
     definition.elements
@@ -135,6 +139,7 @@ export function makeCompositionTraceSource(
   const fieldsOf = (unit: UnitElement) => {
     const fields = new Set<string>();
     if (unit.repeat.field) fields.add(unit.repeat.field);
+    if (unit.where) fields.add(unit.where.field);
     for (const mark of unit.marks) {
       if (mark.type === "strip") {
         const position = scale(mark.positionScaleId);
@@ -157,7 +162,12 @@ export function makeCompositionTraceSource(
       if (kind !== "composition") return undefined;
       const [role, ...rest] = id.split(":");
       if (role === "glyph") {
-        const node = glyphs.get(rest.join(":"));
+        const key = rest.join(":");
+        const node =
+          glyphs.get(key) ??
+          rasters
+            .map((layer) => rasterItemByKey(layer, key))
+            .find((item) => item !== undefined);
         const unit = node && units.get(node.elementId);
         const instance =
           node && unit && instanceOf(unit.id, node.glyph!.instanceKey);

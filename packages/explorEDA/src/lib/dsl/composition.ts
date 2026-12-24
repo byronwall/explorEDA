@@ -23,6 +23,7 @@ import {
   INK,
   MUTED_INK,
   PAPER,
+  PROJECTIONS,
   STACK_COLORS,
   type CompositionDefinition,
 } from "@/components/charts/Composition/compositionTypes";
@@ -97,6 +98,7 @@ interface ObjectSpec {
   positional?: string;
   refs?: Record<string, Ref>;
   texts?: string[];
+  lists?: string[];
 }
 
 interface ChildList {
@@ -368,6 +370,11 @@ const UNIT_SPEC: Spec = {
       ],
     },
     window: { keyword: "window", positional: "field", texts: ["min", "max"] },
+    projection: {
+      keyword: "projection",
+      positional: "type",
+      lists: ["rotate"],
+    },
   },
   children: {
     axes: { specs: [AXIS_SPEC] },
@@ -650,6 +657,12 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "valueScaleId",
       "curve",
       "rank",
+      "close",
+      "fill",
+      "widthField",
+      "minWidth",
+      "colorPer",
+      "opacity",
     ],
     required: ["xScaleId", "orderField"],
   },
@@ -676,6 +689,14 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
       "valueScaleId",
       "rank",
       "spread",
+      "shape",
+      "opacity",
+      "drop",
+      "labelSize",
+      "labelItalic",
+      "raster",
+      "blend",
+      "glow",
     ],
     required: ["xScaleId"],
   },
@@ -919,6 +940,10 @@ const SETTINGS: Record<string, { allowed: string[]; required?: string[] }> = {
     ],
   },
   window: { allowed: ["field", "min", "max"] },
+  projection: {
+    allowed: ["type", "rotate", "graticule", "graticuleColor"],
+    required: ["type"],
+  },
   override: { allowed: ["dx", "dy", "accent", "opacity", "emphasize"] },
 };
 
@@ -962,6 +987,10 @@ const NUMBERS = [
   "rotate",
   "offset",
   "tick",
+  "minWidth",
+  "labelSize",
+  "glow",
+  "graticule",
 ];
 const BOOLEANS = [
   "axis",
@@ -981,6 +1010,9 @@ const BOOLEANS = [
   "italic",
   "grid",
   "reverse",
+  "close",
+  "raster",
+  "labelItalic",
 ];
 const ALIGN = ["start", "middle", "end"] as const;
 const SCALE_DOMAIN = ["shared", "instance"] as const;
@@ -1003,9 +1035,11 @@ const VALUES: Record<string, Record<string, ValueRule>> = {
     side: ["top", "bottom", "left", "right"],
     ticks: ["auto", "none", "data"],
   },
+  projection: { type: PROJECTIONS },
   item: { part: ["main", "muted", "band", "median", "missing"] },
   path: {
     labels: ["none", "start", "end", "both"],
+    colorPer: ["row"],
     curve: ["linear", "smooth"],
     rank: ["desc", "asc"],
     population: ["repeat", "composition"],
@@ -1014,6 +1048,9 @@ const VALUES: Record<string, Record<string, ValueRule>> = {
   point: {
     show: ["all", "first", "last", "min", "max"],
     spread: ["swarm"],
+    shape: ["circle", "cell"],
+    drop: ["top", "bottom", "left", "right"],
+    blend: ["add"],
     rank: ["desc", "asc"],
     population: ["repeat", "composition"],
     "focus.kind": ["repeat", "values"],
@@ -1064,6 +1101,10 @@ function valueRule(keyword: string, path: string): ValueRule | undefined {
   if (own) return own;
   // A window's bounds are text: dates or labels.
   if (keyword === "window") return undefined;
+  // A unit's outline is a color where an inset's is a switch, and a map
+  // turns by up to three angles.
+  if (keyword === "unit" && path === "outline") return undefined;
+  if (keyword === "projection" && path === "rotate") return undefined;
   if (NUMBERS.includes(path) || path === "valueColumn.width") {
     return "number";
   }
@@ -1160,7 +1201,7 @@ export function compositionReference(): string[] {
   const groups: Array<[string, string[]]> = [
     ["Text", ["title", "subtitle", "footnote"]],
     ["Parts", ["unit", "axis", "legend", "rule", "note", "inset", "item"]],
-    ["Inside a unit", ["repeat", "label", "window"]],
+    ["Inside a unit", ["repeat", "label", "window", "projection"]],
     ["Marks", MARK_SPECS.map((spec) => spec.keyword)],
     ["Scales (scale <kind>)", SCALE_SPECS.map((spec) => spec.keyword)],
     ["Other", ["measure", "override"]],
@@ -1762,9 +1803,36 @@ export function liftComposition(definition: CompositionDefinition): {
 // ---------------------------------------------------------------------------
 // Compile: lines → composition
 
+/** The data's own name for a field the text names; reports one it can't find. */
+export type FieldReader = (
+  name: string,
+  span: DslSpan,
+  /** What the graphic loses, for the report. */
+  lost: string
+) => string | undefined;
+
 interface LowerContext {
   problems: CompositionProblem[];
   context: Context;
+  readField: FieldReader;
+}
+
+/**
+ * Settings that name a field: `field`, and any setting ending in `Field`. An
+ * unknown name stays as written, so the part survives and the report says why
+ * it draws nothing.
+ */
+function fieldText(
+  path: string,
+  value: unknown,
+  span: DslSpan,
+  keyword: string,
+  lower: LowerContext
+): unknown {
+  if (typeof value !== "string" || !/(^|\.)field$|Field$/.test(path)) {
+    return value;
+  }
+  return lower.readField(value, span, `this ${keyword} can't read it`) ?? value;
 }
 
 interface Pending {
@@ -1814,7 +1882,12 @@ function lowerPart(
         span: first.span,
         owner: part,
       });
-    else setFlat(part, spec.positional, text);
+    else
+      setFlat(
+        part,
+        spec.positional,
+        fieldText(spec.positional, text, first.span, spec.keyword, lower)
+      );
   }
   for (const extra of positional) {
     lower.problems.push({
@@ -1840,7 +1913,17 @@ function lowerPart(
     if (objectKeys.includes(child.keyword)) {
       const object = (part[child.keyword] as Record_) ?? {};
       owners.set(object, part);
-      lowerObject(spec.objects![child.keyword]!, child, object, lower, pending);
+      const inner = spec.objects![child.keyword]!;
+      lowerObject(inner, child, object, lower, pending);
+      const lead = inner.positional;
+      const misfit = lead && valueProblem(child.keyword, lead, object[lead]);
+      if (misfit) {
+        lower.problems.push({
+          message: `${child.keyword} needs ${misfit}, so it was ignored.`,
+          span: child.span,
+        });
+        continue;
+      }
       completeLabel(child.keyword, object);
       part[child.keyword] = object;
       removeUnset(part);
@@ -1969,7 +2052,11 @@ function lowerPair(
       });
       return;
     }
-    setFlat(part, compound.paths[0], sides[0]);
+    setFlat(
+      part,
+      compound.paths[0],
+      fieldText(compound.paths[0], sides[0], pair.span, spec.keyword, lower)
+    );
     setFlat(part, compound.paths[1], sides[1]);
     return;
   }
@@ -2026,7 +2113,11 @@ function lowerPair(
     });
     return;
   }
-  setFlat(part, pair.key, value);
+  setFlat(
+    part,
+    pair.key,
+    fieldText(pair.key, value, pair.span, spec.keyword, lower)
+  );
 }
 
 function lowerObject(
@@ -2038,7 +2129,14 @@ function lowerObject(
 ) {
   const positional = [...declaration.positional];
   if (spec.positional && positional[0]) {
-    object[spec.positional] = positional.shift()!.value.items[0]!.text;
+    const first = positional.shift()!;
+    object[spec.positional] = fieldText(
+      spec.positional,
+      first.value.items[0]!.text,
+      first.span,
+      spec.keyword,
+      lower
+    );
   }
   for (const extra of positional) {
     lower.problems.push({
@@ -2048,7 +2146,12 @@ function lowerObject(
   }
   for (const pair of declaration.pairs) {
     lowerPair(
-      { keyword: spec.keyword, refs: spec.refs, texts: spec.texts },
+      {
+        keyword: spec.keyword,
+        refs: spec.refs,
+        texts: spec.texts,
+        lists: spec.lists,
+      },
       object,
       pair,
       lower,
@@ -2097,10 +2200,11 @@ function assignIds(
 export function lowerComposition(
   declaration: DslDeclaration,
   head: { width?: number; height?: number; background?: string; font?: string },
-  problems: CompositionProblem[]
+  problems: CompositionProblem[],
+  readField: FieldReader = (name) => name
 ): CompositionDefinition {
   const context: Context = { artboardWidth: head.width ?? 960 };
-  const lower: LowerContext = { problems, context };
+  const lower: LowerContext = { problems, context, readField };
   const pending: Pending[] = [];
   const definition = {
     artboard: {
@@ -2154,7 +2258,8 @@ export function lowerComposition(
       }
       const part = lowerPart(MEASURE_SPEC, child, lower, pending);
       part.aggregation = match[1];
-      if (field) part.field = field;
+      if (field)
+        part.field = fieldText("field", field, call.span, "measure", lower);
       // Defaults that read the aggregation and field.
       const defaults = MEASURE_SPEC.defaults(part, context);
       if (child.pairs.every((pair) => pair.key !== "name")) {

@@ -4,12 +4,14 @@ import {
   curveMonotoneX,
   line as shapeLine,
 } from "d3-shape";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { ArtboardView } from "./artboardZoom";
+import { rasterImage } from "./raster";
 import type {
   AreaNode,
   Bounds,
   CompositionScene,
+  RasterNode,
   SceneNode,
 } from "./resolveComposition";
 
@@ -324,19 +326,22 @@ function SceneNodeView({ node }: { node: SceneNode }) {
       return (
         <path
           data-node={node.key}
-          d={node.segments
-            .map((run) =>
-              node.curve === "smooth"
-                ? (smoothLine(run) ?? "")
-                : run
-                    .map(
-                      (vertex, index) =>
-                        `${index ? "L" : "M"}${round(vertex.x)} ${round(vertex.y)}`
-                    )
-                    .join("")
-            )
-            .join("")}
-          fill="none"
+          d={
+            node.d ??
+            node.segments
+              .map((run) =>
+                node.curve === "smooth"
+                  ? (smoothLine(run) ?? "")
+                  : `${run
+                      .map(
+                        (vertex, index) =>
+                          `${index ? "L" : "M"}${round(vertex.x)} ${round(vertex.y)}`
+                      )
+                      .join("")}${node.close ? "Z" : ""}`
+              )
+              .join("")
+          }
+          fill={node.fill ?? "none"}
           stroke={node.stroke}
           strokeWidth={node.strokeWidth}
           strokeLinejoin="round"
@@ -345,6 +350,21 @@ function SceneNodeView({ node }: { node: SceneNode }) {
           clipPath={clipPath}
         />
       );
+    case "shape":
+      return (
+        <path
+          data-node={node.key}
+          d={node.d}
+          fill="none"
+          stroke={node.stroke}
+          strokeWidth={node.strokeWidth}
+          strokeDasharray={node.dash}
+          opacity={node.opacity}
+          clipPath={clipPath}
+        />
+      );
+    case "raster":
+      return <RasterView node={node} clipPath={clipPath} />;
     case "line":
       return node.casing ? (
         <g opacity={node.opacity}>
@@ -383,6 +403,46 @@ function SceneNodeView({ node }: { node: SceneNode }) {
         />
       );
   }
+}
+
+/** A layer of points as one image. The scene keeps its node, so it draws once per change. */
+function RasterView({
+  node,
+  clipPath,
+}: {
+  node: RasterNode;
+  clipPath?: string;
+}) {
+  // Dots near an edge reach past the frame unless it clips them.
+  const reach = node.clip
+    ? 0
+    : Math.ceil(
+        node.cell
+          ? Math.max(node.cell.width, node.cell.height) / 2
+          : node.maxSize + node.glow
+      );
+  const box = {
+    x: node.frame.x - reach,
+    y: node.frame.y - reach,
+    width: node.frame.width + reach * 2,
+    height: node.frame.height + reach * 2,
+  };
+  const href = useMemo(
+    () => rasterImage(node, box),
+    // The box follows from the node.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [node]
+  );
+  return href ? (
+    <image
+      data-node={node.key}
+      href={href}
+      {...box}
+      preserveAspectRatio="none"
+      opacity={node.opacity}
+      clipPath={clipPath}
+    />
+  ) : null;
 }
 
 /** A stable, URL-safe ID for an area's gradient. */

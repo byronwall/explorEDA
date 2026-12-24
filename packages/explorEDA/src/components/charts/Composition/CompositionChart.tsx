@@ -45,6 +45,7 @@ import {
   type ResolvedElement,
   type SceneNode,
 } from "./resolveComposition";
+import { rasterHit, rasterItem } from "./raster";
 import { useCompositionData } from "./useCompositionData";
 
 interface Drag {
@@ -332,11 +333,19 @@ export function CompositionChart({
   };
 
   /** The scene node under a pointer event, from the drawn node's key. */
-  const nodeAt = (event: React.MouseEvent) => {
-    const key = (event.target as Element)
-      .closest?.("[data-node]")
-      ?.getAttribute("data-node");
-    return key ? scene.nodes.find((node) => node.key === key) : undefined;
+  const nodeAt = (event: React.MouseEvent): SceneNode | undefined => {
+    const drawn = (event.target as Element).closest?.("[data-node]");
+    const key = drawn?.getAttribute("data-node");
+    const node = key ? scene.nodes.find((item) => item.key === key) : undefined;
+    if (node?.type !== "raster") return node;
+    // One image holds many points, so the pointer's place finds the one.
+    const matrix = (drawn as SVGGraphicsElement).getScreenCTM?.();
+    if (!matrix) return undefined;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+      matrix.inverse()
+    );
+    const item = rasterHit(node, at);
+    return item === undefined ? undefined : rasterItem(node, item);
   };
 
   // Viewing: a click on a repeat selects it everywhere; Alt-click traces.
@@ -592,6 +601,14 @@ export function CompositionChart({
               ? [
                   [glyph.point.xField, readoutNumber(glyph.point.x)],
                   [glyph.point.yField, readoutNumber(glyph.point.y)],
+                  ...(glyph.point.shade
+                    ? [
+                        [
+                          glyph.point.shade.field,
+                          readoutNumber(glyph.point.shade.value),
+                        ],
+                      ]
+                    : []),
                   ["Order", glyph.bin.label],
                 ]
               : [
@@ -634,7 +651,9 @@ export function CompositionChart({
         onPointerMove={(event) => {
           if (!editing && zoomer.movePan(event)) return;
           onPointerMove(event);
-          if (!editing) setHovered(nodeAt(event));
+          if (editing) return;
+          const node = nodeAt(event);
+          setHovered((last) => (last?.key === node?.key ? last : node));
         }}
         onPointerLeave={() => setHovered(undefined)}
         onPointerUp={() => {
