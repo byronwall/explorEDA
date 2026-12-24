@@ -8,6 +8,7 @@ import {
   describeEntry,
   groupTimeline,
   pushCheckpoint,
+  viewToShow,
 } from "./savedViewsHistory";
 import type {
   HistoryEntry,
@@ -190,6 +191,51 @@ describe("history change descriptions", () => {
     expect(described.headline).toMatch(/^Restored the version from /);
     expect(described.detail).toBe("Added “Revenue by region”");
     expect(described.more).toBe(0);
+  });
+});
+
+describe("the view an undo or redo opens", () => {
+  const picked = [
+    { type: "value" as const, field: "region", values: ["North"] },
+  ];
+  const sales = view("Sales", { charts: [chart()] });
+  const web = view("Web", { charts: [chart()] });
+  const filtered = view("Sales", { charts: [chart({ filters: picked })] });
+
+  it("opens the view the step changes, unless the active one changes too", () => {
+    expect(viewToShow([filtered, web], [sales, web], "Web")).toBe("Sales");
+    expect(viewToShow([sales, web], [filtered, web], "Web")).toBe("Sales");
+    expect(viewToShow([filtered, web], [sales, web], "Sales")).toBeUndefined();
+    // A view's first Rows search adds its Rows settings.
+    const bare = view("Sales", { charts: [chart()], rowsSettings: undefined });
+    const searched = view("Sales", {
+      charts: [chart()],
+      rowsSettings: {
+        columns: [],
+        sortDirection: "asc",
+        filters: [],
+        globalSearch: "A",
+      },
+    });
+    expect(viewToShow([searched, web], [bare, web], "Web")).toBe("Sales");
+    // A deleted view that comes back opens.
+    expect(viewToShow([web], [sales, web], "Web")).toBe("Sales");
+  });
+
+  it("stays for what shows on every view or on the tab strip", () => {
+    const calculations = [{ resultColumnName: "margin", expression: "a - b" }];
+    const shared = [sales, web].map((tab) => ({
+      ...tab,
+      settings: { ...tab.settings!, calculations },
+    }));
+    expect(viewToShow(shared, [sales, web], "Web")).toBeUndefined();
+    expect(viewToShow([sales, web], [web, sales], "Web")).toBeUndefined();
+    expect(viewToShow([sales, web], [web], "Web")).toBeUndefined();
+    const renamed = { ...sales, name: "Store" };
+    expect(viewToShow([sales, web], [renamed, web], "Web")).toBeUndefined();
+    // Settings that fill in when a view first opens are not a change.
+    const unopened = { id: "Sales", name: "Sales" };
+    expect(viewToShow([unopened, web], [sales, web], "Web")).toBeUndefined();
   });
 });
 

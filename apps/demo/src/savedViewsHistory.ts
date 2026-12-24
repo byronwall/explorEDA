@@ -131,6 +131,89 @@ export function classifyChange(
 }
 
 /**
+ * What one view holds apart from the definitions every view shares. Name,
+ * order, and filled-in defaults show on the tab strip or not at all.
+ */
+function ownContent({ settings, queryId, bindings, ...view }: SavedView) {
+  const {
+    charts = [],
+    workspaceFilters = [],
+    rowsSettings,
+    metadata: _metadata,
+    ...rest
+  } = settings ?? ({} as Partial<SavedDataStructure>);
+  const layout: Record<string, unknown> = { ...rest };
+  for (const key of SHARED_KEYS) {
+    delete layout[key];
+  }
+  return {
+    charts,
+    workspaceFilters,
+    layout,
+    queryId,
+    bindings,
+    inspection: view.inspection,
+    selectedRowKeys: view.selectedRowKeys,
+    rowsSettings,
+  };
+}
+
+function sharedContent({ settings }: SavedView) {
+  return SHARED_KEYS.map((key) => settings?.[key] ?? []);
+}
+
+/**
+ * The view to open so that a move from `from` to `to`, such as one Undo, shows
+ * on screen. That is the active view when the step changes it, else the first
+ * view it changes. Undefined keeps the active view.
+ */
+export function viewToShow(
+  from: SavedView[],
+  to: SavedView[],
+  activeTabId: string
+): string | undefined {
+  const before = new Map(from.map((tab) => [tab.id, tab]));
+  // A view gets its settings when it first opens, which is not a change.
+  const changed = (content: (tab: SavedView) => unknown) =>
+    to.filter((tab) => {
+      const old = before.get(tab.id);
+      return (
+        !old ||
+        Boolean(
+          old.settings && tab.settings && !same(content(old), content(tab))
+        )
+      );
+    });
+  let views = changed((tab) => {
+    const { rowsSettings, ...content } = ownContent(tab);
+    // A first Rows search or filter adds the settings that hold it.
+    const rows = [
+      rowsSettings?.filters ?? [],
+      rowsSettings?.globalSearch ?? "",
+    ];
+    return { ...content, rows };
+  });
+  // Rows settings fill in too, so only a view that had them can change them.
+  views = to.filter(
+    (tab) =>
+      views.includes(tab) ||
+      Boolean(
+        before.get(tab.id)?.settings?.rowsSettings &&
+          tab.settings?.rowsSettings &&
+          !same(
+            before.get(tab.id)!.settings!.rowsSettings,
+            tab.settings.rowsSettings
+          )
+      )
+  );
+  // A shared definition alone changes every view that reads it.
+  if (!views.length) {
+    views = changed(sharedContent);
+  }
+  return views.some((tab) => tab.id === activeTabId) ? undefined : views[0]?.id;
+}
+
+/**
  * Records `tabs` as the next checkpoint after the current one. A checkpoint
  * that matches the current one is skipped unless `label` forces it.
  */
@@ -141,8 +224,9 @@ export function pushCheckpoint(
   note?: Pick<HistoryEntry, "action" | "restoredFrom">,
   project = session.project
 ): SavedViewsSession {
-  if (JSON.stringify(project) !== JSON.stringify(session.project))
-    {label = "Shared";}
+  if (JSON.stringify(project) !== JSON.stringify(session.project)) {
+    label = "Shared";
+  }
   if (!label) {
     return { ...session, tabs };
   }
@@ -668,8 +752,9 @@ export function describeChanges(
       "sources",
       "parameters",
     ] as const) {
-      if (!same(beforeProject?.[key], afterProject?.[key]))
-        {changes.push({ kind: "shared", text: `Changed project ${key}` });}
+      if (!same(beforeProject?.[key], afterProject?.[key])) {
+        changes.push({ kind: "shared", text: `Changed project ${key}` });
+      }
     }
   }
   const previous = new Map(before.map((tab) => [tab.id, tab]));
@@ -698,26 +783,29 @@ export function describeChanges(
         view: tab.name,
       });
     }
-    if (old.queryId !== tab.queryId)
-      {changes.push({
+    if (old.queryId !== tab.queryId) {
+      changes.push({
         kind: "view",
         text: `Changed query for ${quote(tab.name)}`,
         before: old.queryId,
         after: tab.queryId,
         view: tab.name,
-      });}
-    if (!same(old.bindings, tab.bindings))
-      {changes.push({
+      });
+    }
+    if (!same(old.bindings, tab.bindings)) {
+      changes.push({
         kind: "view",
         text: `Changed query inputs for ${quote(tab.name)}`,
         view: tab.name,
-      });}
-    if (!same(old.inspection, tab.inspection))
-      {changes.push({
+      });
+    }
+    if (!same(old.inspection, tab.inspection)) {
+      changes.push({
         kind: "view",
         text: `Changed query selection for ${quote(tab.name)}`,
         view: tab.name,
-      });}
+      });
+    }
     // A view without settings has not been opened yet; it gains defaults
     // without a user edit.
     if (!old.settings || !tab.settings) {
@@ -778,8 +866,9 @@ export function describeChanges(
         old?.queryId !== tab.queryId ||
         !old.settings ||
         !tab.settings
-      )
-        {continue;}
+      ) {
+        continue;
+      }
       scopes.add(tab.queryId);
       changes.push(
         ...describeSharedChanges(old.settings, tab.settings).map((change) => ({

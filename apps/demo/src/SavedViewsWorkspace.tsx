@@ -23,6 +23,7 @@ import {
   pushCheckpoint,
   SHARED_KEYS,
   snapshot,
+  viewToShow,
 } from "./savedViewsHistory";
 import {
   addSourceFromRows,
@@ -57,6 +58,7 @@ import {
   stringifySavedAnalysis,
   type ExplorEdaHandle,
   type ExplorEdaSidePanel,
+  type ExplorEdaStateChange,
   type SavedDataStructure,
 } from "exploreda";
 import { Eye, FileCode, History, Redo2, Undo2 } from "lucide-react";
@@ -272,7 +274,10 @@ function WorkspaceInstance({
   data: DatumObject[];
   fieldTypes?: Record<string, DeclaredFieldType>;
   settings?: SavedDataStructure;
-  onStateChange: (settings: SavedDataStructure) => void;
+  onStateChange: (
+    settings: SavedDataStructure,
+    change: ExplorEdaStateChange
+  ) => void;
   workspaceRef: React.RefObject<ExplorEdaHandle | null>;
   sidePanels: ExplorEdaSidePanel[];
   readOnly: boolean;
@@ -765,11 +770,23 @@ export function SavedViewsWorkspace({
     });
   }, []);
 
-  const capture = (settings: SavedDataStructure) => {
+  /**
+   * Records what the workspace of view `viewId` reports. An edit still held
+   * when an Undo opens another view arrives after that view is active, and is
+   * dropped there instead of replacing its settings.
+   */
+  const capture = (
+    viewId: string,
+    settings: SavedDataStructure,
+    change?: ExplorEdaStateChange
+  ) => {
     if (showingPreview) {
       return;
     }
     setSession((current) => {
+      if (current.activeTabId !== viewId) {
+        return current;
+      }
       const shared = settings;
       const tabs = current.tabs.map((tab) => {
         if (tab.id === current.activeTabId) {
@@ -806,6 +823,15 @@ export function SavedViewsWorkspace({
           },
         };
       });
+      // Nobody edited: a chart filled in its own default, or the grid settled
+      // a layout. It joins the current step, so Redo stays.
+      if (change?.cause === "layout") {
+        const entryIndex = current.path[current.cursor];
+        const history = current.history.map((entry, index) =>
+          index === entryIndex ? { ...entry, tabs: snapshot(tabs) } : entry
+        );
+        return { ...current, tabs, history };
+      }
       return pushCheckpoint(current, tabs);
     });
   };
@@ -870,14 +896,17 @@ export function SavedViewsWorkspace({
     remount();
   };
 
-  const captureProject = (next: {
-    project: AnalysisProject;
-    view: AnalysisView;
-  }) => {
+  const captureProject = (
+    viewId: string,
+    next: { project: AnalysisProject; view: AnalysisView }
+  ) => {
     if (showingPreview) {
       return;
     }
     setSession((current) => {
+      if (current.activeTabId !== viewId) {
+        return current;
+      }
       const tabs = current.tabs.map((tab) =>
         tab.id === current.activeTabId
           ? { ...tab, ...next.view, id: tab.id, name: tab.name }
@@ -940,14 +969,24 @@ export function SavedViewsWorkspace({
       session,
       direction < 0 ? selectedHistoryIndex : entryIndex!
     ).headline;
+    // A step that belongs to another view opens it, so the change shows.
+    const shown = viewToShow(
+      session.history[selectedHistoryIndex]?.tabs ?? session.tabs,
+      entry.tabs,
+      session.activeTabId
+    );
     setSession((current) => {
       const tabs = snapshot(entry.tabs);
-      const activeTabId = tabs.some((tab) => tab.id === current.activeTabId)
-        ? current.activeTabId
+      const wanted = shown ?? current.activeTabId;
+      const activeTabId = tabs.some((tab) => tab.id === wanted)
+        ? wanted
         : tabs[0]!.id;
       return { ...current, tabs, project: entry.project, activeTabId, cursor };
     });
-    setAnnouncement(`${direction < 0 ? "Undid" : "Redid"}: ${step}`);
+    const where = entry.tabs.find((tab) => tab.id === shown)?.name;
+    setAnnouncement(
+      `${direction < 0 ? "Undid" : "Redid"}: ${step}${where ? ` in ${where}` : ""}`
+    );
     // The remount replaces the panel; keep keyboard focus in the timeline.
     if (
       document
@@ -1315,8 +1354,8 @@ export function SavedViewsWorkspace({
             views={projectViews}
             onAddSource={requestSource}
             schemaFocus={schemaFocus}
-            onProjectChange={captureProject}
-            onStateChange={capture}
+            onProjectChange={(next) => captureProject(view.id, next)}
+            onStateChange={(next, change) => capture(view.id, next, change)}
             onOpenView={openProjectView}
             queryPresets={queryPresets}
             sidePanels={sidePanels}
@@ -1342,7 +1381,7 @@ export function SavedViewsWorkspace({
             data={sourceRows}
             fieldTypes={session.fieldTypes}
             settings={settingsForDisplay}
-            onStateChange={capture}
+            onStateChange={(next, change) => capture(view.id, next, change)}
             workspaceRef={workspaceRef}
             sidePanels={sidePanels}
             readOnly={showingPreview}
