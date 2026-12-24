@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useDisplayColorScale } from "@/hooks/useDisplayColorScales";
 import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import { Button } from "@/components/ui/button";
@@ -775,6 +776,15 @@ export function ParallelCoordinates({
                           data-on-line={onLine || undefined}
                           transform={`translate(${axis.index === plan.axes.length - 1 ? -pill - 6 : 6},${category.center})`}
                           onPointerEnter={() => setHovered(null)}
+                          onContextMenu={(event) =>
+                            offerMark(event, [
+                              {
+                                type: "value",
+                                field: axis.field,
+                                values: [category.value],
+                              },
+                            ])
+                          }
                           onClick={() =>
                             updateChart(settings.id, {
                               filters: pickMark(settings.filters, [

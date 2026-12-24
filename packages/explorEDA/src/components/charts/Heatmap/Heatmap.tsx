@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { isClearClick } from "../emptyPlotClick";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
@@ -461,6 +462,10 @@ export function Heatmap({
                     }}
                     onBlur={() =>
                       setHovered((id) => (id === cell.id ? null : id))
+                    }
+                    onContextMenu={(event) =>
+                      cell.state !== "empty" &&
+                      offerMark(event, cellPick(settings, cell))
                     }
                     onClick={(event) => {
                       if (event.altKey) {

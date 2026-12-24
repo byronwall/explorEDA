@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useId, useMemo, useRef, useState } from "react";
 import { ImageDown, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -281,6 +282,12 @@ export function RegionMap({
                   setActiveId(region.id);
                 }}
                 onPointerLeave={() => setActiveId(undefined)}
+                onContextMenu={(event) =>
+                  !onSettingsChange &&
+                  region.rowCount &&
+                  region.key !== undefined &&
+                  offerMark(event, regionPick(settings, region, facetIds))
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   if (suppressClick.current) return;

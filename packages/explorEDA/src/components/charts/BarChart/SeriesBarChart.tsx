@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
@@ -318,6 +319,7 @@ export function SeriesBarChart({
                   setActiveId(undefined);
               }}
               onFocus={() => setActiveId(bar.id)}
+              onContextMenu={(event) => offerMark(event, bar.selection ?? [])}
               onClick={(event) => {
                 event.stopPropagation();
                 if (event.altKey) inspect(bar.id);

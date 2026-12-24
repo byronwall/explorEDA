@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { isClearClick } from "../emptyPlotClick";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { categoryEqual, categoryKey } from "@/lib/categories";
@@ -291,6 +292,11 @@ export function PivotTable({
       className="eda-pivot-filter"
       aria-label={`Filter ${header.field} by ${header.label}`}
       aria-pressed={isValueFiltered(header.field, header.value)}
+      onContextMenu={(event) =>
+        offerMark(event, [
+          { type: "value", field: header.field, values: [header.value] },
+        ])
+      }
       onClick={() => handleFilterClick(header.field, header.value)}
     >
       <span>

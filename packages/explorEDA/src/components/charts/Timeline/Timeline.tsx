@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useId, useMemo, useRef, useState } from "react";
 import { scaleUtc } from "d3-scale";
@@ -488,6 +489,13 @@ export function Timeline({
                 onPointerEnter={() => setHovered(item.id)}
                 onPointerLeave={() =>
                   setHovered((id) => (id === item.id ? null : id))
+                }
+                onContextMenu={(event) =>
+                  offerMark(
+                    event,
+                    [{ type: "value", field: "__ID", values: [item.id] }],
+                    { fields: ["__ID", field] }
+                  )
                 }
                 onClick={(event) => {
                   event.stopPropagation();

@@ -101,7 +101,6 @@ const api = (): QuickActionApi => ({
   editMark: vi.fn(),
   editScale: vi.fn(),
   trace: vi.fn(),
-  filterRepeat: vi.fn(),
   clearFilters: vi.fn(),
   remove: vi.fn(),
 });
@@ -116,6 +115,9 @@ describe("quickActions", () => {
       mode: "view",
       node: path,
       hasFilters: false,
+      valueActions: [
+        { id: "only", label: "Only rows with this value", run: vi.fn() },
+      ],
     });
     expect(actions.map((action) => action.id)).toEqual([
       "mark:mark-1",
@@ -124,7 +126,7 @@ describe("quickActions", () => {
       "unit:unit-1",
       "repeat:unit-1:Ada",
       `trace:path:${path.key}`,
-      "filter:Ada",
+      "only",
     ]);
     expect(actions[0]!.label).toBe("Edit mark: Growth");
     expect(actions[0]!.detail).toBe(
@@ -137,8 +139,6 @@ describe("quickActions", () => {
     expect(calls.editScale).toHaveBeenCalledWith("n-2");
     actions[4]!.run(calls);
     expect(calls.edit).toHaveBeenCalledWith("unit-1", "Ada");
-    actions[6]!.run(calls);
-    expect(calls.filterRepeat).toHaveBeenCalledWith("Country", "Ada");
   });
 
   it("offers removal only while editing, and clearing only with filters", () => {

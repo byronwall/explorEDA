@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { GUIDE_DESCRIPTION } from "../Axis/axisPlan";
 import {
   SMALL_SAMPLE,
@@ -210,15 +211,16 @@ export function RowChart({
   const filterValues = valueFilter?.values ?? [];
 
   /** A row stands for its category, and Other for every category it folds. */
+  const markOf = (members: readonly RowCategory[]): Filter[] => [
+    {
+      type: "value",
+      field: settings.field,
+      values: members.map((item) => item.value),
+    },
+  ];
   const pick = (members: readonly RowCategory[]) =>
     updateChart(settings.id, {
-      filters: pickMark(settings.filters, [
-        {
-          type: "value",
-          field: settings.field,
-          values: members.map((item) => item.value),
-        },
-      ]),
+      filters: pickMark(settings.filters, markOf(members)),
     });
 
   // Chart dimensions
@@ -1010,6 +1012,7 @@ export function RowChart({
                     opacity:
                       valueFilter && !isFiltered ? 0.3 : small(n) ? 0.4 : 1,
                   }}
+                  onContextMenu={(event) => offerMark(event, markOf(members))}
                   onClick={(event) => {
                     if (event.altKey) inspect(key);
                     else pick(members);

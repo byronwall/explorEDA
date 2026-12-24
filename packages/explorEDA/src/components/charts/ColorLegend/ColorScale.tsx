@@ -15,6 +15,8 @@ interface ColorScaleProps {
   selected: datum[];
   /** Absent where a click selects nothing: the legend is then plain text. */
   onToggle?: (value: datum) => void;
+  /** The right-click of a value that `onToggle` picks. */
+  onOffer?: (event: React.MouseEvent, value: datum) => void;
   onTrace?: (value?: datum) => void;
   traceId?: string;
   formatValue?: (value: datum) => string;
@@ -34,6 +36,7 @@ export function ColorScale({
   selected,
   categories,
   onToggle,
+  onOffer,
   onTrace,
   traceId,
   formatValue = categoryLabel,
@@ -155,6 +158,7 @@ export function ColorScale({
               onTrace && traceId === categoryKey(value)
             )}
             data-dimmed={dimmed}
+            onContextMenu={(event) => onOffer?.(event, value)}
             onClick={(event) => {
               if (event.altKey && onTrace) onTrace(value);
               else onToggle(value);

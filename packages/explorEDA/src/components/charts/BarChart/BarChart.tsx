@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
 import { useAxisTypography } from "../chartTypography";
@@ -412,9 +413,9 @@ function SingleBarChart({
 
   // An engineering histogram selects a bin's exact interval, or a tail's
   // strict range. Either replaces any other selection on the measurement.
-  const selectBin = (bar: BarMark, mode: PickMode) => {
+  const binMark = (bar: BarMark) => {
     const bin = bar.bin;
-    if (!bin) return;
+    if (!bin) return undefined;
     const range = plan.histogram
       ? binSelection({ key: bar.tail ?? 0, ...bin })
       : binRangeFilter(
@@ -422,14 +423,18 @@ function SingleBarChart({
           { min: bin.start, max: bin.end },
           plan.wholeNumberBins
         );
-    const mark = { type: "range" as const, field: settings.field, ...range };
+    return { type: "range" as const, field: settings.field, ...range };
+  };
+  const selectBin = (bar: BarMark, mode: PickMode) => {
+    const mark = binMark(bar);
+    if (!mark) return;
     // A saved range can miss its bar's edges by a rounding error.
     const filters = plan.histogram
       ? settings.filters
       : settings.filters.map((filter) =>
           filter.type === "range" &&
           filter.field === settings.field &&
-          sameRange(filter, range, plan.binEdges)
+          sameRange(filter, mark, plan.binEdges)
             ? mark
             : filter
         );
@@ -773,6 +778,18 @@ function SingleBarChart({
                     event.preventDefault();
                     selectBin(bar, pickMode(event));
                   }
+                }}
+                onContextMenu={(event) => {
+                  const mark = selectable
+                    ? {
+                        type: "value" as const,
+                        field: selectField,
+                        values: [bar.groupValue],
+                      }
+                    : plan.mode === "bin"
+                      ? binMark(bar)
+                      : undefined;
+                  if (mark) offerMark(event, [mark]);
                 }}
                 onClick={(event) => {
                   if (event.altKey) {

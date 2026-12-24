@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { ClipboardCopy, Download, ImageDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   useChartImageActions,
@@ -95,8 +96,11 @@ export function ChartImageContextMenu({
   chartTitle,
   at,
   onClose,
+  children,
   ...actions
 }: ChartImageActions & {
+  /** Items for the mark under the pointer, above the image items. */
+  children?: ReactNode;
   chartTitle: string;
   at: { x: number; y: number };
   onClose: () => void;
@@ -124,6 +128,8 @@ export function ChartImageContextMenu({
         aria-label={`Actions for ${chartTitle}`}
         className="w-56"
       >
+        {children}
+        {children && <DropdownMenuSeparator />}
         <ChartImageMenuItems {...actions} />
       </DropdownMenuContent>
     </DropdownMenu>,

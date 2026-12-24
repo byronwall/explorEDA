@@ -1,3 +1,4 @@
+import { offerMark } from "../MarkMenu";
 import { pickMark, pickMode, type PickMode } from "@/lib/pick";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { keyboardFocused } from "../keyboardFocus";
@@ -395,6 +396,12 @@ export function TimeSeriesChart({
                       setActiveId(undefined);
                   }}
                   onFocus={() => setActiveId(point.id)}
+                  onContextMenu={(event) =>
+                    offerMark(
+                      event,
+                      timePointPick(settings, point, plan.facetFilters)
+                    )
+                  }
                   onClick={(event) => {
                     event.stopPropagation();
                     if (event.altKey) inspect(point);

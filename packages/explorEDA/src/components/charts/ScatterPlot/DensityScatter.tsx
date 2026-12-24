@@ -1,3 +1,5 @@
+import type { Filter } from "@/types/FilterTypes";
+import { offerMark } from "../MarkMenu";
 import { pickMode, pickRows, type PickMode } from "@/lib/pick";
 import { useAxisTypography } from "../chartTypography";
 import { useId, useMemo, useRef, useState } from "react";
@@ -242,6 +244,14 @@ export function DensityScatter({
               onPointerEnter={() => setActiveId(bin.id)}
               onPointerLeave={() => setActiveId(undefined)}
               onFocus={() => setActiveId(bin.id)}
+              onContextMenu={(event) => {
+                const mark: Filter[] = [
+                  { type: "value", field: "__ID", values: bin.sourceIds },
+                ];
+                offerMark(event, mark, {
+                  only: () => updateChart(settings.id, { filters: mark }),
+                });
+              }}
               onClick={(event) => {
                 event.stopPropagation();
                 if (event.altKey) inspect(bin);

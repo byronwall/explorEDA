@@ -18,7 +18,6 @@ export interface QuickActionApi {
   /** Opens this scale's settings. */
   editScale: (scaleId: string) => void;
   trace: (id: string) => void;
-  filterRepeat: (field: string, key: string) => void;
   clearFilters: () => void;
   remove: (elementId: string) => void;
 }
@@ -39,6 +38,8 @@ export interface QuickActionContext {
   node?: SceneNode;
   /** Whether this composition filters the workspace by a repeat now. */
   hasFilters: boolean;
+  /** Copy, keep, or exclude the repeat's value; listed in view mode. */
+  valueActions?: QuickAction[];
 }
 
 /** The element a drawn node belongs to. */
@@ -158,11 +159,7 @@ export function quickActions(context: QuickActionContext): QuickAction[] {
       run: (api) => api.trace(traceId),
     });
   if (mode === "view" && unit?.repeat.field && repeatLabel)
-    actions.push({
-      id: `filter:${instanceKey}`,
-      label: `Filter the workspace: ${repeatLabel}`,
-      run: (api) => api.filterRepeat(unit.repeat.field!, instanceKey!),
-    });
+    actions.push(...(context.valueActions ?? []));
   if (mode === "view" && hasFilters)
     actions.push({
       id: "clear-filters",
