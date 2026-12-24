@@ -47,10 +47,12 @@ import {
   kindLabels,
   loadDailyEntry,
   publishedEntries,
+  remakeEntries,
   todayKey,
   type DailyEntry,
 } from "./corpus";
 import { DailyCard } from "./DailyCard";
+import { OriginalCredit } from "./RemakesPage";
 import { useDailyCatalog } from "./useDailyCatalog";
 import { DailyMeta } from "./DailyMeta";
 import { ExploreAside } from "./ExploreAside";
@@ -592,6 +594,7 @@ function WorkspaceContent({
       />
     </section>
   );
+  const remake = Boolean(entry.original);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const host = ref.current!;
@@ -638,6 +641,22 @@ function WorkspaceContent({
     }),
     [settings, loaded.findings, heights, picked]
   );
+  const brief = (
+    <div className="daily-brief mx-auto max-w-6xl px-4 sm:px-6">
+      <Findings
+        loaded={loaded}
+        shown={shown}
+        onShow={(index) => {
+          const next = index === shown ? -1 : index;
+          setPicked({ index: next });
+          // A restore from saved settings doesn't report back, so mark
+          // the filter here.
+          setFiltered(next < 0 ? "" : rowsKey(loaded.findings[next]!.ids));
+        }}
+      />
+      {wide && notes}
+    </div>
+  );
   return (
     <>
       <ViewBar
@@ -674,20 +693,7 @@ function WorkspaceContent({
           />
         </section>
       ) : (
-        <div className="daily-brief mx-auto max-w-6xl px-4 sm:px-6">
-          <Findings
-            loaded={loaded}
-            shown={shown}
-            onShow={(index) => {
-              const next = index === shown ? -1 : index;
-              setPicked({ index: next });
-              // A restore from saved settings doesn't report back, so mark
-              // the filter here.
-              setFiltered(next < 0 ? "" : rowsKey(loaded.findings[next]!.ids));
-            }}
-          />
-          {wide && notes}
-        </div>
+        !remake && brief
       )}
       <div className="daily-artboard-scroll mx-auto max-w-[1440px] px-4 sm:px-6">
         <div
@@ -720,6 +726,8 @@ function WorkspaceContent({
           )}
         </div>
       </div>
+      {/* A remake is its picture, so its findings and notes follow it. */}
+      {remake && !source && <div className="mt-8">{brief}</div>}
       {!wide && !source && notes && (
         <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6">{notes}</div>
       )}
@@ -730,11 +738,14 @@ function WorkspaceContent({
 function DayLink({
   entry,
   direction,
+  remake,
 }: {
   entry?: DailyEntry;
   direction: "older" | "newer";
+  remake: boolean;
 }) {
-  const label = direction === "older" ? "Previous day" : "Next day";
+  const label =
+    (direction === "older" ? "Previous" : "Next") + (remake ? "" : " day");
   if (!entry)
     return (
       <span className="inline-flex items-center gap-1 text-muted-foreground/50">
@@ -862,7 +873,11 @@ export default function DailyEntryPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [slug]);
-  const published = data ? publishedEntries(data.entries) : [];
+  // A remake's neighbors are the other remakes; a daily piece's, its days.
+  const remake = Boolean(entry?.original);
+  const published = data
+    ? (remake ? remakeEntries : publishedEntries)(data.entries)
+    : [];
   const index = entry
     ? published.findIndex((item) => item.id === entry.id)
     : -1;
@@ -893,10 +908,12 @@ export default function DailyEntryPage() {
         </Link>
       </div>
     );
-  const related = entry.related
-    .map((id) => published.find((item) => item.id === id))
-    .filter((item): item is DailyEntry => Boolean(item))
-    .slice(0, 4);
+  const related = remake
+    ? published.filter((item) => item.id !== entry.id).slice(0, 4)
+    : entry.related
+        .map((id) => published.find((item) => item.id === id))
+        .filter((item): item is DailyEntry => Boolean(item))
+        .slice(0, 4);
   const source = data.datasets.find((dataset) => dataset.id === entry.family);
   const tables = data.tables[entry.family] ?? [];
   const scheduled = entry.published > todayKey();
@@ -905,30 +922,40 @@ export default function DailyEntryPage() {
     <div className="daily-page pb-16">
       <DailyMeta heading={entry.title} description={entry.summary} />
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SiteNav current="daily" />
+        <SiteNav current={remake ? "remakes" : "daily"} />
         <header className="pb-6 pt-8">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
             <p className="text-muted-foreground">
               <Link
-                to="/daily"
+                to={remake ? "/remakes" : "/daily"}
                 className="text-site-accent transition-colors duration-150 hover:text-foreground"
               >
-                Daily data viz
-              </Link>{" "}
-              /{" "}
-              <time dateTime={entry.published}>
-                {formatDay(entry.published, true)}
-              </time>
-              {scheduled && " · scheduled, not yet listed"}
+                {remake ? "Remakes" : "Daily data viz"}
+              </Link>
+              {!remake && (
+                <>
+                  {" / "}
+                  <time dateTime={entry.published}>
+                    {formatDay(entry.published, true)}
+                  </time>
+                </>
+              )}
+              {!remake && scheduled && " · scheduled, not yet listed"}
             </p>
-            <nav aria-label="Days" className="flex gap-5">
-              <DayLink entry={older} direction="older" />
-              <DayLink entry={newer} direction="newer" />
+            <nav
+              aria-label={remake ? "Remakes" : "Days"}
+              className="flex gap-5"
+            >
+              <DayLink entry={older} direction="older" remake={remake} />
+              <DayLink entry={newer} direction="newer" remake={remake} />
             </nav>
           </div>
           <h1 className="mt-4 max-w-4xl text-3xl font-bold leading-tight tracking-tight text-site-ink text-balance sm:text-4xl">
             {entry.title}
           </h1>
+          {entry.original && (
+            <OriginalCredit original={entry.original} className="mt-3" />
+          )}
           <p className="mt-3 max-w-3xl text-lg leading-relaxed text-muted-foreground">
             {entry.summary}
           </p>
@@ -1032,7 +1059,7 @@ export default function DailyEntryPage() {
                 id="related-heading"
                 className="text-lg font-semibold text-site-ink"
               >
-                More on this data
+                {remake ? "More remakes" : "More on this data"}
               </h2>
               <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
                 {related.map((item) => (
@@ -1042,11 +1069,11 @@ export default function DailyEntryPage() {
             </section>
           )}
           <nav
-            aria-label="Days"
+            aria-label={remake ? "Remakes" : "Days"}
             className="flex justify-between gap-6 border-t border-border pt-6 text-sm"
           >
-            <DayLink entry={older} direction="older" />
-            <DayLink entry={newer} direction="newer" />
+            <DayLink entry={older} direction="older" remake={remake} />
+            <DayLink entry={newer} direction="newer" remake={remake} />
           </nav>
         </footer>
       </main>

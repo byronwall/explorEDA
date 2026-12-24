@@ -1,0 +1,28 @@
+eda query=stars
+dashboard "Nearby stars by color and brightness"
+grid columns=12 rowHeight=76
+composition @cp-gaia-star-colors width=720 height=1080 font=condensed at=0,0,12,15 {
+  scale numeric stars.color name=Colour min=-0.75 max=5 nice=false
+  scale numeric stars.magnitude name=Magnitude min=-4.4 max=16.4 nice=false reverse=true
+  scale value Stars transform=log colors=#000000,#2a0610,#7a1024,#a81522,#e02a1c,#f56a25,#fcb14b,#fff3a8,#fffde8 stops=0,0.12,0.25,0.42,0.6,0.75,0.87,0.96,1
+  title "→ GAIA’S HERTZSPRUNG–RUSSELL DIAGRAM" at=36,56 width=660 fontSize=29 color=#000000
+  unit Diagram at=124,210 size=465x758 outline=#1f2328 {
+    label show=false
+    axis Colour side=bottom step=1 tick=8 fontSize=17 color=#000000
+    axis Magnitude side=left values=0,5,10,15 tick=8 fontSize=17 color=#000000 title="Gaia G absolute magnitude"
+    axis Colour @temperature side=top values=-0.059,0.438,1.141,1.727,3.518 labels=10000,7000,5000,4000,3000 tick=8 fontSize=17 color=#000000
+    axis Colour @type-edges side=top values=-0.037,0.377,0.784,0.983,1.84,4.86 labels="","","","","","" tick=8 offset=-8 color=#1f3a93
+    axis Colour @types side=top values=-0.38,0.17,0.58,0.884,1.41,2.6 labels=B,A,F,G,K,M offset=-29 fontSize=17 color=#1f3a93
+    axis Magnitude @luminosity side=right values=0.292,2.19,4.669,7.57,10.768,14.283 labels=100,10,1,0.1,0.01,0.001 tick=8 fontSize=17 color=#000000 title="Luminosity (Sun = 1)"
+    point Stars x=Colour y=Magnitude shape=cell radius=1 valueField=stars.stars valueScale=Stars raster=true
+  }
+  note "Surface temperature (K)" at=500,178 leader=false fontWeight=400 fontSize=17 color=#000000
+  note "Stellar type" at=500,221 leader=false fontWeight=400 fontSize=17 color=#1f3a93
+  note "Giant branch" at=322,377 leader=false fontSize=17 fontWeight=700 color=#000000
+  note "Main sequence" at=374,599 leader=false fontSize=17 fontWeight=700 color=#000000
+  note "White dwarfs" at=263,841 leader=false fontSize=17 fontWeight=700 color=#000000
+  note "⟵ bluer" at=122,1018 leader=false fontWeight=400 fontSize=16 color=#1f3a93
+  note "Gaia BP–RP colour" at=356,1018 leader=false fontWeight=400 fontSize=17 color=#000000 align=middle
+  note "redder ⟶" at=590,1018 leader=false fontWeight=400 fontSize=16 color=#c8281e align=end
+  footnote "4.3 million stars within 330 parsecs. Data: ESA/Gaia/DPAC, Gaia DR2. After ESA, 2018." at=122,1052 width=560 fontSize=12
+}

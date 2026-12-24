@@ -9,7 +9,11 @@ const navLinkClass =
   "whitespace-nowrap rounded-md px-2 py-1.5 md:px-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:font-medium aria-[current=page]:text-foreground";
 
 /** The site's top bar: logo, then docs, examples, the daily collection, and code. */
-export function SiteNav({ current }: { current?: "examples" | "daily" }) {
+export function SiteNav({
+  current,
+}: {
+  current?: "examples" | "daily" | "remakes";
+}) {
   // The docs' theme choice holds across the whole site.
   const { theme, toggle } = useDocsTheme();
   return (
@@ -46,6 +50,13 @@ export function SiteNav({ current }: { current?: "examples" | "daily" }) {
           aria-current={current === "daily" ? "page" : undefined}
         >
           Daily
+        </Link>
+        <Link
+          className={`${navLinkClass} hidden sm:block`}
+          to="/remakes"
+          aria-current={current === "remakes" ? "page" : undefined}
+        >
+          Remakes
         </Link>
         <Link
           className={`${navLinkClass} hidden sm:block`}

@@ -1,0 +1,39 @@
+project @mbta
+
+source @train_stops path=data/train-stops.csv {
+  field trip string
+  field line string
+  field branch string
+  field direction string
+  field station string
+  field stop_order number
+  field hours number
+  field time date
+  field position number
+}
+
+source @stations path=data/stations.csv {
+  field line string
+  field branch string
+  field station string
+  field order number
+  field km number
+  field lat number
+  field lon number
+  field position number
+}
+
+source @track path=data/track.csv {
+  field run string
+  field order number
+  field line string
+  field station string
+  field lat number
+  field lon number
+}
+
+query @train_stops "Train stops, stations and track" glyph=◆ {
+  source train_stops
+  append stations keep-fields
+  append track keep-fields
+}

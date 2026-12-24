@@ -1,0 +1,39 @@
+eda query=storms
+dashboard "Every hurricane since 1851"
+grid columns=12 rowHeight=76
+composition @cp-hurricanes-since-1851 width=1600 height=1006 background=#050607 font=sans at=0,0,12,10 {
+  scale numeric fixes.lon name=Longitude min=-180 max=180 nice=false
+  scale numeric fixes.lat name=Latitude min=-90 max=38.4 nice=false
+  scale numeric fixes.season name=Season min=1850 max=2026 nice=false
+  scale numeric seasons.hurricane_fixes name="Hurricane fixes" min=0 max=1130 nice=false
+  scale numeric seasons.storm_fixes name="Storm fixes" min=0 max=3400 nice=false reverse=true
+  scale value "Hurricane category" colors=#173a94,#1a7fae,#19b3b8,#1fdcb4,#2df083,#58ff3c breaks=64,83,96,113,137
+  unit World at=-228,0 size=1828x1200 {
+    projection stereographic rotate=150,90 graticule=15 graticuleColor=#23272b
+    label show=false
+    path Land x=Longitude y=Latitude orderField=fixes.order seriesField=land.ring close=true fill=#1a1c1d stroke=#2f5a5a strokeWidth=0.75 where=source:land
+    point Fixes x=Longitude y=Latitude radius=0.9 glow=2.6 fill=#0c1f4d valueField=fixes.wind valueScale="Hurricane category" opacity=0.42 raster=true blend=add where=source:fixes
+  }
+  rule Equator at=0,0 unit=World axis=y value=0 color=#a5832c
+  title "HURRICANES" at=34,34 width=500 fontSize=58 color=#a9bcc4
+  subtitle "& tropical storms: where they went and how strong, since 1851" at=36,102 width=560 fontSize=16 fontWeight=700 color=#25d3cf
+  legend Category at=1330,48 unit=World mark=Fixes scale="Hurricane category" width=240 fontSize=13 color=#c7d3d8 labels="Storm",1,2,3,4,5
+  subtitle "How strong each season was, by share of storm positions" at=900,786 width=640 fontSize=13 fontWeight=700 color=#c7d3d8
+  unit Strength at=900,810 size=2.63x22 axis=false where=source:strength {
+    repeat fixes.season arrangement=columns columns=200 gap=1 order=label limit=200
+    label show=false
+    stack Categories categoryField=strength.category aggregation=sum measureField=strength.fixes order=label colors=#173a94,#1a7fae,#19b3b8,#1fdcb4,#2df083,#58ff3c labelMinHeight=999 inset=0
+  }
+  subtitle "How many positions were recorded: hurricanes above, weaker storms below" at=900,848 width=640 fontSize=13 fontWeight=700 color=#c7d3d8
+  unit Hurricanes at=900,868 size=640x26 axis=false {
+    label show=false
+    point Count x=Season y="Hurricane fixes" radius=0 drop=bottom dropWidth=2.8 fill=#eef4f6 where=source:seasons
+  }
+  unit Storms at=900,895 size=640x78 axis=false {
+    label show=false
+    axis Season side=bottom values=1851,1900,1950,2000,2025 labels=1851,1900,1950,2000,2025 fontSize=12 color=#8fa3ab
+    point Count x=Season y="Storm fixes" radius=0 drop=top dropWidth=2.8 fill=#8fa3ab where=source:seasons
+  }
+  footnote "Data: NOAA IBTrACS v04r01, Natural Earth. The dimmest dots have no recorded wind." at=36,944 width=560 fontSize=12 color=#8fa3ab
+  footnote "After John Nelson, 2012." at=36,962 width=560 fontSize=12 color=#8fa3ab
+}
