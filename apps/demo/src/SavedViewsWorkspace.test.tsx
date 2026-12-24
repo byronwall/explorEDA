@@ -571,9 +571,12 @@ describe("saved view session and history", () => {
     const late = report();
     fireEvent.click(screen.getByRole("button", { name: "New view" }));
     act(() => late(withChart, { cause: "edit" }));
-    expect(chartCount()).toBe("0");
+    // Each view reads its saved settings again when it opens.
     fireEvent.click(screen.getByRole("tab", { name: "Sales" }));
     expect(chartCount()).toBe("0");
+    fireEvent.click(screen.getByRole("tab", { name: "New view" }));
+    expect(chartCount()).toBe("0");
+    fireEvent.click(screen.getByRole("tab", { name: "Sales" }));
 
     // A default that a chart fills in after Undo leaves Redo.
     fireEvent.click(screen.getByRole("button", { name: "Emit filter" }));
