@@ -273,13 +273,15 @@ export function Waterfall({
       return;
     }
     // A total selects its state's rows, or every row for a state without
-    // conditions. Two text conditions can't join, so there it replaces.
+    // conditions. A text condition can't join, so there it replaces.
     const filters = states[bar.kind === "start" ? 0 : 1]?.filters ?? [];
     updateChart(settings.id, {
       filters:
         mode === "add" &&
         filters.length &&
-        filters.every((filter) => filter.type !== "text")
+        ![...settings.filters, ...filters].some(
+          (filter) => filter.type === "text"
+        )
           ? pickMark(settings.filters, filters, mode, [
               ...settings.filters.map((filter) => filter.field),
               ...filters.map((filter) => filter.field),
