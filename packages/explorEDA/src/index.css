@@ -1141,14 +1141,17 @@
 .eda-panel svg .chart-mark.eda-bar:hover {
   filter: none;
 }
-.eda-heat-label {
+.eda-heat-label,
+.eda-axis-name {
   cursor: pointer;
 }
 .eda-heat-label:hover,
-.eda-heat-label[data-selected="true"] {
+.eda-heat-label[data-selected="true"],
+.eda-axis-name:hover .eda-axis-text {
   fill: var(--foreground);
 }
-.eda-heat-label[data-selected="true"] {
+.eda-heat-label[data-selected="true"],
+.eda-axis-name[data-selected="true"] {
   font-weight: 600;
 }
 /* Parallel coordinates: category values on an axis select like a label. */

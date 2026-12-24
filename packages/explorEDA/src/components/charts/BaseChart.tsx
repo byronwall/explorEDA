@@ -9,7 +9,7 @@ import {
   type AxisHiddenEnds,
   type ChartAxesPlan,
 } from "./Axis/axisPlan";
-import { PlannedAxes, PlannedGrid } from "./Axis/AxisLayer";
+import { PlannedAxes, PlannedGrid, type AxisNames } from "./Axis/AxisLayer";
 import { useBrush } from "@/hooks/useBrush";
 import { cn } from "@/lib/utils";
 import { ChartSettings } from "@/types/ChartTypes";
@@ -58,6 +58,8 @@ interface BaseChartProps {
    */
   onClearPlot?: () => void;
   activeGuideId?: string | null;
+  /** Makes the names on a band axis act as their marks. */
+  names?: AxisNames;
   /** Bottom margin kept below the X axis title, such as for a summary row. */
   footer?: number;
   /** Marks past each end of a bounded axis, which that axis marks. */
@@ -95,6 +97,7 @@ export function BaseChart({
   onSelectPlot,
   onClearPlot,
   activeGuideId,
+  names,
   footer = 0,
   hidden,
 }: BaseChartProps) {
@@ -433,6 +436,7 @@ export function BaseChart({
           plan={axes}
           interactive={interactive}
           activeId={activeGuideId}
+          names={names}
         />
         {overlay}
       </g>

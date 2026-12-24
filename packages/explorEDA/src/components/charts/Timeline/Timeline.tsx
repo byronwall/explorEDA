@@ -114,6 +114,10 @@ export function Timeline({
     (filter): filter is ValueFilter =>
       filter.type === "value" && filter.field === "__ID"
   );
+  const laneFilter = settings.filters.find(
+    (filter): filter is ValueFilter =>
+      filter.type === "value" && filter.field === field
+  );
   const laneLabel = getFieldLabel(field);
 
   const source = useMemo((): TraceSource => {
@@ -250,17 +254,31 @@ export function Timeline({
   const ticks = x.ticks(Math.max(2, Math.floor(innerWidth / 90)));
   const tickFormat = x.tickFormat();
   const selectedIds = new Set(idFilter?.values ?? []);
+  const pickedLanes = new Set(laneFilter?.values.map(categoryKey));
   const isSelected = (item: TimelineInterval) =>
     (!window ||
       overlapsWindow(item.start, item.open ? undefined : item.end, window)) &&
-    (!idFilter || selectedIds.has(item.id));
-  const hasSelection = Boolean(window || idFilter);
+    (!idFilter || selectedIds.has(item.id)) &&
+    (!laneFilter || pickedLanes.has(item.laneKey));
+  const hasSelection = Boolean(window || idFilter || laneFilter);
   const select = (item: TimelineInterval, mode: PickMode) =>
     updateChart(settings.id, {
       filters: pickMark(
         settings.filters,
         [{ type: "value", field: "__ID", values: [item.id] }],
-        mode
+        mode,
+        ["__ID", field]
+      ),
+    });
+  // A lane's name is one value, so another name joins it. Bars and lanes are
+  // two kinds of pick, so one replaces the other.
+  const selectLane = (value: datum) =>
+    updateChart(settings.id, {
+      filters: pickMark(
+        settings.filters,
+        [{ type: "value", field, values: [categoryValue(value)] }],
+        "add",
+        ["__ID", field]
       ),
     });
 
@@ -395,8 +413,15 @@ export function Timeline({
                   y={margin.top + index * laneHeight + laneHeight / 2}
                   textAnchor="end"
                   dominantBaseline="central"
-                  className="fill-foreground"
+                  className="eda-axis-name fill-foreground"
+                  data-field={field}
+                  data-selected={pickedLanes.has(lane.key)}
+                  pointerEvents="auto"
                   fontSize={Math.min(11, laneHeight - 1)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (!event.altKey) selectLane(lane.value);
+                  }}
                 >
                   {lane.label.length * CHAR > labelWidth
                     ? `${lane.label.slice(0, Math.max(2, Math.floor(labelWidth / CHAR) - 1))}…`

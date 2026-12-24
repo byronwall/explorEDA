@@ -332,6 +332,7 @@ export function Heatmap({
               <text
                 key={row.key}
                 className="eda-heat-label"
+                data-field={settings.field}
                 data-selected={
                   plan.selectedKeys.rows?.has(row.key) &&
                   !plan.selectedKeys.columns
@@ -340,7 +341,9 @@ export function Heatmap({
                 y={row.position + plan.cellHeight / 2}
                 textAnchor="end"
                 dominantBaseline="middle"
-                onClick={(event) => selectAxis("row", row, pickMode(event))}
+                onClick={(event) => {
+                  if (!event.altKey) selectAxis("row", row, pickMode(event));
+                }}
               >
                 {truncate(row.label, plan.margin.left - 12)}
               </text>
@@ -357,14 +360,16 @@ export function Heatmap({
                 <text
                   key={column.key}
                   className="eda-heat-label"
+                  data-field={settings.columnField}
                   data-selected={selected}
                   x={x}
                   y={y}
                   textAnchor="end"
                   transform={`rotate(-40 ${x} ${y})`}
-                  onClick={(event) =>
-                    selectAxis("column", column, pickMode(event))
-                  }
+                  onClick={(event) => {
+                    if (!event.altKey)
+                      selectAxis("column", column, pickMode(event));
+                  }}
                 >
                   {truncate(column.label, 140)}
                 </text>
@@ -372,13 +377,15 @@ export function Heatmap({
                 <text
                   key={column.key}
                   className="eda-heat-label"
+                  data-field={settings.columnField}
                   data-selected={selected}
                   x={x}
                   y={y}
                   textAnchor="middle"
-                  onClick={(event) =>
-                    selectAxis("column", column, pickMode(event))
-                  }
+                  onClick={(event) => {
+                    if (!event.altKey)
+                      selectAxis("column", column, pickMode(event));
+                  }}
                 >
                   {column.label}
                 </text>

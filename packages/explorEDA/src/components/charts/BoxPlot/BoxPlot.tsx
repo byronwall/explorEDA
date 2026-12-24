@@ -543,8 +543,24 @@ export function BoxPlot({
         settings={{ ...settings, margin }}
         yTickFormatter={formatAxis}
         onClearPlot={() => updateChart(settings.id, { filters: [] })}
+        names={{
+          axis: "x",
+          onPick: (label) => {
+            const item = shown.find(
+              ({ group }) => categoryLabel(group) === label
+            );
+            if (item) handleBoxClick(item.group);
+          },
+          onInspect: (label) => {
+            const item = shown.find(
+              ({ group }) => categoryLabel(group) === label
+            );
+            if (item) inspect(categoryKey(item.group));
+          },
+          onHover: setHoveredGroup,
+        }}
         overlay={
-          // Each group's column, including its axis label, is one target.
+          // Each group's column is one target.
           <g>
             {shown.map(({ group, stats }) => {
               const label = categoryLabel(group);
@@ -557,7 +573,7 @@ export function BoxPlot({
                   x={xScale(label) ?? 0}
                   y={0}
                   width={boxWidth}
-                  height={innerHeight + 22}
+                  height={innerHeight}
                   fill="var(--foreground)"
                   fillOpacity={label === hoveredGroup ? 0.04 : 0}
                   role={settings.colorField ? "button" : undefined}

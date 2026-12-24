@@ -492,7 +492,6 @@ function SingleBarChart({
   );
   const anyDimmed = plan.bars.some((bar) => bar.opacity < 1);
   const histogram = plan.histogram;
-  const band = selectable && "bandwidth" in xScale ? xScale : undefined;
 
   // Specification limits: a neutral guide at each limit, and a light tint
   // over the plot past it. Bars keep their own color; the summary gives
@@ -633,7 +632,14 @@ function SingleBarChart({
         onBrushChange={handleBrushChange}
         settings={settings}
         onInspectGuide={(id) => inspect("guide", id)}
-        onHoverTarget={(id, altKey) => setHovered({ id, altKey })}
+        onHoverTarget={(id, altKey) => {
+          // A category's name reads out its bar, except to trace the tick.
+          const bar =
+            selectable && !altKey && id?.startsWith("x:tick:")
+              ? plan.bars.find((bar) => id === `x:tick:${bar.label}`)
+              : undefined;
+          setHovered({ id: bar?.id ?? id, altKey });
+        }}
         onSelectPlot={plan.mode === "bin" ? selectBinAt : undefined}
         onClearPlot={() => updateChart(settings.id, { filters: [] })}
         onInspectPlot={([x, y]) => {
@@ -647,33 +653,16 @@ function SingleBarChart({
               ? hovered.id
               : null
         }
-        overlay={
-          band && (
-            // Category labels select their bar. The transparent rects catch
-            // clicks between letters, where SVG text has no hit area.
-            <g>
-              {plan.bars.map((bar) => (
-                <rect
-                  key={bar.id}
-                  x={bar.x}
-                  y={plan.axes.plotHeight + 6}
-                  width={bar.width}
-                  height={16}
-                  fill="transparent"
-                  className="cursor-pointer"
-                  aria-hidden="true"
-                  onPointerEnter={() =>
-                    setHovered({ id: bar.id, altKey: false })
-                  }
-                  onPointerLeave={() => setHovered({ id: null, altKey: false })}
-                  onClick={(event) => {
-                    if (event.altKey) inspect("guide", `x:tick:${bar.label}`);
-                    else toggleCategory(bar.groupValue);
-                  }}
-                />
-              ))}
-            </g>
-          )
+        names={
+          selectable
+            ? {
+                axis: "x",
+                onPick: (label) => {
+                  const bar = plan.bars.find((bar) => bar.label === label);
+                  if (bar) toggleCategory(bar.groupValue);
+                },
+              }
+            : undefined
         }
       >
         {limitMarks?.tints}

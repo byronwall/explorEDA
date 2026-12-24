@@ -382,6 +382,23 @@ export function Funnel({
                   }
                 }}
               />
+              {/* The step's name, which also carries its field. */}
+              <rect
+                data-field={field}
+                x={8}
+                y={y - 3}
+                width={labelWidth + 8}
+                height={barHeight + 6}
+                fill="transparent"
+                className="eda-axis-name"
+                aria-hidden="true"
+                onPointerEnter={() => setHovered(step.index)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (event.altKey) inspect(step.index);
+                  else select(step);
+                }}
+              />
             </g>
           );
         })}

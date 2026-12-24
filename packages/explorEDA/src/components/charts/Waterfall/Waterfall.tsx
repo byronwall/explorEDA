@@ -476,8 +476,17 @@ export function Waterfall({
         xScale={xScale}
         yScale={yScale}
         settings={{ ...settings, margin, xAxisLabel }}
-        axisFields={{ x: measureField }}
+        axisFields={{ x: measureField, y: settings.field }}
         onClearPlot={() => updateChart(settings.id, { filters: [] })}
+        names={{
+          axis: "y",
+          onPick: (key, mode) => {
+            const bar = bars.find((bar) => bar.key === key);
+            if (bar) select(bar, mode);
+          },
+          onInspect: inspect,
+          onHover: setHovered,
+        }}
         yTickFormatter={(value) =>
           labelsByKey.get(String(value)) ?? String(value)
         }

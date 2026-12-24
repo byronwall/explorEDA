@@ -349,12 +349,14 @@ export function CalendarHeatmap({
               <text
                 key={label.label}
                 className="eda-heat-label"
+                data-field={settings.field}
                 data-selected={isRange(label.first, label.last)}
                 x={label.x}
                 y={-5}
-                onClick={(event) =>
-                  selectRange(label.first, label.last, pickMode(event))
-                }
+                onClick={(event) => {
+                  if (!event.altKey)
+                    selectRange(label.first, label.last, pickMode(event));
+                }}
               >
                 {label.label}
               </text>
@@ -363,6 +365,7 @@ export function CalendarHeatmap({
               isYear ? (
                 <text
                   key={label.label}
+                  data-field={settings.field}
                   x={-6}
                   y={label.position}
                   textAnchor="end"
@@ -373,6 +376,7 @@ export function CalendarHeatmap({
               ) : (
                 <text
                   key={label.label}
+                  data-field={settings.field}
                   x={label.position}
                   y={-5}
                   textAnchor="middle"

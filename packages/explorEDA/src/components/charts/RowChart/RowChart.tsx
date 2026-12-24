@@ -852,6 +852,15 @@ export function RowChart({
                   typeof value === "number" ? formatters.tick(value) : value
               : undefined
         }
+        names={{
+          axis: "y",
+          onPick: (key) => {
+            const item = displayCounts.find((item) => item.key === key);
+            if (item) pick(item.members);
+          },
+          onInspect: inspect,
+          onHover: setHovered,
+        }}
         yTickFormatter={(value) =>
           yLabelsByKey.get(String(value)) ?? String(value)
         }
