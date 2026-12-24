@@ -612,95 +612,16 @@ export function planSankey(input: SankeyPlanInput): SankeyPlan {
   };
 }
 
-const sameValues = (a: datum[], b: datum[]) =>
-  a.length === b.length &&
-  a.every((value) =>
-    b.some(
-      (other) =>
-        categoryKey(categoryValue(other)) === categoryKey(categoryValue(value))
-    )
-  );
+/** What a node stands for: its values on its stage. */
+export const nodePick = (node: SankeyNode): Filter[] => [
+  { type: "value", field: node.field, values: node.members },
+];
 
-function fieldFilter(filters: Filter[], field: string) {
-  return filters.find(
-    (filter): filter is ValueFilter =>
-      filter.type === "value" && filter.field === field
-  );
-}
-
-function withoutField(filters: Filter[], field: string) {
-  return filters.filter((filter) => filter.field !== field);
-}
-
-/**
- * Selects a node's values on its stage, or clears them when they are already
- * the stage's selection. With `add`, toggles the node within the stage's values.
- */
-export function toggleNodeFilters(
-  filters: Filter[],
-  node: SankeyNode,
-  add = false
-): Filter[] {
-  const current = fieldFilter(filters, node.field);
-  const rest = withoutField(filters, node.field);
-  if (add && current) {
-    const has = node.members.every((member) => applyFilter(member, current));
-    const values = has
-      ? current.values.filter(
-          (value) =>
-            !node.members.some(
-              (member) =>
-                categoryKey(categoryValue(member)) ===
-                categoryKey(categoryValue(value))
-            )
-        )
-      : [...current.values, ...node.members];
-    return values.length
-      ? [...rest, { type: "value", field: node.field, values }]
-      : rest;
-  }
-  if (current && sameValues(current.values, node.members)) {
-    return rest;
-  }
-  return [
-    ...rest,
-    { type: "value", field: node.field, values: [...node.members] },
-  ];
-}
-
-/** Selects exactly one link's two stage values, or clears them when already selected. */
-export function toggleLinkFilters(
-  filters: Filter[],
-  link: SankeyLink
-): Filter[] {
-  const source = fieldFilter(filters, link.source.field);
-  const target = fieldFilter(filters, link.target.field);
-  const rest = withoutField(
-    withoutField(filters, link.source.field),
-    link.target.field
-  );
-  if (
-    source &&
-    target &&
-    sameValues(source.values, link.source.members) &&
-    sameValues(target.values, link.target.members)
-  ) {
-    return rest;
-  }
-  return [
-    ...rest,
-    {
-      type: "value",
-      field: link.source.field,
-      values: [...link.source.members],
-    },
-    {
-      type: "value",
-      field: link.target.field,
-      values: [...link.target.members],
-    },
-  ];
-}
+/** What a link stands for: its two nodes' values, one filter for each stage. */
+export const linkPick = (link: SankeyLink): Filter[] => [
+  ...nodePick(link.source),
+  ...nodePick(link.target),
+];
 
 /** SVG path for a band between two nodes, from `y0` at the source to `y1` at the target. */
 export function bandPath(

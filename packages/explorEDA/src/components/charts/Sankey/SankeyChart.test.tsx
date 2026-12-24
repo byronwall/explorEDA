@@ -90,10 +90,7 @@ it("selects nodes and links by click and keyboard, and moves focus across stages
     { type: "value", field: "Channel", values: ["Web"] },
   ]);
   fireEvent.click(
-    screen.getByRole("button", { name: "Channel: Store, 1 row" }),
-    {
-      shiftKey: true,
-    }
+    screen.getByRole("button", { name: "Channel: Store, 1 row" })
   );
   expect(filters()).toEqual([
     { type: "value", field: "Channel", values: ["Web", "Store"] },

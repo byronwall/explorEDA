@@ -20,11 +20,8 @@ import {
   scaleFrame,
 } from "../annotations/ChartAnnotations";
 import { useAxisTypography } from "../chartTypography";
-import {
-  categoryEqual,
-  categoryIncludes,
-  categoryLabel,
-} from "@/lib/categories";
+import { categoryIncludes, categoryLabel } from "@/lib/categories";
+import { pickMark } from "@/lib/pick";
 import {
   boundedDomain,
   hasAxisBounds,
@@ -212,50 +209,17 @@ export function RowChart({
   );
   const filterValues = valueFilter?.values ?? [];
 
-  const handleBarClick = (label: datum) => {
-    const newValues = categoryIncludes(filterValues, label)
-      ? filterValues.filter((f) => !categoryEqual(f, label))
-      : [...filterValues, label];
-
-    // Create new filters array with updated value filter
-    const newFilters = settings.filters.filter(
-      (f) => f.type !== "value" || f.field !== settings.field
-    );
-
-    if (newValues.length > 0) {
-      newFilters.push({
-        type: "value",
-        field: settings.field,
-        values: newValues,
-      });
-    }
-
+  /** A row stands for its category, and Other for every category it folds. */
+  const pick = (members: readonly RowCategory[]) =>
     updateChart(settings.id, {
-      filters: newFilters,
+      filters: pickMark(settings.filters, [
+        {
+          type: "value",
+          field: settings.field,
+          values: members.map((item) => item.value),
+        },
+      ]),
     });
-  };
-  const handleOtherClick = (members: typeof plan.categories) => {
-    const values = members.map((item) => item.value);
-    const allSelected = values.every((value) =>
-      categoryIncludes(filterValues, value)
-    );
-    const next = allSelected
-      ? filterValues.filter(
-          (value) => !values.some((member) => categoryEqual(value, member))
-        )
-      : [
-          ...filterValues.filter(
-            (value) => !values.some((member) => categoryEqual(value, member))
-          ),
-          ...values,
-        ];
-    const filters = settings.filters.filter(
-      (filter) => filter.type !== "value" || filter.field !== settings.field
-    );
-    if (next.length)
-      filters.push({ type: "value", field: settings.field, values: next });
-    updateChart(settings.id, { filters });
-  };
 
   // Chart dimensions
   const baseMargin = settings.margin;
@@ -1021,8 +985,7 @@ export function RowChart({
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       if (event.altKey) inspect(key);
-                      else if (other) handleOtherClick(members);
-                      else handleBarClick(value);
+                      else pick(members);
                     }
                   }}
                   onPointerEnter={() => setHovered(key)}
@@ -1040,8 +1003,7 @@ export function RowChart({
                   }}
                   onClick={(event) => {
                     if (event.altKey) inspect(key);
-                    else if (other) handleOtherClick(members);
-                    else handleBarClick(value);
+                    else pick(members);
                   }}
                 />
               );

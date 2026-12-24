@@ -673,10 +673,10 @@ viewport:
         when: [home_low],
         object: a second category,
         do: click,
-        does: Replaces the filter with it,
-        back: Cmd-Z,
-        cite: "packages/explorEDA/src/components/charts/Sankey/sankeyPlan.ts::toggleNodeFilters",
-        note: Seen with Home picked in the Sankey itself.,
+        does: Adds it to the filter,
+        back: the same click,
+        cite: "packages/explorEDA/src/lib/pick.ts::pickMark",
+        note: "Seen with Home picked in the Sankey itself: Home then Outdoors gives 334 rows, as in the row chart.",
       }
     - {
         in: sankey,

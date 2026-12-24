@@ -1,9 +1,8 @@
 {
   "map": "docs/journeys/whole-window.yaml",
-  "stamped": "2026-12-24T04:36:35+00:00",
-  "map_hash": "d71db142ffdb7d0c0cea625d41df5b3948fc3be523b67ac77903606cda376eda",
-  "commit": "845d4ec4b8f3a9b05891b823ae2d91fc16382d92",
-  "reason": "Checked again on origin/main 6277b6f8 on 2026-12-23: the three changed linked files do not change any gesture in the map.",
+  "stamped": "2026-12-24T04:58:20+00:00",
+  "map_hash": "0712452786a8429035d8cca1f2b82fa6910ee39d006b806ebda6078185810304",
+  "commit": "c242ccce397d4946d7425b3f043831407c18fdd3",
   "files": {
     "apps/demo/src/HistoryTimeline.tsx": "60b7ad662f65b048f58aa9da46d7aaad80c807afcd03f7ae1370a1c594b62e17",
     "apps/demo/src/SavedViewTabs.tsx": "d2e7ed0418a3874c7b764b9cf4336a426664b0a2896492054e1a0745b567d185",
@@ -32,15 +31,16 @@
     "packages/explorEDA/src/components/charts/Heatmap/Heatmap.tsx": "538fe7bcbe9eaa865edc84fdfbc01d007935a0c636c4ec9672665520a33d6a1e",
     "packages/explorEDA/src/components/charts/Heatmap/heatmapPlan.ts": "f5cc8013e87b91daddb2cd6035a287ab978cdcfdb3732e30f2fb5b8a673f78ef",
     "packages/explorEDA/src/components/charts/MetricCard/MetricCard.tsx": "df07e3d131dfc986c3f06a3c603690e6f2fed98923d7d7038b0b6388d14e9cd5",
-    "packages/explorEDA/src/components/charts/RowChart/RowChart.tsx": "6f561e2888809b9f170ed67759cd17f0366ae4286f8210dd54a89f3b07321655",
-    "packages/explorEDA/src/components/charts/Sankey/SankeyChart.tsx": "1068f9c6bf5f75fac69de5b136e78589c720bdd41b83cdc17269f2ac5d3e0aeb",
-    "packages/explorEDA/src/components/charts/Sankey/sankeyPlan.ts": "024d490c1434979d86895faa778f221fe18505a8ade30d016e0709576fc43004",
+    "packages/explorEDA/src/components/charts/RowChart/RowChart.tsx": "db837073463cab023c356eb894cc440c79995563b3f3b788100e1be6cefd3642",
+    "packages/explorEDA/src/components/charts/Sankey/SankeyChart.tsx": "bffa5cf8bbbea0cebff54e1cce9cb913e4f1dd153b75bf6bef879cc36453e466",
+    "packages/explorEDA/src/components/charts/Sankey/sankeyPlan.ts": "5dbbc588b483db9f89ed84fa7742ac4cc58df75c53d318454c205032c74fd0cc",
     "packages/explorEDA/src/components/charts/ScatterPlot/ScatterPlot.tsx": "843d4f30901fd5ebd3d3561a774ec5553f5be008d028bd82d6871602281c9502",
     "packages/explorEDA/src/components/charts/ScatterPlot/ScatterSvg.tsx": "e2bf5632996877e31dcbabf71f072bfd9231622ffad818b5c43b607bca905fbe",
     "packages/explorEDA/src/components/charts/export/ChartImageMenu.tsx": "27fca9cb48a886875f90527426be2f285f72192fe9d21a87e0ace5a2e31e1fb7",
     "packages/explorEDA/src/components/plot/AddChartDialog.tsx": "92bf69c1359b9c6940313dc7c11ea7bba0662889e06099acf2c277b953d9ab87",
     "packages/explorEDA/src/components/plot/ChartCreationButtons.tsx": "c53974ee249f42fd69915a710a300fcf49ed80482da27c93807a981dbafbf3c2",
-    "packages/explorEDA/src/components/recovery/RecoverRows.tsx": "f03ebf638b03fc385d675b3c9ec4f1676f883984ea7e8bdea3061a4808e6b0dd"
+    "packages/explorEDA/src/components/recovery/RecoverRows.tsx": "f03ebf638b03fc385d675b3c9ec4f1676f883984ea7e8bdea3061a4808e6b0dd",
+    "packages/explorEDA/src/lib/pick.ts": "9ee11192b514745dfb9b5c5be1b754c78c43471e01da05c476dc88c6530a6d81"
   },
   "proposals": {}
 }

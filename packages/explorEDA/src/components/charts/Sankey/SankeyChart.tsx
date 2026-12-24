@@ -1,5 +1,6 @@
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useDisplayColorScale } from "@/hooks/useDisplayColorScales";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { BaseChartProps } from "@/types/ChartTypes";
 import { ChartMessage, NO_MATCHING_ROWS } from "../ChartMessage";
@@ -26,9 +27,9 @@ import { useGetAllIds, useGetLiveIds } from "../useGetLiveData";
 import type { SankeySettings } from "./definition";
 import {
   bandPath,
+  linkPick,
+  nodePick,
   planSankey,
-  toggleLinkFilters,
-  toggleNodeFilters,
   type SankeyLink,
   type SankeyNode,
   type SankeyPlan,
@@ -256,13 +257,14 @@ export function SankeyChart({
     measureField
       ? formatFieldValue(measureField, value)
       : value.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const selectNode = (node: SankeyNode, add: boolean) =>
+  const selectNode = (node: SankeyNode) =>
     updateChart(settings.id, {
-      filters: toggleNodeFilters(settings.filters, node, add),
+      filters: pickMark(settings.filters, nodePick(node)),
     });
+  // A link is one value on each of two stages, so a second one replaces it.
   const selectLink = (link: SankeyLink) =>
     updateChart(settings.id, {
-      filters: toggleLinkFilters(settings.filters, link),
+      filters: pickMark(settings.filters, linkPick(link), "only"),
     });
 
   const allIdsInOrder = columns.flat();
@@ -309,7 +311,7 @@ export function SankeyChart({
   const handleKey = (
     event: KeyboardEvent,
     id: string,
-    activate: (add: boolean) => void
+    activate: () => void
   ) => {
     if (event.key.startsWith("Arrow")) {
       event.preventDefault();
@@ -319,7 +321,7 @@ export function SankeyChart({
       if (event.altKey && event.key === "Enter") {
         inspect(nodeById.has(id) ? "sankey-node" : "sankey-link", id);
       } else {
-        activate(event.shiftKey);
+        activate();
       }
     }
   };
@@ -597,14 +599,11 @@ export function SankeyChart({
                         event.preventDefault();
                         inspect("sankey-node", node.id);
                       } else {
-                        selectNode(
-                          node,
-                          event.shiftKey || event.metaKey || event.ctrlKey
-                        );
+                        selectNode(node);
                       }
                     }}
                     onKeyDown={(event) =>
-                      handleKey(event, node.id, (add) => selectNode(node, add))
+                      handleKey(event, node.id, () => selectNode(node))
                     }
                   />
                   {node.height >= 9 && (
@@ -619,10 +618,7 @@ export function SankeyChart({
                         if (event.altKey) {
                           inspect("sankey-node", node.id);
                         } else {
-                          selectNode(
-                            node,
-                            event.shiftKey || event.metaKey || event.ctrlKey
-                          );
+                          selectNode(node);
                         }
                       }}
                     >
