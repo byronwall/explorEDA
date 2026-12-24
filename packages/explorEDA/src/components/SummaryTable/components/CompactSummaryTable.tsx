@@ -133,7 +133,12 @@ export function CompactSummaryTable({
       (value) => formatValue(profile.name, value as datum),
       label(profile.name),
       filters
-        ? (filter: SparkFilter) => toggleFilter(profile.name, filter)
+        ? (filter: SparkFilter) =>
+            toggleFilter(
+              profile.name,
+              filter,
+              filter.type === "value" ? "add" : "only"
+            )
         : undefined,
       filterFor(profile.name)
     ),

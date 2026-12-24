@@ -1,11 +1,11 @@
 import {
-  categoryEqual,
   categoryIncludes,
   categoryKey,
   categoryLabel,
   categoryValue,
 } from "@/lib/categories";
 import { hasFieldDisplayFormat } from "@/lib/fieldSettings";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { ChartSettings, datum } from "@/types/ChartTypes";
 import { ValueFilter } from "@/types/FilterTypes";
@@ -291,15 +291,11 @@ function ChartColorLegendBody({
         selections
           ? (value) => {
               if (trace?.selection?.kind === "legend") traceApi?.clear();
-              const nextValues = categoryIncludes(selected, value)
-                ? selected.filter((item) => !categoryEqual(item, value))
-                : [...selected, value];
-              const filters = settings.filters.filter(
-                (filter) => filter.field !== field
-              );
-              if (nextValues.length)
-                filters.push({ type: "value", field, values: nextValues });
-              updateChart(settings.id, { filters });
+              updateChart(settings.id, {
+                filters: pickMark(settings.filters, [
+                  { type: "value", field, values: [value] },
+                ]),
+              });
             }
           : undefined
       }

@@ -4,7 +4,6 @@ import {
   calculateBoxPlotStats,
   calculateKernelDensity,
   MAX_BEE_SWARM_POINTS_PER_GROUP,
-  selectBoxGroup,
 } from "./boxPlotCalculations";
 
 describe("calculateBoxPlotStats", () => {
@@ -55,30 +54,5 @@ describe("calculateBoxPlotStats", () => {
 
     expect(first).toHaveLength(MAX_BEE_SWARM_POINTS_PER_GROUP);
     expect(first).toEqual(calculateBeeSwarmPositions(data, 100, undefined, 42));
-  });
-});
-
-describe("selectBoxGroup", () => {
-  const others = { type: "value" as const, field: "other", values: ["x"] };
-
-  it("selects one group, then clears it on a second click", () => {
-    const once = selectBoxGroup([others], "mood", 3);
-    expect(once).toEqual([
-      others,
-      { type: "value", field: "mood", values: [3] },
-    ]);
-    expect(selectBoxGroup(once, "mood", 3)).toEqual([others]);
-  });
-
-  it("replaces the selection on click and toggles with add", () => {
-    const one = selectBoxGroup([], "mood", 3);
-    expect(selectBoxGroup(one, "mood", 5)).toEqual([
-      { type: "value", field: "mood", values: [5] },
-    ]);
-    const two = selectBoxGroup(one, "mood", 5, true);
-    expect(two).toEqual([{ type: "value", field: "mood", values: [3, 5] }]);
-    expect(selectBoxGroup(two, "mood", 3, true)).toEqual([
-      { type: "value", field: "mood", values: [5] },
-    ]);
   });
 });

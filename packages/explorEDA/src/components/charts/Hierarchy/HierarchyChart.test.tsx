@@ -54,7 +54,7 @@ function setup(onStateChange?: () => void) {
   return () => JSON.parse(screen.getByTestId("filters").textContent!);
 }
 
-it("selects a branch by click, adds a sibling with Shift, and clears on empty space", () => {
+it("selects a branch by click, adds a sibling, and clears on empty space", () => {
   const filters = setup();
   const northHome = screen.getByRole("button", {
     name: "North › Home: 2 rows, 66.7% of North",
@@ -69,8 +69,7 @@ it("selects a branch by click, adds a sibling with Shift, and clears on empty sp
   fireEvent.click(
     screen.getByRole("button", {
       name: "North › Office: 1 row, 33.3% of North",
-    }),
-    { shiftKey: true }
+    })
   );
   expect(filters()).toEqual([
     { type: "value", field: "Region", values: ["North"] },

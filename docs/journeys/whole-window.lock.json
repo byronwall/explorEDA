@@ -1,8 +1,9 @@
 {
   "map": "docs/journeys/whole-window.yaml",
-  "stamped": "2026-12-24T04:58:20+00:00",
+  "stamped": "2026-12-24T05:11:54+00:00",
   "map_hash": "0712452786a8429035d8cca1f2b82fa6910ee39d006b806ebda6078185810304",
-  "commit": "c242ccce397d4946d7425b3f043831407c18fdd3",
+  "commit": "d2430e82950d293c14f032e221279624b2ea3186",
+  "reason": "Columns and boxes already added a second pick. They now do it through pickMark, so each fact still holds.",
   "files": {
     "apps/demo/src/HistoryTimeline.tsx": "60b7ad662f65b048f58aa9da46d7aaad80c807afcd03f7ae1370a1c594b62e17",
     "apps/demo/src/SavedViewTabs.tsx": "d2e7ed0418a3874c7b764b9cf4336a426664b0a2896492054e1a0745b567d185",
@@ -19,9 +20,9 @@
     "packages/explorEDA/src/components/RowsPeek.tsx": "62e3f7868ba8b0a515e60b5a549323a0c3bdf6a514cd5d47d0f598135c8b3c50",
     "packages/explorEDA/src/components/RowsView.tsx": "34c1d5c2df55089d49c3711c6b65548f8652ad1f4285e5111ef37569c52024c0",
     "packages/explorEDA/src/components/WorkspaceFilterEditor.tsx": "d32d9afc621514fdb8ed3ade390854c2148284ecbfdbf0aac8823b7756ecde5a",
-    "packages/explorEDA/src/components/charts/BarChart/BarChart.tsx": "9a5e38cbd313701387cdfa778dac44d8e8ffa9b01e16c2ec68b4ab3079d4769f",
+    "packages/explorEDA/src/components/charts/BarChart/BarChart.tsx": "6187b31f975959847c06a641f115df91e115880fb524f6dd4c58e2746784a0fc",
     "packages/explorEDA/src/components/charts/BaseChart.tsx": "4098e756c1393e1fe2dd4af4c7c710a6d5d2e594e1d09a2881b0360c592dd423",
-    "packages/explorEDA/src/components/charts/BoxPlot/BoxPlot.tsx": "27de992571fa6969b29f43a865b3ef3c1cc91ef146f3f24ec8c24a6ce8594edb",
+    "packages/explorEDA/src/components/charts/BoxPlot/BoxPlot.tsx": "9cd333df2f5e06954673906f826eeeb6ae457c6282f9b1512bf04debab5493b2",
     "packages/explorEDA/src/components/charts/ChartTraceControl.tsx": "6fa6e3f3c11dd67587679017989995fd58df52580c267b313e04c970d7ed08ad",
     "packages/explorEDA/src/components/charts/ChartTraceDetails.tsx": "6f3696c5658f0ee0946e89eebf2602664a81230e7329ba4f35c5591adaa59e61",
     "packages/explorEDA/src/components/charts/DataTable/DataTable.tsx": "9c878c8c9962be046c42c661e8dfe3cd73d87407984021047f0cf1991bbdb38d",
@@ -40,7 +41,7 @@
     "packages/explorEDA/src/components/plot/AddChartDialog.tsx": "92bf69c1359b9c6940313dc7c11ea7bba0662889e06099acf2c277b953d9ab87",
     "packages/explorEDA/src/components/plot/ChartCreationButtons.tsx": "c53974ee249f42fd69915a710a300fcf49ed80482da27c93807a981dbafbf3c2",
     "packages/explorEDA/src/components/recovery/RecoverRows.tsx": "f03ebf638b03fc385d675b3c9ec4f1676f883984ea7e8bdea3061a4808e6b0dd",
-    "packages/explorEDA/src/lib/pick.ts": "9ee11192b514745dfb9b5c5be1b754c78c43471e01da05c476dc88c6530a6d81"
+    "packages/explorEDA/src/lib/pick.ts": "4c2518e2c4f1f8c9631034b2fe35201fa5366d5e45e0a686076c970ddce30864"
   },
   "proposals": {}
 }

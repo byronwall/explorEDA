@@ -12,13 +12,14 @@ import type { TraceSource } from "../trace/traceTypes";
 import type { MapSettings, MapView } from "./definition";
 import { mapPaths, WORLD_VIEW } from "./mapGeometry";
 import { fitRegionGeometry } from "./regionGeometry";
-import { planRegionMap, regionFilters, regionMapHeight } from "./regionMapPlan";
+import { planRegionMap, regionPick, regionMapHeight } from "./regionMapPlan";
 import { useMapData } from "./useMapData";
 import { useMapPan } from "./useMapPan";
 import { useRegionAsset } from "./useRegionAsset";
 import { useZoomDetail } from "./useZoomDetail";
 import { MapLayersControl } from "./MapLayersControl";
 import { downloadMapPng } from "./mapImage";
+import { pickMark } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 
 export function RegionMap({
@@ -143,7 +144,11 @@ export function RegionMap({
       inspect(region.id);
     else
       updateChart(settings.id, {
-        filters: regionFilters(settings, region, facetIds),
+        filters: pickMark(
+          settings.filters,
+          regionPick(settings, region, facetIds),
+          facetIds ? "only" : "add"
+        ),
       });
   };
   // A preview edits a draft, so it never clears the saved chart's filters.

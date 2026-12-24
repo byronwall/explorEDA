@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type CSSProperties } from "react";
 import { useThemeColors } from "@/hooks/useDisplayColorScales";
 import { useNotebookKeep } from "@/components/notebook/NotebookKeep";
 import { Button } from "@/components/ui/button";
+import { pickMark, type PickMode } from "@/lib/pick";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { SavedChartSettings } from "@/types/SavedDataTypes";
 import type { BaseChartProps } from "@/types/ChartTypes";
@@ -29,7 +30,7 @@ import {
   missingPatternLabel,
   patternKey,
   planPatterns,
-  togglePattern,
+  canonicalPattern,
   type MissingPattern,
 } from "./jointMissingnessPlan";
 
@@ -143,20 +144,17 @@ export function JointMissingness({
   const label = (missing: readonly string[]) =>
     missingPatternLabel(missing, getFieldLabel);
 
-  const select = (pattern: MissingPattern, add: boolean) => {
-    const patterns = togglePattern(
-      selection?.patterns ?? [],
-      pattern.missing,
-      add
-    );
-    // A pattern selection replaces an input selection.
-    const filters = settings.filters.filter(
-      (filter) => filter !== selection && filter !== inputs
-    );
-    if (patterns.length)
-      filters.push({ type: "missingness-pattern", field: "__ID", patterns });
-    updateChart(settings.id, { filters });
-  };
+  // A pattern replaces an input selection, which is a filter of another kind.
+  const pick = (patterns: string[][], mode?: PickMode) =>
+    updateChart(settings.id, {
+      filters: pickMark(
+        settings.filters,
+        [{ type: "missingness-pattern", field: "__ID", patterns }],
+        mode
+      ),
+    });
+  const select = (pattern: MissingPattern) =>
+    pick([canonicalPattern(pattern.missing)]);
 
   const source = useMemo((): TraceSource => {
     const currentRevision = `${revision.split(":")[0]}:${fields.join(",")}:${plan.patterns
@@ -212,26 +210,8 @@ export function JointMissingness({
       keys.every((key) => selectedKeys.has(key))
     );
   };
-  const selectField = (field: string, add: boolean) => {
-    const own = fieldPatterns(field);
-    const keys = new Set(own.map(patternKey));
-    const patterns = fieldSelected(field)
-      ? []
-      : add
-        ? [
-            ...(selection?.patterns ?? []).filter(
-              (pattern) => !keys.has(patternKey(pattern))
-            ),
-            ...own.map((missing) => [...missing].sort()),
-          ]
-        : own.map((missing) => [...missing].sort());
-    const filters = settings.filters.filter(
-      (filter) => filter !== selection && filter !== inputs
-    );
-    if (patterns.length)
-      filters.push({ type: "missingness-pattern", field: "__ID", patterns });
-    updateChart(settings.id, { filters });
-  };
+  const selectField = (field: string, add: boolean) =>
+    pick(fieldPatterns(field).map(canonicalPattern), add ? "add" : "only");
   const setSort = (sort: "rows" | "fields") =>
     updateChart(settings.id, {
       sort: sort === "rows" ? undefined : "fields",
@@ -317,7 +297,7 @@ export function JointMissingness({
     onClick: (event: React.MouseEvent) => {
       event.stopPropagation();
       if (event.altKey) inspect(pattern.key);
-      else select(pattern, event.shiftKey || event.metaKey || event.ctrlKey);
+      else select(pattern);
     },
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -333,7 +313,7 @@ export function JointMissingness({
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
       if (event.altKey) inspect(pattern.key);
-      else select(pattern, true);
+      else select(pattern);
     },
   });
 

@@ -10,7 +10,7 @@ import { stringifySavedData, validateSavedData } from "@/utils/saveDataUtils";
 import { ChartTraceScope } from "../trace/ChartTraceScope";
 import { ChartTracePanel } from "../trace/ChartTracePanel";
 import { mapDefinition, type MapSettings } from "./definition";
-import { planRegionMap, regionFilters } from "./regionMapPlan";
+import { planRegionMap, regionPick } from "./regionMapPlan";
 import { fitRegionGeometry, regionGeometry } from "./regionGeometry";
 import { RegionMap } from "./RegionMap";
 import type { MapSnapshot } from "./pointMapPlan";
@@ -178,13 +178,13 @@ it("joins typed keys once, preserves metric states and holes, and fits date-line
   expect(filtered.regions[0]!.value).toBe(10);
   expect(filtered.domain).toEqual(plan.domain);
   expect(plan.domain).toEqual([-10, 10]);
-  expect(regionFilters(settings, filtered.regions[0]!, [0])).toEqual([
+  expect(regionPick(settings, filtered.regions[0]!, [0])).toEqual([
     { type: "value", field: "region", values: ["A"] },
     { type: "value", field: "__ID", values: [0] },
   ]);
   const selected = {
     ...settings,
-    filters: regionFilters(settings, filtered.regions[0]!, [0]),
+    filters: regionPick(settings, filtered.regions[0]!, [0]),
   };
   expect(
     planRegionMap(selected, { ...snapshot, facetIds: [1] }, asset, 800, 500)
@@ -259,11 +259,11 @@ it("joins keys across number and text spellings, case, and spacing", () => {
   expect(texas.sourceIds).toEqual([2, 3]);
   expect(joined.unmatched.map((row) => row.sourceId)).toEqual([4]);
   // The filter keeps the rows' own spellings, so it selects exactly those rows.
-  const sixFilters = regionFilters(settings, six);
+  const sixFilters = regionPick(settings, six);
   expect(sixFilters).toEqual([
     { type: "value", field: "region", values: ["6", 6] },
   ]);
-  expect(regionFilters(settings, texas)).toEqual([
+  expect(regionPick(settings, texas)).toEqual([
     { type: "value", field: "region", values: [" Texas", "texas"] },
   ]);
   const selected = planRegionMap(
