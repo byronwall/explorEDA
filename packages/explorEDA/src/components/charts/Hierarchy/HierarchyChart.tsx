@@ -765,7 +765,9 @@ export function HierarchyChart({
         }}
       >
         <nav
-          aria-label="Zoom path"
+          aria-label={
+            settings.title ? `Zoom path of ${settings.title}` : "Zoom path"
+          }
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden whitespace-nowrap text-xs"
         >
           {[plan.root, ...resolution.trail].map((node, index, all) => {

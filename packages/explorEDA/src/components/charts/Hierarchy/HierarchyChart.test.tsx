@@ -156,7 +156,7 @@ it("zooms on a double-click without changing filters, as one step", async () => 
   expect(changes).toHaveBeenCalledTimes(1);
 
   // Zoomed: North's categories fill the chart, with a path back.
-  const nav = screen.getByRole("navigation", { name: "Zoom path" });
+  const nav = screen.getByRole("navigation", { name: /^Zoom path/ });
   expect(nav).toHaveTextContent("All›North");
   expect(
     screen.queryByRole("button", { name: /^South/ })
@@ -195,7 +195,7 @@ it("zooms with Shift+Enter and shows a missing branch without losing it", () => 
   fireEvent.click(screen.getByRole("button", { name: "Set missing focus" }));
   expect(focus()).toEqual(["West"]);
   expect(
-    screen.getByRole("navigation", { name: "Zoom path" })
+    screen.getByRole("navigation", { name: /^Zoom path/ })
   ).toHaveTextContent("West · no rows");
   // The whole is drawn meanwhile.
   expect(

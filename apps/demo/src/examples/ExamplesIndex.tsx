@@ -21,7 +21,7 @@ export function ExamplesIndex() {
   }, [hash]);
 
   return (
-    <div className="pb-16">
+    <main className="pb-16">
       <header className="mx-auto max-w-6xl px-4 sm:px-6">
         <SiteNav current="examples" />
         <h1 className="mt-10 text-4xl font-bold tracking-[-0.03em] text-site-ink sm:text-5xl">
@@ -85,6 +85,6 @@ export function ExamplesIndex() {
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

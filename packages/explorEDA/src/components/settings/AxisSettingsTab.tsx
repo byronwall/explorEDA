@@ -55,7 +55,7 @@ export function AxisSettingsTab({ settings, onSettingChange }: Props) {
             aria-label={axis === "x" ? "Horizontal axis" : "Vertical axis"}
             className="eda-setting-section"
           >
-            <h5>{axis === "x" ? "Horizontal axis" : "Vertical axis"}</h5>
+            <h4>{axis === "x" ? "Horizontal axis" : "Vertical axis"}</h4>
             {note && <p className="eda-setting-note">{note}</p>}
             <div className="eda-setting-grid">
               {!note && (

@@ -65,7 +65,7 @@ export function HistogramSummary({
             key={region}
             type="button"
             aria-pressed={pressed}
-            aria-label={`${LABELS[region]} spec: ${value} of ${plan.n}, ${share(value)}`}
+            aria-label={`${LABELS[region]} ${value} ${share(value)} of ${plan.n}, spec`}
             className={`h-5 shrink-0 rounded border px-1.5 tabular-nums ${
               pressed
                 ? "border-foreground bg-muted text-foreground"

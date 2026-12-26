@@ -608,7 +608,7 @@ export function LandingPage() {
                 <ExamplesIndex />
               ) : routeExampleId !== null && !loadError ? (
                 // An example URL waits for its data; the home page never shows.
-                <div className="min-h-[60vh]" aria-hidden="true" />
+                <main className="min-h-[60vh]" aria-busy="true" />
               ) : showDocs ? (
                 <Suspense fallback={null}>
                   <DocsSite />
@@ -624,121 +624,125 @@ export function LandingPage() {
                     onProjectImport={handleProjectImport}
                     onImport={handleTableImport}
                   />
-                  {featuredExample && (
-                    <Hero
-                      onOpenFeatured={() =>
-                        handleExampleSelect(featuredExample.id)
-                      }
-                      canResume={canResume}
-                    />
-                  )}
-                  <div className="mx-auto mt-14 max-w-6xl space-y-20 px-4 pb-10 sm:px-6">
-                    <StartSection
-                      upload={
-                        <CsvUpload
-                          onProjectImport={handleProjectImport}
-                          onImport={handleTableImport}
-                        />
-                      }
-                      samples={
-                        <SampleDataButtons onImport={handleTableImport} />
-                      }
-                      savedAnalysis={
-                        <>
-                          <h3 id="json-heading" className="font-semibold">
-                            Reopen a saved analysis
-                          </h3>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Paste full analysis JSON to restore its source rows
-                            and settings.
-                          </p>
-                          <textarea
-                            value={analysisJson}
-                            onChange={(event) => {
-                              setAnalysisJson(event.target.value);
-                              setAnalysisJsonError(null);
-                            }}
-                            aria-label="Full analysis JSON"
-                            aria-describedby={
-                              analysisJsonError
-                                ? "analysis-json-error"
-                                : undefined
-                            }
-                            placeholder="Paste full analysis JSON here"
-                            className="mt-3 max-h-[50vh] min-h-40 w-full resize-y rounded-md border border-input bg-background p-3 font-mono text-xs transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                          />
-                          {analysisJsonError && (
-                            <p
-                              id="analysis-json-error"
-                              role="alert"
-                              aria-live="assertive"
-                              className="mt-2 text-sm text-destructive"
-                            >
-                              {analysisJsonError}
-                            </p>
-                          )}
-                        </>
-                      }
-                      openAnalysis={
-                        <Button
-                          variant="brand"
-                          onClick={handleAnalysisJson}
-                          disabled={!analysisJson.trim()}
-                        >
-                          Open analysis JSON
-                        </Button>
-                      }
-                    />
-                    <WhyWorkspace />
-                    <ChartGallery />
-                    <section aria-labelledby="daily-heading">
-                      <SectionHeading
-                        id="daily-heading"
-                        heading="A new data viz every day"
-                      >
-                        Notebooks, graphics, and dashboards built from public
-                        datasets.
-                      </SectionHeading>
-                      <div className="mt-8">
-                        <DailyLatest />
-                        <DailyArchiveLink>Browse the archive</DailyArchiveLink>
-                      </div>
-                    </section>
-                    {loadError && (
-                      <div
-                        role="alert"
-                        className="rounded-md border border-destructive/50 p-4 text-sm"
-                      >
-                        <p>{loadError}</p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-3"
-                          onClick={() => setRetryCount((count) => count + 1)}
-                        >
-                          Try again
-                        </Button>
-                      </div>
+                  <main>
+                    {featuredExample && (
+                      <Hero
+                        onOpenFeatured={() =>
+                          handleExampleSelect(featuredExample.id)
+                        }
+                        canResume={canResume}
+                      />
                     )}
-                    <section aria-labelledby="examples-heading">
-                      <div className="mb-8">
+                    <div className="mx-auto mt-14 max-w-6xl space-y-20 px-4 pb-10 sm:px-6">
+                      <StartSection
+                        upload={
+                          <CsvUpload
+                            onProjectImport={handleProjectImport}
+                            onImport={handleTableImport}
+                          />
+                        }
+                        samples={
+                          <SampleDataButtons onImport={handleTableImport} />
+                        }
+                        savedAnalysis={
+                          <>
+                            <h3 id="json-heading" className="font-semibold">
+                              Reopen a saved analysis
+                            </h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Paste full analysis JSON to restore its source
+                              rows and settings.
+                            </p>
+                            <textarea
+                              value={analysisJson}
+                              onChange={(event) => {
+                                setAnalysisJson(event.target.value);
+                                setAnalysisJsonError(null);
+                              }}
+                              aria-label="Full analysis JSON"
+                              aria-describedby={
+                                analysisJsonError
+                                  ? "analysis-json-error"
+                                  : undefined
+                              }
+                              placeholder="Paste full analysis JSON here"
+                              className="mt-3 max-h-[50vh] min-h-40 w-full resize-y rounded-md border border-input bg-background p-3 font-mono text-xs transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            />
+                            {analysisJsonError && (
+                              <p
+                                id="analysis-json-error"
+                                role="alert"
+                                aria-live="assertive"
+                                className="mt-2 text-sm text-destructive"
+                              >
+                                {analysisJsonError}
+                              </p>
+                            )}
+                          </>
+                        }
+                        openAnalysis={
+                          <Button
+                            variant="brand"
+                            onClick={handleAnalysisJson}
+                            disabled={!analysisJson.trim()}
+                          >
+                            Open analysis JSON
+                          </Button>
+                        }
+                      />
+                      <WhyWorkspace />
+                      <ChartGallery />
+                      <section aria-labelledby="daily-heading">
                         <SectionHeading
-                          id="examples-heading"
-                          heading="Example analyses"
-                        />
-                      </div>
-                      <ExampleSelector onSelect={handleExampleSelect} />
-                      <Link
-                        to={EXAMPLES_PATH}
-                        className="mt-4 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-site-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Browse all {examples.length} examples
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </Link>
-                    </section>
-                    <ReportGraphics />
-                    <IntegrationGuide />
-                  </div>
+                          id="daily-heading"
+                          heading="A new data viz every day"
+                        >
+                          Notebooks, graphics, and dashboards built from public
+                          datasets.
+                        </SectionHeading>
+                        <div className="mt-8">
+                          <DailyLatest />
+                          <DailyArchiveLink>
+                            Browse the archive
+                          </DailyArchiveLink>
+                        </div>
+                      </section>
+                      {loadError && (
+                        <div
+                          role="alert"
+                          className="rounded-md border border-destructive/50 p-4 text-sm"
+                        >
+                          <p>{loadError}</p>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-3"
+                            onClick={() => setRetryCount((count) => count + 1)}
+                          >
+                            Try again
+                          </Button>
+                        </div>
+                      )}
+                      <section aria-labelledby="examples-heading">
+                        <div className="mb-8">
+                          <SectionHeading
+                            id="examples-heading"
+                            heading="Example analyses"
+                          />
+                        </div>
+                        <ExampleSelector onSelect={handleExampleSelect} />
+                        <Link
+                          to={EXAMPLES_PATH}
+                          className="mt-4 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-site-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Browse all {examples.length} examples
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+                      </section>
+                      <ReportGraphics />
+                      <IntegrationGuide />
+                    </div>
+                  </main>
                   <div className="mx-auto max-w-6xl px-4 sm:px-6">
                     <LandingFooter />
                   </div>
@@ -804,50 +808,52 @@ export function LandingPage() {
                 </Link>
                 <SiteThemeToggle />
               </header>
-              <Suspense
-                fallback={
-                  <div role="status" aria-live="polite">
-                    Loading workspace…
-                  </div>
-                }
-              >
-                {workspace?.kind === "session" ? (
-                  <SavedViewsWorkspace
-                    key={workspace.key}
-                    data={[]}
-                    initialSession={workspace.session}
-                    viewName="Analysis"
-                    initialTab={initialTab}
-                    schemaFocus={schemaFocus}
-                  />
-                ) : workspace?.kind === "rows" ? (
-                  <SavedViewsWorkspace
-                    key={workspace.key}
-                    data={workspace.rows}
-                    fieldTypes={workspace.fieldTypes}
-                    initialSettings={workspace.savedData}
-                    viewName="Analysis"
-                    onPromoteToProject={handleProjectImport}
-                  />
-                ) : workspace?.kind === "example" ? (
-                  <SavedViewsWorkspace
-                    key={workspace.key}
-                    data={workspace.rows}
-                    initialSettings={workspace.example.savedData}
-                    initialViews={workspace.example.views}
-                    initialProject={workspace.example.project}
-                    sourceTables={workspace.example.tables}
-                    queryPresets={workspace.example.queryPresets}
-                    viewName={
-                      workspace.example.viewName ?? workspace.example.title
-                    }
-                    exampleId={workspace.example.id}
-                    tablesFromExample={Boolean(workspace.example.analysis)}
-                    initialTab={initialTab}
-                    onPromoteToProject={handleProjectImport}
-                  />
-                ) : null}
-              </Suspense>
+              <main>
+                <Suspense
+                  fallback={
+                    <div role="status" aria-live="polite">
+                      Loading workspace…
+                    </div>
+                  }
+                >
+                  {workspace?.kind === "session" ? (
+                    <SavedViewsWorkspace
+                      key={workspace.key}
+                      data={[]}
+                      initialSession={workspace.session}
+                      viewName="Analysis"
+                      initialTab={initialTab}
+                      schemaFocus={schemaFocus}
+                    />
+                  ) : workspace?.kind === "rows" ? (
+                    <SavedViewsWorkspace
+                      key={workspace.key}
+                      data={workspace.rows}
+                      fieldTypes={workspace.fieldTypes}
+                      initialSettings={workspace.savedData}
+                      viewName="Analysis"
+                      onPromoteToProject={handleProjectImport}
+                    />
+                  ) : workspace?.kind === "example" ? (
+                    <SavedViewsWorkspace
+                      key={workspace.key}
+                      data={workspace.rows}
+                      initialSettings={workspace.example.savedData}
+                      initialViews={workspace.example.views}
+                      initialProject={workspace.example.project}
+                      sourceTables={workspace.example.tables}
+                      queryPresets={workspace.example.queryPresets}
+                      viewName={
+                        workspace.example.viewName ?? workspace.example.title
+                      }
+                      exampleId={workspace.example.id}
+                      tablesFromExample={Boolean(workspace.example.analysis)}
+                      initialTab={initialTab}
+                      onPromoteToProject={handleProjectImport}
+                    />
+                  ) : null}
+                </Suspense>
+              </main>
             </motion.div>
           )}
         </AnimatePresence>

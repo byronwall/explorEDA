@@ -107,9 +107,9 @@ export function SankeySettingsPanel({
     <div className="space-y-2.5">
       <section className="space-y-2" aria-labelledby="sankey-stages-heading">
         <div className="flex items-baseline justify-between">
-          <h5 id="sankey-stages-heading" className="text-sm font-medium">
+          <h4 id="sankey-stages-heading" className="text-sm font-medium">
             Stages, in flow order
-          </h5>
+          </h4>
           <span className="text-xs text-muted-foreground">
             {settings.stages.length} of {MAX_SANKEY_STAGES}
           </span>

@@ -908,19 +908,23 @@ export default function DailyEntryPage() {
     return (
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SiteNav current="daily" />
-        <p className="min-h-[70vh] py-10" role={error ? "alert" : "status"}>
-          {error || "Loading the collection…"}
-        </p>
+        <main>
+          <p className="min-h-[70vh] py-10" role={error ? "alert" : "status"}>
+            {error || "Loading the collection…"}
+          </p>
+        </main>
       </div>
     );
   if (!entry)
     return (
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SiteNav current="daily" />
-        <h1 className="mt-10 text-2xl font-semibold">Piece not found</h1>
-        <Link className="mt-4 inline-block text-site-accent" to="/daily">
-          Browse the archive
-        </Link>
+        <main>
+          <h1 className="mt-10 text-2xl font-semibold">Piece not found</h1>
+          <Link className="mt-4 inline-block text-site-accent" to="/daily">
+            Browse the archive
+          </Link>
+        </main>
       </div>
     );
   const related = remake
@@ -1081,7 +1085,7 @@ export default function DailyEntryPage() {
             </section>
           )}
           <nav
-            aria-label={remake ? "Remakes" : "Days"}
+            aria-label={remake ? "More remakes" : "More days"}
             className="flex justify-between gap-6 border-t border-border pt-6 text-sm"
           >
             <DayLink entry={older} direction="older" remake={remake} />

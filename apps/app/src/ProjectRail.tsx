@@ -293,7 +293,7 @@ export function ProjectRail({
                     <button
                       type="button"
                       className="app-button app-button-sm app-button-ghost"
-                      aria-label="Add a table or query from a database"
+                      aria-label="Add database: a table or query"
                     >
                       Add database
                     </button>

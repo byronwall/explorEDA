@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDataLayer } from "@/providers/DataLayerProvider";
+import { ChartKeys } from "./charts/ChartKeys";
 import { DataTable } from "./charts/DataTable/DataTable";
 import {
   dataTableDefinition,
@@ -38,18 +39,20 @@ export function RowsView({
   }, [data, crossfilter, liveItems]);
   return (
     <div className="eda-rows-view overflow-hidden">
-      <DataTable
-        settings={settings}
-        toolbarTarget={toolbarTarget}
-        rows={rows}
-        width={width}
-        height={height}
-        onSettingsChange={(next) => {
-          if (readOnly)
-            setPreviewSettings((current) => ({ ...current, ...next }));
-          else updateRowsSettings(next);
-        }}
-      />
+      <ChartKeys>
+        <DataTable
+          settings={settings}
+          toolbarTarget={toolbarTarget}
+          rows={rows}
+          width={width}
+          height={height}
+          onSettingsChange={(next) => {
+            if (readOnly)
+              setPreviewSettings((current) => ({ ...current, ...next }));
+            else updateRowsSettings(next);
+          }}
+        />
+      </ChartKeys>
     </div>
   );
 }

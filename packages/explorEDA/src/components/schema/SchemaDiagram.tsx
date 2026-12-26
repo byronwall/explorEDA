@@ -1239,7 +1239,10 @@ function SchemaCard({
       data-dimmed={dimmed || undefined}
       style={style}
       tabIndex={0}
-      aria-label={`${node.title}${node.detail ? `, ${node.detail}` : ""}`}
+      // A table and a query can share a title, so the kind tells them apart.
+      aria-label={[node.title, node.kind !== "table" && node.kind, node.detail]
+        .filter(Boolean)
+        .join(", ")}
       onKeyDown={onKeyDown}
     >
       <header

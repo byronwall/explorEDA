@@ -304,7 +304,7 @@ describe("ActiveFilterStatus", () => {
       );
       expect(
         screen.getByRole("button", {
-          name: "Edit workspace filter category: x",
+          name: "Workspace · category: x. Edit the filter",
         })
       ).toHaveTextContent("Workspace · category: x");
     });
@@ -321,7 +321,7 @@ describe("ActiveFilterStatus", () => {
 
       fireEvent.click(
         screen.getByRole("button", {
-          name: "Edit workspace filter category: x",
+          name: "Workspace · category: x. Edit the filter",
         })
       );
       const dialog = await screen.findByRole("dialog", {
@@ -333,7 +333,7 @@ describe("ActiveFilterStatus", () => {
       );
       expect(
         screen.getByRole("button", {
-          name: "Edit workspace filter category: x, y",
+          name: "Workspace · category: x, y. Edit the filter",
         })
       ).toBeInTheDocument();
 
@@ -343,7 +343,7 @@ describe("ActiveFilterStatus", () => {
         })
       );
       expect(
-        screen.queryByRole("button", { name: /Edit workspace filter/ })
+        screen.queryByRole("button", { name: /Edit the filter/ })
       ).not.toBeInTheDocument();
     });
 
@@ -398,7 +398,7 @@ describe("ActiveFilterStatus", () => {
         "Showing 3 of 3 rows"
       );
       expect(
-        screen.queryByRole("button", { name: /Edit workspace filter/ })
+        screen.queryByRole("button", { name: /Edit the filter/ })
       ).not.toBeInTheDocument();
     });
   });

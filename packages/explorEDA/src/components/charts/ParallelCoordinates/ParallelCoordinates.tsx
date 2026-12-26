@@ -452,6 +452,31 @@ export function ParallelCoordinates({
     }
   };
 
+  // The axis names and their buttons are one tab stop. Left and Right go to
+  // the same control of the next axis; Up and Down move within one axis.
+  const moveBetweenHeads = (event: KeyboardEvent<HTMLDivElement>) => {
+    const { key, currentTarget: head } = event;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const across = { ArrowLeft: -1, ArrowRight: 1, Home: -99, End: 99 }[key];
+    const within = { ArrowUp: -1, ArrowDown: 1 }[key];
+    if (across === undefined && within === undefined) return;
+    event.preventDefault();
+    const heads = [
+      ...head.parentElement!.querySelectorAll(".eda-pc-axis-head"),
+    ];
+    const at = [...head.querySelectorAll("button")].indexOf(
+      event.target as HTMLButtonElement
+    );
+    const next =
+      heads[
+        Math.max(
+          0,
+          Math.min(heads.length - 1, heads.indexOf(head) + (across ?? 0))
+        )
+      ]!.querySelectorAll("button");
+    next[Math.max(0, Math.min(next.length - 1, at + (within ?? 0)))]!.focus();
+  };
   const updateAxes = (axes: ParallelCoordinatesSettings["axes"]) =>
     updateChart(settings.id, { axes });
   const axisSettingsIndex = (axis: ParallelAxis) =>
@@ -825,8 +850,9 @@ export function ParallelCoordinates({
         return (
           <div
             key={axis.id}
-            className="absolute flex flex-col items-center gap-0.5"
+            className="eda-pc-axis-head absolute flex flex-col items-center gap-0.5"
             style={{ left, top: settings.margin.top, width: headerWidth }}
+            onKeyDown={moveBetweenHeads}
           >
             <ActionTooltip
               content={

@@ -71,7 +71,7 @@ describe("Keep selection", () => {
     const onText = vi.fn();
     render(<Host onText={onText} />);
     const pattern = await screen.findByRole("button", {
-      name: "x + y: 1 rows, 25.0%",
+      name: /x \+ y$/,
     });
     expect(screen.queryByRole("button", { name: "Keep selection" })).toBeNull();
 
@@ -86,13 +86,13 @@ describe("Keep selection", () => {
     // After the host echoes the text back, the selection reads as kept.
     expect(screen.queryByText("Unkept changes")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^x: 1 rows/ }));
+    fireEvent.click(screen.getByRole("button", { name: /% ?x$/ }));
     expect(screen.getByText("Unkept changes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reset to kept" }));
     expect(screen.queryByText("Unkept changes")).toBeNull();
     expect(
       screen
-        .getByRole("button", { name: "x + y: 1 rows, 25.0%" })
+        .getByRole("button", { name: /x \+ y$/ })
         .getAttribute("aria-pressed")
     ).toBe("true");
     expect(onText).toHaveBeenCalledTimes(1);

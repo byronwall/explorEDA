@@ -96,7 +96,7 @@ export function DataTableToolbar({
               variant="ghost"
               size="sm"
               className="eda-columns-trigger"
-              aria-label="Choose visible columns"
+              aria-label={`Columns ${settings.columns.length}: choose visible columns`}
             >
               <Columns3 className="h-3.5 w-3.5" /> Columns{" "}
               <span className="tabular-nums">{settings.columns.length}</span>

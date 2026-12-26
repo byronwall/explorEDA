@@ -333,6 +333,7 @@ export function ChartBuilder() {
         )}
       </div>
 
+      <h2 className="sr-only">Chart and settings</h2>
       <div className="mt-3 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-lg border border-border bg-card p-3">

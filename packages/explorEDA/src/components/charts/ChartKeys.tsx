@@ -16,6 +16,7 @@ const DRAWN = [
   `svg [role="button"]`,
   "svg rect[data-cell]",
   ".eda-missingness-row",
+  ".eda-fit-label",
 ];
 /** Table marks and headings are plain buttons, with no tabindex until now. */
 const STOPS = [
@@ -23,10 +24,20 @@ const STOPS = [
   ".eda-pivot-cell",
   ".eda-pivot-filter",
   ".eda-missingness-field > button",
+  ".eda-column-heading button",
+  ".eda-summary-sort",
+  ".eda-pc-axis-head button",
 ].join();
-/** A table's headings and field names act as its axes. */
-const AXES =
-  ".chart-guide, .eda-axis-hidden, .eda-pivot-filter, .eda-missingness-field";
+/** A table's headings and field names act as its axes, as do axis headers. */
+const AXES = [
+  ".chart-guide",
+  ".eda-axis-hidden",
+  ".eda-pivot-filter",
+  ".eda-missingness-field",
+  ".eda-column-heading",
+  ".eda-summary-sort",
+  ".eda-pc-axis-head",
+].join();
 const GRID = ".chart-guide-hit";
 
 const STEPS: Record<string, number> = {

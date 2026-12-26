@@ -358,7 +358,7 @@ export function ActiveFilterStatus({
         key: `workspace-${filter.field}`,
         owner: "Workspace",
         label,
-        showLabel: `Edit workspace filter ${label}`,
+        showLabel: `Workspace · ${label}. Edit the filter`,
         showTooltip: `Edit this workspace filter. It narrows every chart, and no chart owns it. Use × to remove it.${exact ? ` ${exact}.` : ""}`,
         // A chip in the overflow list closes with that list, so the editor
         // opens beside the button that showed it.
@@ -393,7 +393,7 @@ export function ActiveFilterStatus({
       return {
         key: `search-${search.id}`,
         label: `${search.title} search · ${search.text}`,
-        showLabel: `Show ${search.title}, the table with this search`,
+        showLabel: `${search.title} search · ${search.text}. Show the table`,
         showTooltip: `Show ${search.title}, the table with this search. Use × to clear it.`,
         onShow: chartId && onShowChart ? () => onShowChart(chartId) : undefined,
         onHighlight: (active: boolean) =>

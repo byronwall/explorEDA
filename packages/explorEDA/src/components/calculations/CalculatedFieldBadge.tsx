@@ -67,11 +67,11 @@ export function CalculatedFieldBadge({
           className={
             children !== undefined ? "eda-calc-cell" : "eda-calc-badge"
           }
+          // A cell is named by its value first, then by what it opens.
           aria-label={
-            "Inspect " +
-            label +
-            " calculation" +
-            (children !== undefined ? ", row " + (rowId + 1) : "")
+            children !== undefined
+              ? undefined
+              : "Inspect " + label + " calculation"
           }
           onPointerEnter={(event) => {
             if (!hoverOpen || event.pointerType === "touch" || event.buttons)
@@ -90,7 +90,12 @@ export function CalculatedFieldBadge({
           }}
         >
           {children !== undefined ? (
-            children
+            <>
+              {children}
+              <span className="sr-only">
+                , inspect {label} calculation, row {rowId + 1}
+              </span>
+            </>
           ) : (
             <>
               <span className="eda-calc-symbol" aria-hidden="true">

@@ -325,6 +325,7 @@ export function DataTableHeader({
                           label={label(column.field)}
                           compact
                           showTooltip={false}
+                          labelled={false}
                           className="eda-column-name"
                         />
                         {sortBy === column.field &&

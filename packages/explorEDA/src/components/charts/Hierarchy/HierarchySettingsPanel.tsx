@@ -65,9 +65,9 @@ export function HierarchySettingsPanel({
     <div className="space-y-2.5">
       <section className="space-y-2" aria-labelledby="hierarchy-levels-heading">
         <div className="flex items-baseline justify-between">
-          <h5 id="hierarchy-levels-heading" className="text-sm font-medium">
+          <h4 id="hierarchy-levels-heading" className="text-sm font-medium">
             Levels, outermost first
-          </h5>
+          </h4>
           <span className="text-xs text-muted-foreground">
             {settings.levels.length} of {MAX_HIERARCHY_LEVELS}
           </span>
