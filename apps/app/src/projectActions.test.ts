@@ -14,6 +14,7 @@ import {
   openView,
   removeSource,
   renameAnalysis,
+  replaceDatabaseSource,
 } from "./projectActions";
 
 const SALES = "order_id,region,revenue\nA1,West,10\nA2,East,20\n";
@@ -366,7 +367,11 @@ describe("project actions", () => {
       projectName: "shop",
       layout: "visible",
     });
-    await removeSource(files, await readProjectFolder(files), "plays");
+    files.editOutside("gone.eda", 'eda query=plays\ndashboard "Gone"\n');
+    const folder = await readProjectFolder(files);
+    // Another tab removes an analysis after the page read the folder.
+    files.editOutside("gone.eda", undefined);
+    await removeSource(files, folder, "plays");
     expect(files.snapshot()).toEqual({
       "exploreda.eda": project,
       "kept.eda": 'eda query=plays\ndashboard "Mine"\n',
@@ -413,6 +418,100 @@ describe("project actions", () => {
     expect(files.snapshot()["exploreda.eda"]).toBe(
       before.replace("\nsource @plays db=app table=p\n", "")
     );
+  });
+
+  it("replaces a source in one change, or leaves it as it was", async () => {
+    const project =
+      "project @shop\n\nconnection @app driver=sqlite path=app.db\n";
+    const before = `${project}\nsource @plays db=app table=p\n`;
+    const after = `${project}\nsource @plays db=app sql=@queries/plays.sql\n`;
+    const mine = 'eda query=plays\ndashboard "Mine"\n';
+    let refused = "";
+    const files = memoryProjectFiles(
+      { "exploreda.eda": before, "plays.eda": mine, "mix.eda": mine },
+      { refuse: (path) => path === refused }
+    );
+    const folder = await readProjectFolder(files);
+    const replace = () =>
+      replaceDatabaseSource(files, folder, {
+        sourceId: "plays",
+        database: {
+          connection: "app",
+          sql: "SELECT id FROM p",
+          sqlFile: "queries/plays.sql",
+        },
+        projectName: "shop",
+      });
+
+    // Whichever file can't be written, the source stays.
+    for (const path of ["queries/plays.sql", "plays-2.eda", "exploreda.eda"]) {
+      refused = path;
+      await expect(replace()).rejects.toThrow(path);
+      expect(files.snapshot()["exploreda.eda"]).toBe(before);
+      expect(files.snapshot()).not.toHaveProperty("plays-2.eda");
+    }
+    refused = "";
+
+    // Another tab removed the source, or an editor corrected it.
+    for (const theirs of [project, before.replace("table=p", "table=plays")]) {
+      files.editOutside("exploreda.eda", theirs);
+      await expect(replace()).rejects.toThrow(
+        "exploreda.eda changed on disk, so plays wasn't replaced."
+      );
+      expect(files.snapshot()["exploreda.eda"]).toBe(theirs);
+    }
+
+    // An analysis that is gone by then doesn't stop it.
+    files.editOutside("exploreda.eda", before);
+    files.editOutside("mix.eda", undefined);
+    expect(await replace()).toBe("plays-2.eda");
+    expect(files.snapshot()).toMatchObject({
+      "exploreda.eda": after,
+      "plays.eda": mine,
+      "queries/plays.sql": "SELECT id FROM p\n",
+    });
+
+    // The analysis it made is untouched, so the next change opens it again.
+    const next = await readProjectFolder(files);
+    const database = { connection: "app", table: "p" };
+    const again = { sourceId: "plays", database, projectName: "shop" };
+    expect(await replaceDatabaseSource(files, next, again)).toBe("plays-2.eda");
+    expect(files.snapshot()["exploreda.eda"]).toBe(before);
+  });
+
+  it("changes nothing when an analysis can't be read", async () => {
+    const files = memoryProjectFiles({
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    });
+    const database = { connection: "app", table: "p" };
+    await addDatabaseSources(files, await readProjectFolder(files), {
+      sources: [{ sourceId: "plays", database }],
+      main: "plays",
+      projectName: "shop",
+      layout: "visible",
+    });
+    files.editOutside("zed.eda", 'eda query=plays\ndashboard "Zed"\n');
+    const folder = await readProjectFolder(files);
+    const before = files.snapshot();
+    for (const failing of ["plays.eda", "zed.eda"]) {
+      const flaky = {
+        ...files,
+        read: async (path: string) => {
+          if (path === failing) throw new Error("too many open files");
+          return files.read(path);
+        },
+      };
+      await expect(removeSource(flaky, folder, "plays")).rejects.toThrow();
+      await expect(
+        replaceDatabaseSource(flaky, folder, {
+          sourceId: "plays",
+          database: { ...database, limit: 5 },
+          projectName: "shop",
+        })
+      ).rejects.toThrow("too many open files");
+      expect(files.snapshot()).toEqual(before);
+    }
   });
 
   it("adds several tables with one analysis, of the main table", async () => {
