@@ -3,7 +3,13 @@ import type { Filter } from "@/types/FilterTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { FieldSettings } from "@/lib/fieldSettings";
 import type { GridSettings, SavedChartSettings } from "@/types/SavedDataTypes";
-import { compileDocument, rowFieldTypes, type DslField } from "./compile";
+import {
+  compileDocument,
+  rowFieldTypes,
+  type DslChartResult,
+  type DslDiagnostic,
+  type DslField,
+} from "./compile";
 import { normalizeChart } from "./normalize";
 import {
   diffPaths,
@@ -13,7 +19,6 @@ import {
   parsePath,
 } from "./paths";
 import { mapRowIdFilters } from "@/lib/rowIdFilters";
-import { getChartDefinition } from "@/charts/registry";
 import { splitPair } from "./parse";
 import { formulaLine } from "./quoting";
 import { wordForPath } from "./schema";
@@ -388,10 +393,32 @@ export function exportDocument(
     ...sharedBlocks(parts.shared),
     ...parts.view.slice(1),
   ].filter((block) => block.length);
+  const text = `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`;
+  const { skippedCharts, diagnostics } = compileDocument(text, {
+    ...options,
+    geometryAssets: settings.geometryAssets,
+  });
   return {
-    text: `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`,
-    omitted: parts.omitted,
+    text,
+    omitted: [
+      ...parts.omitted,
+      ...skippedCharts.map((chart) => skippedChart(chart, diagnostics)),
+    ],
   };
+}
+
+/**
+ * Names a chart that the written text holds and opening it skips, such as
+ * one whose measure the rows no longer have, with the reader's reason.
+ */
+export function skippedChart(
+  { line, subject }: DslChartResult,
+  diagnostics: DslDiagnostic[]
+) {
+  const reason = diagnostics.find(
+    (item) => item.effect === "chart-skipped" && item.line === line
+  );
+  return `${subject}: opening the text skips this chart. ${reason?.message ?? ""}`.trim();
 }
 
 export function exportParts(
@@ -673,12 +700,6 @@ export function exportParts(
           (chart as unknown as Record<string, unknown>)[key],
           [key]
         ).filter((pair) => !AXIS_PLACEHOLDER.test(pair))
-      );
-    }
-    // The reader skips a chart that isn't filled in yet, such as a new pivot.
-    if (!getChartDefinition(chart.type).validateSettings(chart as never)) {
-      omitted.push(
-        `${head}: the chart is missing a required setting, so opening the text skips it`
       );
     }
     return [

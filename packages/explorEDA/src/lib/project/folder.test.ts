@@ -324,6 +324,25 @@ view "Aster in spring" query=customer-orders bind.customer=C01 bind.from=2025-03
   });
 });
 
+describe("charts an exported analysis can't open", () => {
+  it("names a chart whose measure is not in the view's query", async () => {
+    const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));
+    const context = { project: folder.project, tables: folder.tables };
+    const text = `eda query=order-lines
+line @trend x=orders.orderedAt y=orders.amount title=Sales
+row customer.region title=Regions
+`;
+    const { views } = readAnalysisText(text, context);
+    expect(exportAnalysisText(views, context).omitted).toEqual([]);
+    // item-lines has no orders.amount.
+    const moved = views.map((view) => ({ ...view, queryId: "item-lines" }));
+    const { text: saved, omitted } = exportAnalysisText(moved, context);
+    const { skippedCharts } = readAnalysisText(saved, context);
+    expect(omitted).toHaveLength(skippedCharts.length);
+    expect(omitted[0]).toMatch(/trend.*opening the text skips this chart/);
+  });
+});
+
 describe("analysis text for a query with no rows", () => {
   it("reads and writes a view the same as when its query has rows", async () => {
     const folder = await readProjectFolder(memoryProjectFiles(exampleFiles()));

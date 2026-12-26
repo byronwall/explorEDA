@@ -377,6 +377,22 @@ scatter x=Revenue y=Cost labelField=Channel`,
     expect(meaning(rebuilt.settings).charts).toEqual(meaning(settings).charts);
   });
 
+  it("names a chart that opening the text would skip", () => {
+    const { settings } = compileDocument(
+      `line @trend x="Order Date" y=Revenue\nrow Channel`,
+      { rows }
+    );
+    const withoutRevenue = rows.map(({ Revenue: _, ...row }) => row);
+    const { text, omitted } = exportDocument(settings, {
+      rows: withoutRevenue,
+    });
+    const { skippedCharts } = compileDocument(text, { rows: withoutRevenue });
+    expect(skippedCharts).toHaveLength(1);
+    expect(omitted).toEqual([
+      expect.stringMatching(/trend.*opening the text skips this chart/),
+    ]);
+  });
+
   it("warns when the summary groups a different field", () => {
     const { diagnostics } = compileDocument(
       `group @byChannel sum(Revenue) by=Channel
