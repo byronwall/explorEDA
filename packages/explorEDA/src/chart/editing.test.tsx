@@ -720,6 +720,64 @@ describe("editing a standalone chart", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("saves a 3D camera move when the chart goes, resizes or loses the pointer", async () => {
+    const onChange = vi.fn();
+    const scatter = {
+      type: "3d-scatter",
+      xField: "Price",
+      yField: "Rating",
+      zField: "Units",
+    } as ChartConfig;
+    const chart = (width: number, config = scatter) => (
+      <Chart
+        data={SAMPLE_ROWS}
+        config={config}
+        onConfigChange={onChange}
+        width={width}
+        height={240}
+      />
+    );
+    const { container, rerender, unmount } = render(chart(400));
+    await settle();
+    /** Zooms out and returns the camera's distance the chart should save. */
+    const zoom = () => {
+      const canvas = container.querySelector("canvas")!;
+      Object.defineProperty(canvas, "clientHeight", { value: 240 });
+      act(() => void fireEvent.wheel(canvas, { deltaY: 100 }));
+      return canvas;
+    };
+    const last = () =>
+      onChange.mock.calls.at(-1)![0] as ChartConfig & {
+        cameraPosition: { x: number; y: number; z: number };
+      };
+
+    zoom();
+    rerender(chart(300));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const first = last();
+    rerender(chart(300, first));
+    await settle();
+
+    // The rebuilt scene stands where the move left it, so the next one adds.
+    fireEvent.pointerLeave(zoom().parentElement!);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(last().cameraPosition.z).toBeGreaterThan(first.cameraPosition.z);
+    rerender(chart(300, last()));
+    await settle();
+
+    // A move that hasn't saved gives way to a chart the host sets instead.
+    zoom();
+    rerender(chart(300, LINE));
+    await settle();
+    expect(onChange).toHaveBeenCalledTimes(2);
+    rerender(chart(300, scatter));
+    await settle();
+
+    zoom();
+    unmount();
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
   it("reports nothing when the host turns editing on for a note", async () => {
     const onChange = vi.fn();
     const note = {

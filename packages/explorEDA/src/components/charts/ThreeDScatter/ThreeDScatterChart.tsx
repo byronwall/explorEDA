@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { registerCanvasReader } from "@/components/charts/export/rasterizePanel";
 import * as THREE from "three";
 import { ticks as niceTicks } from "d3-array";
 import { Focus } from "lucide-react";
 import { ThreeDScatterChartProps } from "./types";
 
-import { useDataLayer } from "@/providers/DataLayerProvider";
+import {
+  useDataLayer,
+  useDataLayerSnapshot,
+} from "@/providers/DataLayerProvider";
 import { formatFieldValue as formatValue } from "@/lib/fieldSettings";
 import { Button } from "@/components/ui/button";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -97,6 +107,7 @@ export function ThreeDScatterChart({
   const applyingRef = useRef(false);
 
   const updateChart = useDataLayer((state) => state.updateChart);
+  const snapshot = useDataLayerSnapshot();
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
   const { points, axes } = useThreeDScatterData(settings, facetIds);
@@ -287,6 +298,44 @@ export function ThreeDScatterChart({
   const placeOverlayRef = useRef(placeOverlay);
   placeOverlayRef.current = placeOverlay;
 
+  /**
+   * Saves a move that still waits for the camera to rest. A chart the host
+   * replaced, or gave another camera, keeps what the host set.
+   */
+  const saveMove = useCallback(() => {
+    if (!timeoutRef.current) return;
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+    const moved = cameraStateRef.current;
+    const from = appliedCameraRef.current;
+    const chart = snapshot().charts.find((item) => item.id === settings.id);
+    if (
+      !moved ||
+      chart?.type !== "3d-scatter" ||
+      !from?.position.equals(chart.cameraPosition) ||
+      !from.target.equals(chart.cameraTarget)
+    )
+      return;
+    savedCameraRef.current = moved;
+    updateChart(settings.id, {
+      cameraPosition: moved.position,
+      cameraTarget: moved.target,
+    });
+  }, [settings.id, snapshot, updateChart]);
+
+  // The scene goes when the chart does, and is built again at a new size.
+  // The move saves first, in a layout effect because the data layer stops
+  // reporting before this chart's other effects end.
+  useLayoutEffect(
+    () => () => {
+      saveMove();
+      // The new scene starts from the old settings, so it must move to this
+      // camera when it arrives.
+      savedCameraRef.current = null;
+    },
+    [width, height, saveMove]
+  );
+
   // Initialize Three.js scene
   useEffect(() => {
     const container = canvasHostRef.current;
@@ -352,16 +401,7 @@ export function ThreeDScatterChart({
         clearTimeout(timeoutRef.current);
       }
 
-      timeoutRef.current = setTimeout(() => {
-        if (cameraStateRef.current) {
-          savedCameraRef.current = cameraStateRef.current;
-          updateChart(settings.id, {
-            cameraPosition: cameraStateRef.current.position,
-            cameraTarget: cameraStateRef.current.target,
-          });
-        }
-        timeoutRef.current = null;
-      }, 1000);
+      timeoutRef.current = setTimeout(saveMove, 1000);
 
       showBackFaces(scene, camera);
       renderer.render(scene, camera);
@@ -389,10 +429,6 @@ export function ThreeDScatterChart({
       // Our own forceContextLoss below must not show the message.
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
       releaseReader();
       controls.dispose();
       renderer.dispose();
@@ -402,7 +438,7 @@ export function ThreeDScatterChart({
     };
     // Camera vectors are applied by the separate sync effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, height, settings.id, updateChart]);
+  }, [width, height, saveMove]);
 
   // Apply saved camera changes without rebuilding the scene.
   useEffect(() => {
@@ -509,7 +545,11 @@ export function ThreeDScatterChart({
         }
         setHovered(pickPoint(event.clientX, event.clientY));
       }}
-      onPointerLeave={() => setHovered(null)}
+      onPointerLeave={() => {
+        setHovered(null);
+        // A press on Remove comes next, and its undo step needs this move.
+        saveMove();
+      }}
       onPointerDown={() => setHovered(null)}
     >
       <div
