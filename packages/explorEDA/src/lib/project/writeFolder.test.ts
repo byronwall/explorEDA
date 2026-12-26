@@ -295,6 +295,56 @@ view Second {
     ]);
   });
 
+  it("gives a view its own copy of a shared table when their columns part", async () => {
+    const text = [
+      "eda query=orders",
+      "# Ask before you change this.",
+      "table @all pageSize=7 # every order",
+      "view One {",
+      "  all title=Mine # for Ana",
+      "}",
+      "view Two {",
+      "  layout {",
+      "    5: all # top",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const folder = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), "mine.eda": text })
+    );
+    const { result } = folder.analyses.find(
+      (item) => item.path === "mine.eda"
+    )!;
+    const save = (changed: number[]) =>
+      analysisFileText(
+        folder,
+        "mine.eda",
+        result.views.map((view, index) =>
+          changed.includes(index) ? { ...view, queryId: "order-lines" } : view
+        ),
+        folder.project,
+        result.name
+      );
+    const columns =
+      "orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount";
+    expect(save([1])).toBe(
+      text
+        .replace("view Two {", "view Two query=order-lines {")
+        .replace(
+          "  layout {",
+          `  table @all-2 ${columns} {\n    pageSize=7\n  }\n  layout {`
+        )
+        .replace("5: all #", "5: all-2 #")
+    );
+    // The shared line goes once every view has its own, but not its comments.
+    const both = save([0, 1]);
+    for (const note of ["Ask before", "every order", "for Ana", "top"]) {
+      expect(both).toContain(note);
+    }
+    expect(both).not.toContain("table @all ");
+  });
+
   it("keeps the other views when a view's query changes and changes back", async () => {
     const queries = ["orders", "order-lines", "products"];
     const open = async (text: string) => {
@@ -319,7 +369,7 @@ view Second {
     const pairs = queries.flatMap((a) => queries.map((b) => [a, b]));
     const starts = [...pairs, ...pairs.map((pair) => [...pair, "order-lines"])];
     for (const start of starts) {
-      const text = `eda query=orders\nchannel=orders.channel\ntable @all\nrow @ch channel\n${start
+      const text = `eda query=orders\n# Ask first.\nchannel=orders.channel\ntable @all\nrow @ch channel\n${start
         .map(
           (query, index) =>
             `view V${index} query=${query} {\n  layout {\n    5: ${index ? "ch all" : "all ch"}\n  }\n}\n`
@@ -349,6 +399,7 @@ view Second {
             const others = ({ result }: typeof after) =>
               result.views.filter((_, index) => index !== edited).map(shown);
             expect(others(after)).toEqual(others(before));
+            expect(saved).toContain("\n# Ask first.\n");
             before = after;
             if (reopen) {
               ({ folder, result } = after);
