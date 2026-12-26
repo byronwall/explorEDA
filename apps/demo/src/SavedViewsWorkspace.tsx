@@ -403,25 +403,27 @@ export function SavedViewsWorkspace({
   const addTable = (table: TableFile) => {
     const { rows, fields, name, notes } = table;
     if (session.project && session.tables) {
-      const added = addSourceFromRows(
-        session.project,
-        session.tables,
-        name,
-        rows,
-        fields
-      );
-      setSession((current) => ({
-        ...pushCheckpoint(
-          current,
-          current.tabs,
-          undefined,
-          undefined,
-          added.project
-        ),
-        tables: added.tables,
-        // The new table lives only in this session, so it saves with it.
-        tablesFrom: undefined,
-      }));
+      setSession((current) => {
+        const added = addSourceFromRows(
+          current.project!,
+          current.tables!,
+          name,
+          rows,
+          fields
+        );
+        return {
+          ...pushCheckpoint(
+            current,
+            current.tabs,
+            undefined,
+            undefined,
+            added.project
+          ),
+          tables: added.tables,
+          // The new table lives only in this session, so it saves with it.
+          tablesFrom: undefined,
+        };
+      });
       setAnnouncement([`${name} added.`, ...notes].join(" "));
       return;
     }
@@ -459,8 +461,12 @@ export function SavedViewsWorkspace({
       added.sourceId
     );
   };
+  // Reading the file takes a while, and charts can change meanwhile. The
+  // table joins the session as it is then, not as it was at the pick.
+  const addTableRef = useRef(addTable);
+  addTableRef.current = addTable;
   const sourceSheets = useImportChoice(
-    addTable,
+    (table) => addTableRef.current(table),
     (message) => setAnnouncement(`Could not add the file: ${message}`),
     true
   );
