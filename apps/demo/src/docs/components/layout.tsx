@@ -348,7 +348,7 @@ export function DocsLayout({
               : "lg:grid-cols-[15.5rem_minmax(0,1fr)]"
           )}
         >
-          <aside className="hidden lg:block">
+          <aside aria-label="Docs sidebar" className="hidden lg:block">
             <div className="sticky top-14 -ml-2 h-[calc(100vh-3.5rem)] overflow-y-auto overscroll-contain py-6 pl-2 pr-3 [scrollbar-width:thin]">
               <SidebarNav />
             </div>
@@ -364,7 +364,7 @@ export function DocsLayout({
             </main>
           </RailContext.Provider>
           {withRail && (
-            <aside className="hidden xl:block">
+            <aside aria-label="Page rail" className="hidden xl:block">
               <div
                 ref={setRail}
                 className="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-8 [scrollbar-width:thin]"

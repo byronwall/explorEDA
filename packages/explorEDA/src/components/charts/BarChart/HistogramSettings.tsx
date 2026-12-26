@@ -140,7 +140,7 @@ export function HistogramSettingsSection({
 
   return (
     <section aria-label="Bins" className="eda-setting-section">
-      <h5>Bins</h5>
+      <h4>Bins</h4>
       <div className="eda-setting-grid">
         <span className="eda-setting-label">Edges</span>
         <Choice
@@ -179,7 +179,7 @@ export function HistogramSettingsSection({
               Count · {settings.binCount ?? 20}
             </span>
             <Slider
-              aria-label="Histogram bin count"
+              thumbLabels={["Histogram bin count"]}
               value={[settings.binCount ?? 20]}
               min={2}
               max={50}
@@ -352,7 +352,7 @@ export function SpecSettingsSection({
   );
   return (
     <section aria-label="Specification limits" className="eda-setting-section">
-      <h5>Specification</h5>
+      <h4>Specification</h4>
       <div className="eda-setting-grid">
         <span className="eda-setting-label">Limits</span>
         <div className="flex min-w-0 items-center gap-1">

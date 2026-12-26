@@ -1691,6 +1691,7 @@
   border-top: 1px solid var(--border);
 }
 .eda-setting-section > h3,
+.eda-setting-section > h4,
 .eda-setting-section > h5 {
   margin-bottom: 4px;
   font-size: 12px;
@@ -4070,7 +4071,7 @@ html {
 .eda-summary-share-label {
   display: inline-block;
   min-width: 3ch;
-  margin-left: 6px;
+  margin-left: 3px;
   color: var(--muted-foreground);
   font-size: 10px;
   text-align: right;

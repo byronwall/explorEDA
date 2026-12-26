@@ -1085,7 +1085,7 @@ export default function DailyEntryPage() {
             </section>
           )}
           <nav
-            aria-label={remake ? "Remakes" : "Days"}
+            aria-label={remake ? "More remakes" : "More days"}
             className="flex justify-between gap-6 border-t border-border pt-6 text-sm"
           >
             <DayLink entry={older} direction="older" remake={remake} />
