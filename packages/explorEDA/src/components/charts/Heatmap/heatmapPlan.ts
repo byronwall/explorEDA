@@ -405,7 +405,7 @@ export function planHeatmap({
   );
   // A binned column selects by a date range; it covers the periods it spans.
   const columnFilter: ValueFilter | undefined = interval
-    ? periodSelection(settings, columnRank.shown)
+    ? periodSelection(settings, columnRank.shown, interval)
     : settings.filters.find(
         (filter): filter is ValueFilter =>
           filter.type === "value" && filter.field === columnField
@@ -590,12 +590,13 @@ function columnFilterFor(
 }
 
 /**
- * A binned column's date-range selection, read back as the period starts it
- * covers, so cells and labels mark it like a value selection.
+ * A binned column's date-range selection, read back as the starts of the
+ * periods it overlaps, so cells and labels mark it like a value selection.
  */
 function periodSelection(
   settings: HeatmapSettings,
-  columns: { value: datum }[]
+  columns: { value: datum }[],
+  interval: ColumnInterval
 ): ValueFilter | undefined {
   const range = settings.filters.find(
     (filter): filter is DateRangeFilter =>
@@ -609,6 +610,8 @@ function periodSelection(
     field: settings.columnField,
     values: columns
       .map((column) => column.value as number)
-      .filter((start) => start >= min && start <= max),
+      .filter(
+        (start) => start <= max && heatmapPeriod(start, interval)!.end > min
+      ),
   };
 }
