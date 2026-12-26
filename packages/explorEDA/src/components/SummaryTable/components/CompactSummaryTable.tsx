@@ -185,14 +185,12 @@ export function CompactSummaryTable({
           const missingRows = missingRowCount(profile);
           const missingShare =
             profile.totalCount > 0 ? missingRows / profile.totalCount : 0;
+          const shareText =
+            missingShare < 0.01 ? "<1%" : `${Math.round(missingShare * 100)}%`;
           const missingCount = (
             <>
-              {missingRows.toLocaleString()}
-              <span className="eda-summary-share-label">
-                {missingShare < 0.01
-                  ? "<1%"
-                  : `${Math.round(missingShare * 100)}%`}
-              </span>
+              {missingRows.toLocaleString()}{" "}
+              <span className="eda-summary-share-label">{shareText}</span>
             </>
           );
           const active = filterFor(profile.name);
@@ -242,7 +240,8 @@ export function CompactSummaryTable({
                       type="button"
                       className="eda-summary-missing-filter"
                       aria-pressed={missingOnly}
-                      aria-label={`${missingCountLabel(profile)}. Show only rows missing ${fieldLabel}`}
+                      // Starts with the count and share that the button shows.
+                      aria-label={`${missingCountLabel(profile).replace(" ", ` ${shareText} `)}. Show only rows missing ${fieldLabel}`}
                       onClick={() =>
                         toggleFilter(profile.name, {
                           type: "value",

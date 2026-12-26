@@ -239,7 +239,7 @@ it("resolves calculated facet and aggregate fields plus implicit legend scales",
 
   fireEvent.click(screen.getByRole("button", { name: /Summary Table/ }));
   expect(reference("Calculation: quad")).toBeInTheDocument();
-  const fields = within(screen.getByRole("region", { name: "Fields" }));
+  const fields = within(screen.getByRole("region", { name: "Chart fields" }));
   for (const field of ["value", "group", "segment", "unused", "double", "quad"])
     expect(fields.getByText(field)).toBeInTheDocument();
 });

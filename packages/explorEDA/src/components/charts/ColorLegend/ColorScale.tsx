@@ -72,13 +72,15 @@ export function ColorScale({
       <button
         type="button"
         className="eda-legend-numeric eda-legend-trace-target"
-        aria-label={`Alt-click to trace ${scale.name} color scale`}
         aria-pressed={traceId === "scale"}
         onClick={(event) => {
           if (event.altKey) onTrace();
         }}
       >
         {content}
+        <span className="sr-only">
+          , Alt-click to trace {scale.name} color scale
+        </span>
       </button>
     ) : (
       <div className="eda-legend-numeric">{content}</div>

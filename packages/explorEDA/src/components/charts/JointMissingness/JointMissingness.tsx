@@ -543,7 +543,6 @@ export function JointMissingness({
                   role="button"
                   tabIndex={0}
                   aria-pressed={selected}
-                  aria-label={`${name}: ${pattern.ids.length} rows, ${sharePercent(pattern.ids.length, plan.total)}`}
                   onPointerEnter={() => setHovered(pattern.key)}
                   onPointerLeave={() => setHovered(null)}
                   onFocus={() => setHovered(pattern.key)}

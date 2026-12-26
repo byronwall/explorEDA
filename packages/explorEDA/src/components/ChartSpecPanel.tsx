@@ -227,7 +227,7 @@ function CopyJsonButton({ json, name }: { json: string; name: string }) {
       variant="ghost"
       size="sm"
       className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-      aria-label={copied ? `${name} JSON copied` : `Copy ${name} JSON`}
+      aria-label={copied ? `${name} JSON copied` : `Copy JSON of ${name}`}
       tooltip="Copy this chart's saved settings, including layout and filters, as JSON"
       onClick={async () => {
         try {
@@ -547,7 +547,7 @@ function ChartDetails({
           </p>
         </section>
 
-        <section aria-label="Fields" className="min-w-0">
+        <section aria-label="Chart fields" className="min-w-0">
           <SectionHeading>
             Fields{" "}
             <span className="font-normal text-muted-foreground tabular-nums">

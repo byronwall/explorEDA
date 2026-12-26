@@ -285,13 +285,15 @@ export function ProjectSchemaPanel({
                           /* Ignore non-field drops. */
                         }
                       }}
-                      aria-label={`${source.name}, ${field.name}; drag onto another field to propose a relationship`}
+                      // Starts with the words the row shows.
+                      aria-label={`${field.name}${field.id === source.entityKey ? " key" : ""}, ${source.name}; drag onto another field to propose a relationship`}
                     >
                       <FieldMetadata
                         label={field.name}
                         profile={profile.find((item) => item.name === field.id)}
                         compact
-                      />
+                        labelled={false}
+                      />{" "}
                       {field.id === source.entityKey && (
                         <span className="ml-2 text-[10px] text-muted-foreground">
                           key
