@@ -307,8 +307,11 @@ async function untouchedStarters(
 ) {
   const paths: string[] = [];
   for (const { path } of folder.analyses) {
-    // One that is gone, or can't be read, isn't known to be untouched.
-    const text = await files.read(path).catch(() => undefined);
+    const text = await files.read(path).catch((error: unknown) => {
+      // Another program removed it since the page read the folder.
+      if (hasCode(error, "missing")) return undefined;
+      throw error;
+    });
     if (text === starterText(sourceId, path)) {
       paths.push(path);
     }
@@ -340,7 +343,8 @@ export async function replaceDatabaseSource(
   }
 ) {
   let analysis: string | undefined;
-  await changeProjectText(files, folder, "visible", async (text) => {
+  let made: string | undefined;
+  const change = async (text: string | undefined) => {
     const refusal = sourceChanged(
       folder.projectPath ?? PROJECT_FILE,
       sourceId,
@@ -355,13 +359,26 @@ export async function replaceDatabaseSource(
       sourceId,
       database,
     });
-    analysis ??=
-      (await untouchedStarters(files, folder, sourceId))[0] ??
-      (await writeNew(files, takenPaths(folder), sourceId, (path) =>
-        starterText(sourceId, path)
-      ));
+    analysis ??= (await untouchedStarters(files, folder, sourceId))[0];
+    analysis ??= made = await writeNew(
+      files,
+      takenPaths(folder),
+      sourceId,
+      (path) => starterText(sourceId, path)
+    );
     return next;
-  });
+  };
+  try {
+    await changeProjectText(files, folder, "visible", change);
+  } catch (error) {
+    // The source wasn't replaced, so its new analysis goes too.
+    if (made) {
+      await files
+        .remove(made, textVersion(starterText(sourceId, made)))
+        .catch(() => {});
+    }
+    throw error;
+  }
   return analysis!;
 }
 

@@ -444,6 +444,7 @@ describe("project actions", () => {
       refused = path;
       await expect(replace()).rejects.toThrow(path);
       expect(files.snapshot()["exploreda.eda"]).toBe(before);
+      expect(files.snapshot()).not.toHaveProperty("plays-2.eda");
     }
     refused = "";
 
