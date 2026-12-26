@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { missingPatternLabel } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { categoryLabel } from "@/lib/categories";
+import { dateBound } from "@/lib/valueParsing";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import type { ChartSettings } from "@/types/ChartTypes";
 import type { datum, Filter } from "@/types/FilterTypes";
@@ -56,6 +57,26 @@ function assertNever(value: never): never {
 }
 
 /**
+ * A date range keeps its whole end month. Where the field shows that month as
+ * a day, name the month's last day, not its first.
+ */
+function shownUpperBound(filter: Filter, format: FieldFormatting) {
+  if (filter.type !== "range" && filter.type !== "date-range") return undefined;
+  const { field, max } = filter;
+  if (
+    filter.type !== "date-range" ||
+    typeof max !== "string" ||
+    format.value(field, max) === max
+  )
+    return max;
+  const end = dateBound(max, true);
+  // Only a month spans more than a day.
+  return end - dateBound(max) > 86_400_000
+    ? new Date(end).toISOString().slice(0, 10)
+    : max;
+}
+
+/**
  * Name a filter the way the field reads everywhere else: its display label,
  * with bounds in the field's format and unit.
  */
@@ -73,7 +94,8 @@ export function formatFilterLabel(
       return `${name}: ${filter.values.map(categoryLabel).join(", ")}`;
     case "range":
     case "date-range": {
-      const { min, max } = filter;
+      const { min } = filter;
+      const max = shownUpperBound(filter, format);
       // A histogram bar's range leaves out its upper edge, and an upper
       // coverage tail leaves out its lower one.
       const below = filter.type === "range" && filter.maxExclusive;
