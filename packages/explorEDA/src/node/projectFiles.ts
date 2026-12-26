@@ -26,7 +26,9 @@ export interface NodeProjectFiles extends ProjectFiles {
 /** How long to gather file events before reporting them together. */
 const SETTLE_MS = 120;
 
-const hash = (text: string) => createHash("sha1").update(text).digest("hex");
+/** A file's text in brief; an empty file counts as a missing one. */
+const hash = (text: string) =>
+  text && createHash("sha1").update(text).digest("hex");
 
 /**
  * Runs writes and removals one at a time, for every folder this process
@@ -413,7 +415,7 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
             .readFile(path.join(root, ...projectPath.split("/")), "utf8")
             .catch(() => "");
           // An event for a file this adapter just wrote is its own echo.
-          if (written.get(projectPath) === (text ? hash(text) : "")) {
+          if (written.get(projectPath) === hash(text)) {
             continue;
           }
           written.delete(projectPath);

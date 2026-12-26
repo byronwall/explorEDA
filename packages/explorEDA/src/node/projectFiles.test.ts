@@ -308,6 +308,32 @@ describe("node project files", () => {
     }
   );
 
+  it.skipIf(process.getuid?.() === 0)(
+    "doesn't report a file made writable again after it refused a save",
+    async () => {
+      const root = seedFolder({ "a.eda": "one\n", "empty.eda": "" });
+      const files = nodeProjectFiles(root);
+      for (const name of ["a.eda", "empty.eda"]) {
+        await fs.chmod(path.join(root, name), 0o444);
+        const now = await files.read(name);
+        await expect(
+          files.write(name, "two\n", textVersion(now))
+        ).rejects.toMatchObject({ code: "refused" });
+      }
+      // The events of making the files are over by now.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const seen: string[] = [];
+      const stop = files.watch!((paths) => seen.push(...paths));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await fs.chmod(path.join(root, "a.eda"), 0o644);
+      await fs.chmod(path.join(root, "empty.eda"), 0o644);
+      writeFileSync(path.join(root, "other.eda"), "theirs\n");
+      await vi.waitFor(() => expect(seen).toContain("other.eda"));
+      stop();
+      expect(seen).toEqual(["other.eda"]);
+    }
+  );
+
   it("keeps who may read, write and run the file through a save", async () => {
     const root = seedFolder({ "a.eda": "one\n" });
     const target = path.join(root, "a.eda");
