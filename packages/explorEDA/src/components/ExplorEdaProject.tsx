@@ -306,8 +306,7 @@ export const ExplorEdaProject = forwardRef<
   const ready = !(
     status === "pending" && evaluation.revision === "unavailable"
   );
-  const unkeyedRange =
-    settingsCompatible && hasUnkeyedRange(settings, evaluation.rows.length);
+  const unkeyedRange = settingsCompatible && hasUnkeyedRange(settings);
   useEffect(() => {
     if (!ready || !unkeyedRange) return;
     // The toaster mounts a render after the workspace, and drops a message
@@ -427,7 +426,7 @@ export const ExplorEdaProject = forwardRef<
         evaluation={evaluation}
         pending={status === "pending"}
         incompatibleFields={incompatibleFields}
-        unresolvedRowKeys={unresolvedAnalysisRowKeys(shownView.settings).length}
+        unresolvedRowKeys={missing}
         focusRowKeys={focusRowKeys}
         readOnly={readOnly}
         fixedQuery={fixedQuery}

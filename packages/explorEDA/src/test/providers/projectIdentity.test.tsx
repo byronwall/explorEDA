@@ -124,6 +124,14 @@ it("keeps a logical order selection through source reorder and removal", async (
   expect(
     await screen.findByText("1 selected row is not in this result.")
   ).toBeInTheDocument();
+
+  // Saved while its row is gone, the selection finds the row once it's back.
+  const missingView = { ...view, settings: ref.current!.getSettings() };
+  rendered.rerender(
+    <ExplorEdaProject {...props} view={missingView} tables={sources} />
+  );
+  await waitFor(() => expect(screen.getByText("30")).toBeInTheDocument());
+  expect(ref.current!.getSettings().charts[0]!.filters).toEqual([savedFilter]);
 });
 
 it("keeps the rows of a row sequence brush in a saved view", async () => {
@@ -234,6 +242,18 @@ it("keeps the rows of a row sequence brush in a saved view", async () => {
   expect(
     await screen.findByText(/row sequence selection was cleared/i)
   ).toBeInTheDocument();
+
+  // So may one past the end of a file that has fewer rows now.
+  const past = structuredClone(view);
+  past.settings!.charts[0]!.filters = [{ ...brush, min: 98.5, max: 99.5 }];
+  rendered.rerender(
+    <ExplorEdaProject
+      {...props}
+      view={{ ...past, id: "past" }}
+      tables={sources}
+    />
+  );
+  await waitFor(() => expect(store.charts[0]!.filters).toEqual([]));
 });
 
 it("keeps a declared field name when saved settings format the field", async () => {
