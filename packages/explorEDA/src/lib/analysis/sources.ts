@@ -10,6 +10,7 @@ import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import { canonicalPattern } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { evaluateAnalysisQuery } from "./evaluateProject";
+import { renameExpressionFields } from "@/lib/calculations/parser/semantics";
 import { encodeAnalysisRowKeys } from "@/components/project/analysisRowKeys";
 
 const ROW_NUMBER = "row_number";
@@ -186,13 +187,7 @@ export function renameSettingsFields(
     ...renamed,
     calculations: settings.calculations.map((calculation) => ({
       ...calculation,
-      expression: calculation.expression.replace(
-        /\[\s*(["'])((?:\\.|(?!\1).)*)\1\s*\]/g,
-        (match, quote: string, field: string) => {
-          const next = rename(field);
-          return next ? `[${quote}${next}${quote}]` : match;
-        }
-      ),
+      expression: renameExpressionFields(calculation.expression, rename),
     })),
     fieldSettings: settings.fieldSettings
       ? Object.fromEntries(

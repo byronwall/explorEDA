@@ -90,6 +90,32 @@ describe("singleTableProject", () => {
     });
   });
 
+  it("moves each way a formula names a field, and no other text", () => {
+    const { view } = singleTableProject({
+      name: "Formulas",
+      sourceName: "Deliveries.csv",
+      rows,
+      settings: {
+        ...settings,
+        calculations: [
+          {
+            resultColumnName: "days",
+            expression:
+              'if hours > 24 && service != "hours" then hours/24 else 0',
+          },
+          {
+            resultColumnName: "late",
+            expression: 'max(days, ["hours"])',
+          },
+        ],
+      },
+    });
+    expect(view.settings!.calculations.map((item) => item.expression)).toEqual([
+      'if ["deliveries.hours"] > 24 && ["deliveries.service"] != "hours" then ["deliveries.hours"]/24 else 0',
+      'max(days, ["deliveries.hours"])',
+    ]);
+  });
+
   it("moves fields a chart names in a list", () => {
     const names = ["route", "service"];
     const base = { layout: { x: 0, y: 0, w: 6, h: 4 }, filters: [], title: "" };
