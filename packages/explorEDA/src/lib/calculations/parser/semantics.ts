@@ -283,6 +283,57 @@ semantics.addOperation<ParsedExpression>("eval", {
   },
 });
 
+interface FieldMention {
+  name: string;
+  start: number;
+  end: number;
+}
+
+const mentions = (nodes: Node[]): FieldMention[] =>
+  nodes.flatMap((node) => node.fieldMentions());
+
+const mention = (node: Node): FieldMention[] => [
+  {
+    name: node.eval().name,
+    start: node.source.startIdx,
+    end: node.source.endIdx,
+  },
+];
+
+// Where the text names a field, as `Units` or `["Unit Price"]`.
+semantics.addOperation<FieldMention[]>("fieldMentions", {
+  _nonterminal: (...children: Node[]) => mentions(children),
+  _iter: (...children: Node[]) => mentions(children),
+  _terminal: () => [],
+  FunctionCall: (_name: Node, _open: Node, args: Node, _close: Node) =>
+    args.fieldMentions(),
+  fieldReference(_open: Node, _field: Node, _close: Node) {
+    return mention(this);
+  },
+  identifier(_first: Node, _rest: Node) {
+    return mention(this);
+  },
+});
+
+/** Renames the fields an expression names; text that doesn't parse stays. */
+export function renameExpressionFields(
+  input: string,
+  rename: (field: string) => string | undefined
+): string {
+  const match = grammar.match(input);
+  if (match.failed()) return input;
+  let text = input;
+  for (const { name, start, end } of (
+    semantics(match).fieldMentions() as FieldMention[]
+  ).reverse()) {
+    const next = rename(name);
+    // A new name, such as `orders.units`, may need the bracketed form.
+    if (next !== undefined)
+      text = `${text.slice(0, start)}[${JSON.stringify(next)}]${text.slice(end)}`;
+  }
+  return text;
+}
+
 export function parseExpression(input: string): Expression {
   const matchResult = grammar.match(input);
 
