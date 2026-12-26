@@ -109,13 +109,16 @@ describe("project row keys for every filter owner", () => {
   });
 });
 
-describe("a file with no key", () => {
-  // Two trips are alike in every column, so the file names no row.
+describe("a file whose key is missing or repeats", () => {
+  // Two trips are alike in every column, so no column names a row.
   const lines = ["Air,4", "Ground,30", "Ground,26", "Ground,30"];
-  const read = async (body: string[], header = "service,hours") => {
+  const read = async (
+    body: string[],
+    { header = "service,hours", key = "" } = {}
+  ) => {
     const { project, tables } = await readProjectFolder(
       memoryProjectFiles({
-        "exploreda.eda": "project @p\n\nsource @trips path=trips.csv\n",
+        "exploreda.eda": `project @p\n\nsource @trips ${key} path=trips.csv\n`,
         "trips.csv": `${[header, ...body].join("\n")}\n`,
       })
     );
@@ -125,41 +128,44 @@ describe("a file with no key", () => {
       tables,
       "trips"
     );
-    expect(diagnostics).toEqual([]);
+    expect(diagnostics.length > 0).toBe(key !== "");
     expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
     return { source, table: tables.trips!, rows };
   };
-  /** Hours of the rows a selection of `picked` finds in another read. */
-  const found = async (picked: number, body: string[], header?: string) => {
-    const before = await read(lines);
+  /** Hours of the rows a selection of `picked` finds after each new file. */
+  const found = async (picked: number, bodies: string[][], key?: string) => {
     const { settings } = compileDocument("table @t", { rows: [{ a: 1 }] });
     settings.charts[0]!.filters = [
       { type: "value", field: "__ID", values: [picked] },
     ];
-    const saved = encodeAnalysisRowKeys(
-      settings,
-      new Map(before.rows.map((row, index) => [index, row.key]))
-    );
-    const after = await read(body, header);
-    const decoded = decodeAnalysisRowKeys(
-      saved,
-      new Map(after.rows.map((row, index) => [row.key, index]))
-    );
-    const [filter] = decoded.charts[0]!.filters;
+    let { rows } = await read(lines, { key });
+    let shown = settings;
+    for (const body of bodies) {
+      const saved = encodeAnalysisRowKeys(
+        shown,
+        new Map(rows.map((row, index) => [index, row.key]))
+      );
+      ({ rows } = await read(body, { key }));
+      shown = decodeAnalysisRowKeys(
+        saved,
+        new Map(rows.map((row, index) => [row.key, index]))
+      );
+    }
+    const [filter] = shown.charts[0]!.filters;
     return {
-      hours: after.rows
+      hours: rows
         .filter((_, index) => applyFilter(index, filter!))
         .map((row) => row.values["trips.hours"]),
-      missing: unresolvedAnalysisRowKeys(decoded).length,
+      missing: unresolvedAnalysisRowKeys(shown).length,
     };
   };
 
   it("keeps a selection on its record through a new order", async () => {
-    expect(await found(2, [...lines].reverse())).toEqual({
+    expect(await found(2, [[...lines].reverse()])).toEqual({
       hours: [26],
       missing: 0,
     });
-    expect(await found(3, ["Sea,90", ...lines])).toEqual({
+    expect(await found(3, [["Sea,90", ...lines]])).toEqual({
       hours: [30],
       missing: 0,
     });
@@ -168,17 +174,24 @@ describe("a file with no key", () => {
   it("reports a record that is gone or changed, and picks no other", async () => {
     const none = { hours: [], missing: 1 };
     expect(
-      await found(2, ["Air,4", "Ground,30", "Sea,9", "Ground,30"])
+      await found(2, [["Air,4", "Ground,30", "Sea,9", "Ground,30"]])
     ).toEqual(none);
     // One of the two like trips is left, so the second one is gone.
-    expect(await found(3, lines.slice(0, 3))).toEqual(none);
+    expect(await found(3, [lines.slice(0, 3)])).toEqual(none);
+  });
+
+  it("finds a record saved while it was gone, once it is back", async () => {
+    const files = [["Ground,1", "Ground,2"], [...lines].reverse()];
+    const back = { hours: [26], missing: 0 };
+    expect(await found(2, files)).toEqual(back);
+    expect(await found(2, files, "key=service")).toEqual(back);
   });
 
   it("reports a record when the columns change, since values can trade places", async () => {
     // Renamed, the columns sort the other way round.
     const twins = ["1,2", "2,1"];
-    const before = await read(twins, "a,b");
-    const after = await read(twins, "z,b");
+    const before = await read(twins, { header: "a,b" });
+    const after = await read(twins, { header: "z,b" });
     const keys = new Set(before.rows.map((row) => row.key));
     expect(after.rows.filter((row) => keys.has(row.key))).toEqual([]);
   });

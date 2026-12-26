@@ -3,6 +3,7 @@ import type {
   AnalysisProject,
   AnalysisSourceRow,
 } from "@/types/AnalysisProject";
+import { countMatches } from "@/components/project/relationshipEditing";
 import { proposeLinks } from "./linkProposals";
 
 /** A project of tables, each with the fields its first row has. */
@@ -91,7 +92,7 @@ describe("proposeLinks", () => {
 
   it("counts a number and the same number as text as one key, as a lookup does", () => {
     // One code that isn't a number makes a file read the whole column as text.
-    const links = fileLinks({
+    const tables = {
       customers: [{ id: "7" }, { id: "8" }, { id: "X1" }],
       orders: [
         { id: 1, customerId: 7 },
@@ -101,12 +102,17 @@ describe("proposeLinks", () => {
         { line: 1, orderId: "1", customerId: "7" },
         { line: 2, orderId: "2", customerId: "8" },
       ],
-    });
+    };
+    const links = fileLinks(tables);
     // An item's customer is its order's, so that link is a shortcut.
     expect(links).toEqual([
       "orders.customerId -> customers.id 2/2",
       "items.orderId -> orders.id 2/2",
     ]);
+    // The Schema panel counts the accepted link the same way.
+    expect(
+      countMatches(tables.orders, "customerId", tables.customers, "id")
+    ).toMatchObject({ matched: 2, unmatched: 0 });
   });
 
   it("links a field named for another table to that table's id", () => {
