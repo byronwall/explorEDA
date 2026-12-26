@@ -405,6 +405,35 @@ row customer.region title="By region" at=0,10,12,5
     expect(chartCount()).toBe(8);
   });
 
+  it("checks a gap in the reports after the page has opened", async () => {
+    let gap = () => {};
+    let open: (() => void) | undefined;
+    const memory = openApp(
+      shopFiles(),
+      undefined,
+      // The first read of this file holds its text back.
+      (path) =>
+        path === "orders.eda" && !open
+          ? new Promise<void>((resolve) => (open = resolve))
+          : undefined,
+      {
+        watch: (_onChange, onGap) => {
+          gap = onGap!;
+          return () => {};
+        },
+      }
+    );
+    await waitFor(() => expect(open).toBeTruthy());
+    memory.editOutside(
+      "orders.eda",
+      shopFiles()["orders.eda"]!.replace("Orders by region", "Outside")
+    );
+    gap();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    open!();
+    await screen.findByText("Outside");
+  });
+
   it("reads the folder again after a read that failed, and says so when it can't", async () => {
     let failures = 0;
     const memory = openApp(shopFiles(), () =>
