@@ -376,7 +376,7 @@ export async function renameAnalysis(
   const others = takenPaths(folder).filter((item) => item !== path);
   const text = await files.read(path);
   const titled = /^dashboard .*$/m.test(text)
-    ? text.replace(/^dashboard .*$/m, `dashboard ${JSON.stringify(name)}`)
+    ? text.replace(/^dashboard .*$/m, () => `dashboard ${JSON.stringify(name)}`)
     : `dashboard ${JSON.stringify(name)}\n${text}`;
   // A name that keeps the file's path changes its text only.
   if (analysisPathFor(name, others) === path) {

@@ -184,7 +184,7 @@ describe("project actions", () => {
       await readProjectFolder(files),
       {
         path: created,
-        name: "West vs East",
+        name: "West vs $$ East",
       }
     );
     expect(renamed).toBe("west-vs-east.eda");
@@ -192,7 +192,7 @@ describe("project actions", () => {
     const folder = await readProjectFolder(files);
     expect(
       folder.analyses.find((analysis) => analysis.path === renamed)!.result.name
-    ).toBe("West vs East");
+    ).toBe("West vs $$ East");
   });
 
   it("never replaces a file made under the next free name since the folder was read", async () => {
