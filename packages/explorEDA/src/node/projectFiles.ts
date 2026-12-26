@@ -324,10 +324,15 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
         await fs.mkdir(path.dirname(target), { recursive: true });
         // Write beside the file, then rename, so a reader never sees half.
         const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
-        await fs.writeFile(temporary, text, "utf8");
+        const old = await fs.stat(target).catch(orMissing);
+        const mode = old && old.mode & 0o7777;
         const mine = () =>
           written.set(normalizeProjectPath(projectPath)!, hash(text));
         try {
+          await fs.writeFile(temporary, text, { encoding: "utf8", mode });
+          // The new file keeps who may read, write or run the old one. The
+          // process's mask can take some of that from the mode above.
+          if (mode !== undefined) await fs.chmod(temporary, mode);
           await commitIfUnchanged(
             projectPath,
             temporary,

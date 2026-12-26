@@ -254,6 +254,18 @@ describe("node project files", () => {
     });
   });
 
+  it("keeps who may read, write and run the file through a save", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const target = path.join(root, "a.eda");
+    for (const mode of [0o600, 0o666, 0o755]) {
+      await fs.chmod(target, mode);
+      const files = nodeProjectFiles(root);
+      const now = await files.read("a.eda");
+      await files.write("a.eda", `${now}more\n`, textVersion(now));
+      expect((await fs.stat(target)).mode & 0o777).toBe(mode);
+    }
+  });
+
   it("leaves no temporary file behind after a write", async () => {
     const root = seedFolder({});
     const files = nodeProjectFiles(root);
