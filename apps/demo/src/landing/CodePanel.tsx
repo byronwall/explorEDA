@@ -37,13 +37,22 @@ export function CopyButton({
   );
 }
 
+/** GitHub's light theme, with comments dark enough to read on white. */
+const lightTheme = {
+  ...themes.github,
+  styles: [
+    ...themes.github.styles,
+    { types: ["comment"], style: { color: "#6a737d" } },
+  ],
+};
+
 function HighlightedCode({ code }: { code: string }) {
   const dark = useRootIsDark();
   return (
     <Highlight
       code={code}
       language="tsx"
-      theme={dark ? themes.vsDark : themes.github}
+      theme={dark ? themes.vsDark : lightTheme}
     >
       {({ tokens, getLineProps, getTokenProps }) => (
         <code>
