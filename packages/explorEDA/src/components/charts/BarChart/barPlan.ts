@@ -148,10 +148,10 @@ export interface BarMark {
   /** The value as the readout and accessible name show it. */
   valueText: string;
   /**
-   * The count over every source row, when other filters lower the bar.
+   * The bar's value over every source row, when other filters lower it.
    * The chart draws it as a faint bar behind, so the share left reads at once.
    */
-  total?: { value: number; y: number; height: number };
+  total?: { value: number; valueText: string; y: number; height: number };
   /** Whether this chart's value filter includes the bar, when one exists. */
   selected?: boolean;
   /** The aggregate, count or bin row that sets the bar's value. */
@@ -515,7 +515,7 @@ export function planBarChart({
             )
           : (result?.rows ?? []);
   // The same categories over every row, in the order the bars use.
-  const domainRows = snapshot.domainAggregate?.rows ?? [];
+  const domainRows = shareRows(snapshot.domainAggregate?.rows ?? []);
   const slotRows =
     mode !== "aggregate"
       ? []
@@ -551,10 +551,7 @@ export function planBarChart({
             ]
           : []
       );
-    domainValues = [
-      ...values(shareRows(snapshot.domainAggregate?.rows ?? []), "all:"),
-      ...values(rows),
-    ];
+    domainValues = [...values(domainRows, "all:"), ...values(rows)];
   } else if (histogram) {
     domainValues = (rows as BinRow[]).map((row) => ({
       id: row.id,
@@ -898,6 +895,7 @@ export function planBarChart({
       totalValue !== undefined && totalValue > row.value
         ? {
             value: totalValue,
+            valueText: formatValue(totalValue),
             y: Math.min(baseline, yScale(totalValue)),
             height: Math.abs(baseline - yScale(totalValue)),
           }

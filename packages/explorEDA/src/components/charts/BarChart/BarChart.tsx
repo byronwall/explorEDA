@@ -85,28 +85,25 @@ function HoverReadout({
 }) {
   const bar = plan.bars.find((item) => item.id === id);
   if (!bar) return null;
-  const rows =
-    plan.mode === "aggregate" || plan.shared ? bar.row.rowCount : bar.value;
+  // These bars show a value other than their row count.
+  const measured = plan.mode === "aggregate" || Boolean(plan.shared);
+  const rows = measured ? bar.row.rowCount : bar.value;
   return (
     <ChartReadout fallbackClassName="eda-chart-readout-inline">
       <span className="eda-readout-item">
         <span>{plan.fieldLabel}</span>
         <b>{barLabel(bar, format, Boolean(plan.histogram))}</b>
       </span>
-      {(plan.mode === "aggregate" || plan.shared) && (
+      {measured && (
         <span className="eda-readout-item">
           <span>{plan.valueLabel}</span>
           <b>{bar.valueText}</b>
         </span>
       )}
-      {plan.mode === "aggregate" && bar.total && (
+      {measured && bar.total && (
         <span className="eda-readout-item">
           <span>All rows</span>
-          <b>
-            {bar.total.value.toLocaleString(undefined, {
-              maximumFractionDigits: 2,
-            })}
-          </b>
+          <b>{bar.total.valueText}</b>
         </span>
       )}
       {bar.row.sampleSize !== undefined && (
@@ -119,7 +116,7 @@ function HoverReadout({
         <span>Rows</span>
         <b>
           {rows.toLocaleString()}
-          {bar.total && plan.mode !== "aggregate"
+          {bar.total && !measured
             ? ` of ${bar.total.value.toLocaleString()}`
             : ""}
         </b>
