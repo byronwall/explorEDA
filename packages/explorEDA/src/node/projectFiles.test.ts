@@ -329,8 +329,11 @@ describe("node project files", () => {
       await fs.chmod(path.join(root, "empty.eda"), 0o644);
       writeFileSync(path.join(root, "other.eda"), "theirs\n");
       await vi.waitFor(() => expect(seen).toContain("other.eda"));
-      stop();
       expect(seen).toEqual(["other.eda"]);
+      // Removing it is a change, though the text was empty.
+      await fs.rm(path.join(root, "empty.eda"));
+      await vi.waitFor(() => expect(seen).toContain("empty.eda"));
+      stop();
     }
   );
 
