@@ -367,7 +367,11 @@ describe("project actions", () => {
       projectName: "shop",
       layout: "visible",
     });
-    await removeSource(files, await readProjectFolder(files), "plays");
+    files.editOutside("gone.eda", 'eda query=plays\ndashboard "Gone"\n');
+    const folder = await readProjectFolder(files);
+    // Another tab removes an analysis after the page read the folder.
+    files.editOutside("gone.eda", undefined);
+    await removeSource(files, folder, "plays");
     expect(files.snapshot()).toEqual({
       "exploreda.eda": project,
       "kept.eda": 'eda query=plays\ndashboard "Mine"\n',

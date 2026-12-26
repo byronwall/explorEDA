@@ -398,6 +398,8 @@ export async function removeSource(
   if (!path) {
     return;
   }
+  // Before the source goes: when an analysis can't be read, nothing does.
+  const starters = await untouchedStarters(files, folder, sourceId);
   let found = false;
   await changeProjectText(files, folder, "visible", (text) => {
     const refusal = sourceChanged(path, sourceId, "removed");
@@ -408,7 +410,7 @@ export async function removeSource(
   if (!found) {
     return;
   }
-  for (const starter of await untouchedStarters(files, folder, sourceId)) {
+  for (const starter of starters) {
     await files
       .remove(starter, textVersion(starterText(sourceId, starter)))
       .catch((error: unknown) => {
