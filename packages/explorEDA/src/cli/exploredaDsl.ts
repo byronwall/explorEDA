@@ -321,7 +321,13 @@ function main(args: string[]): number | Promise<number> {
       const target = realpathSync(file);
       return nodeProjectFiles(dirname(target))
         .write(basename(target), formatted, textVersion(text))
-        .then(() => 0);
+        .then(
+          () => 0,
+          (error: Error) => {
+            console.error(error.message);
+            return 1;
+          }
+        );
     } else {
       process.stdout.write(formatted);
     }
