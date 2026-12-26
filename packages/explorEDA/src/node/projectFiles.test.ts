@@ -1,4 +1,5 @@
 import fsSync, {
+  lstatSync,
   mkdtempSync,
   mkdirSync,
   promises as fs,
@@ -253,6 +254,88 @@ describe("node project files", () => {
       code: "refused",
     });
   });
+
+  it("saves into the file a link names, only inside the folder", async () => {
+    const outside = path.join(seedFolder({ "far.eda": "one\n" }), "far.eda");
+    const root = seedFolder({ "deep/real.eda": "one\n" });
+    symlinkSync("deep/real.eda", path.join(root, "near.eda"));
+    symlinkSync(outside, path.join(root, "far.eda"));
+    symlinkSync("nowhere.eda", path.join(root, "gone.eda"));
+    const files = nodeProjectFiles(root);
+    await files.write("near.eda", "two\n", textVersion("one\n"));
+    expect(readFileSync(path.join(root, "deep/real.eda"), "utf8")).toBe(
+      "two\n"
+    );
+    await expect(
+      files.write("far.eda", "two\n", textVersion("one\n"))
+    ).rejects.toMatchObject({
+      code: "refused",
+      message:
+        "far.eda is a link to a file outside the project folder, so it can't be written.",
+    });
+    expect(readFileSync(outside, "utf8")).toBe("one\n");
+    for (const name of ["near.eda", "far.eda", "gone.eda"]) {
+      // The name is taken, so a new file goes to the next one.
+      await expect(
+        files.write(name, "new\n", textVersion(undefined))
+      ).rejects.toMatchObject({ code: "conflict" });
+      expect(lstatSync(path.join(root, name)).isSymbolicLink()).toBe(true);
+    }
+    expect(await files.list()).toEqual(["deep/real.eda"]);
+  });
+
+  // Root may write any file.
+  it.skipIf(process.getuid?.() === 0)(
+    "refuses a save over a read-only file",
+    async () => {
+      const root = seedFolder({ "a.eda": "one\n" });
+      const target = path.join(root, "a.eda");
+      await fs.chmod(target, 0o444);
+      const files = nodeProjectFiles(root);
+      await expect(
+        files.write("a.eda", "two\n", textVersion("one\n"))
+      ).rejects.toMatchObject({
+        code: "refused",
+        message: "a.eda is read-only, so it wasn't saved.",
+      });
+      expect(readFileSync(target, "utf8")).toBe("one\n");
+      // Its name is taken, and text it already holds needs no save.
+      await expect(
+        files.write("a.eda", "two\n", textVersion(undefined))
+      ).rejects.toMatchObject({ code: "conflict" });
+      await files.write("a.eda", "one\n", textVersion(undefined));
+      expect(await files.list()).toEqual(["a.eda"]);
+    }
+  );
+
+  it.skipIf(process.getuid?.() === 0)(
+    "doesn't report a file made writable again after it refused a save",
+    async () => {
+      const root = seedFolder({ "a.eda": "one\n", "empty.eda": "" });
+      const files = nodeProjectFiles(root);
+      for (const name of ["a.eda", "empty.eda"]) {
+        await fs.chmod(path.join(root, name), 0o444);
+        const now = await files.read(name);
+        await expect(
+          files.write(name, "two\n", textVersion(now))
+        ).rejects.toMatchObject({ code: "refused" });
+      }
+      // The events of making the files are over by now.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const seen: string[] = [];
+      const stop = files.watch!((paths) => seen.push(...paths));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await fs.chmod(path.join(root, "a.eda"), 0o644);
+      await fs.chmod(path.join(root, "empty.eda"), 0o644);
+      writeFileSync(path.join(root, "other.eda"), "theirs\n");
+      await vi.waitFor(() => expect(seen).toContain("other.eda"));
+      expect(seen).toEqual(["other.eda"]);
+      // Removing it is a change, though the text was empty.
+      await fs.rm(path.join(root, "empty.eda"));
+      await vi.waitFor(() => expect(seen).toContain("empty.eda"));
+      stop();
+    }
+  );
 
   it("keeps who may read, write and run the file through a save", async () => {
     const root = seedFolder({ "a.eda": "one\n" });
