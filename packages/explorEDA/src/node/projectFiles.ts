@@ -248,19 +248,22 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
       ? path.resolve(projectPath)
       : resolve(projectPath);
 
+  /** Whether a path with no links left in it is inside the folder. */
+  const isInside = async (real: string) => {
+    const relative = path.relative(await fs.realpath(root), real);
+    return !relative.startsWith("..") && !path.isAbsolute(relative);
+  };
+
   /** The absolute path to write, or a refusal when it leaves the folder. */
   const writable = async (projectPath: string) => {
     const target = resolve(projectPath);
     if (target) {
       // A link inside the folder must not lead a write outside it.
-      const realRoot = await fs.realpath(root);
       let existing = path.dirname(target);
       while (!(await exists(existing))) {
         existing = path.dirname(existing);
       }
-      const realParent = await fs.realpath(existing);
-      const relative = path.relative(realRoot, realParent);
-      if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
+      if (await isInside(await fs.realpath(existing))) {
         return target;
       }
     }
@@ -269,6 +272,37 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
       projectPath,
       `${projectPath} is outside the project folder, so it can't be written.`
     );
+  };
+
+  /**
+   * The file a save to `target` replaces: the one a link names, so the link
+   * stays. `refusal` says why that file can't be replaced.
+   */
+  const replaced = async (projectPath: string, target: string) => {
+    let file = target;
+    const named = await fs.lstat(target).catch(orMissing);
+    if (named?.isSymbolicLink()) {
+      const real = await fs.realpath(target).catch(orMissing);
+      // A link to a file that isn't there. The name is taken all the same.
+      if (!real) throw conflictError(projectPath, "");
+      if (!(await isInside(real))) {
+        return {
+          file: real,
+          refusal: `${projectPath} is a link to a file outside the project folder, so it can't be written.`,
+        };
+      }
+      file = real;
+    }
+    // A save puts a new file in the old one's place, which the old one's
+    // own permissions wouldn't stop.
+    const refusal = await fs.access(file, fs.constants.W_OK).then(
+      () => undefined,
+      (error) => {
+        if (errorCode(error) === "ENOENT") return undefined;
+        return `${projectPath} is read-only, so it wasn't saved.`;
+      }
+    );
+    return { file, refusal };
   };
 
   return {
@@ -320,7 +354,19 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
     },
     write(projectPath, text, ifVersion) {
       return inTurn(async () => {
-        const target = await writable(projectPath);
+        const named = await writable(projectPath);
+        const { file: target, refusal } = await replaced(projectPath, named);
+        if (refusal) {
+          // Text the caller hasn't read is a conflict first, so a caller
+          // that makes a new file goes on to the next free name.
+          const current = await fs.readFile(target, "utf8");
+          checkVersion(projectPath, current, text, ifVersion);
+          if (current === text) return;
+          // The caller knows this text. Making the file writable again
+          // isn't a change to report, which would drop the refused edit.
+          written.set(normalizeProjectPath(projectPath)!, hash(current));
+          throw new ProjectFileError("refused", projectPath, refusal);
+        }
         await fs.mkdir(path.dirname(target), { recursive: true });
         // Write beside the file, then rename, so a reader never sees half.
         const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;

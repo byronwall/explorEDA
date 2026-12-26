@@ -1,11 +1,5 @@
 /* eslint-disable no-console -- a command-line tool prints its results */
-import {
-  accessSync,
-  constants,
-  existsSync,
-  readFileSync,
-  realpathSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import {
@@ -317,10 +311,8 @@ async function checkNotebook(
  */
 async function replaceText(file: string, text: string, next: string) {
   try {
-    // The file a link names is the one to replace, not the link. The write
-    // puts a new file in its place, which a read-only file wouldn't stop.
+    // From the real file's own folder, so a link may name one anywhere.
     const target = realpathSync(file);
-    accessSync(target, constants.W_OK);
     await nodeProjectFiles(dirname(target)).write(
       basename(target),
       next,
