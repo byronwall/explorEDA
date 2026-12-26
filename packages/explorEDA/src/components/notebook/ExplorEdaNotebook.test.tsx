@@ -633,22 +633,30 @@ describe("ExplorEdaNotebook with several queries", () => {
     expect(value("regions")).toHaveTextContent(/^2$/);
   });
 
-  it("names the query of an explored chart", () => {
+  // The chart panels don't re-render for a new callback, so a host's second
+  // one must still be the one that runs.
+  it("names the query of an explored chart to the host's latest callback", () => {
+    const first = vi.fn();
     const explore = vi.fn();
-    render(
+    const data = orders;
+    const queries = { regions };
+    const view = (onExploreChart: typeof explore) => (
       <ExplorEdaNotebook
         text={text}
-        data={orders}
-        queries={{ regions }}
-        onExploreChart={explore}
+        data={data}
+        queries={queries}
+        onExploreChart={onExploreChart}
       />
     );
+    const { rerender } = render(view(first));
+    rerender(view(explore));
     for (const button of screen.getAllByRole("button", { name: /^Explore/ }))
       fireEvent.click(button);
     expect(explore.mock.calls.map(([id, , queryId]) => [id, queryId])).toEqual([
       ["by-region", undefined],
       ["names", "regions"],
     ]);
+    expect(first).not.toHaveBeenCalled();
   });
 
   it("charts nothing in a block whose query has no rows here", () => {

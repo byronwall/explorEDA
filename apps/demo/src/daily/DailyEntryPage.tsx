@@ -423,22 +423,19 @@ function NotebookContent({
     kept.current.set(id, rows);
     return rows;
   };
-  // While a query can't answer, every block shows the last rows that did.
-  const broken = sourceResult.queryProblems.length > 0;
+  // While the first query's name matches none, its blocks show the rows of
+  // the last one that did. Each other query still counts its own rows.
   const lastId = useRef(entry.query);
-  if (!broken) lastId.current = sourceResult.queryId;
+  if (loaded.project.queries.some((item) => item.id === sourceResult.queryId))
+    lastId.current = sourceResult.queryId;
   const shownId = lastId.current;
-  const rows = broken
-    ? kept.current.get(shownId)!
-    : keep(shownId, sourceResult.rows);
-  const queryRows = broken
-    ? undefined
-    : Object.fromEntries(
-        Object.entries(sourceResult.queryRows).map(([id, found]) => [
-          id,
-          keep(id, found),
-        ])
-      );
+  const rows = keep(shownId, sourceResult.rows);
+  const queryRows = Object.fromEntries(
+    Object.entries(sourceResult.queryRows).map(([id, found]) => [
+      id,
+      keep(id, found),
+    ])
+  );
   const typesOf = (queryId: string) =>
     queryId === entry.query ? loaded.fieldTypes : undefined;
   const sourceInvalid = sourceResult.diagnostics.some(
@@ -477,7 +474,7 @@ function NotebookContent({
       version: (current?.version ?? 0) + 1,
       rowsOpen,
       queryId,
-      data: queryId === shownId ? rows : queryRows![queryId]!,
+      data: queryId === shownId ? rows : queryRows[queryId]!,
     }));
   };
   useEffect(() => {

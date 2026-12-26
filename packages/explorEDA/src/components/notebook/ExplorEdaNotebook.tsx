@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -571,6 +572,16 @@ export function ExplorEdaNotebook({
 }: ExplorEdaNotebookProps) {
   const ownMemory = useRef<Record<number, string>>({});
   const memory = lastValid ?? ownMemory;
+  // A chart panel doesn't re-render for a new callback, so blocks get one
+  // that stays the same and calls the host's latest.
+  const host = useRef(onExploreChart);
+  useEffect(() => {
+    host.current = onExploreChart;
+  });
+  const explore = useCallback<NonNullable<typeof onExploreChart>>(
+    (...args) => host.current?.(...args),
+    []
+  );
   // The same IDs keep the same groups, however often the rows change.
   const queryIds = queries && JSON.stringify(Object.keys(queries));
   const groups = useMemo(
@@ -635,7 +646,7 @@ export function ExplorEdaNotebook({
       <CalculationEditorProvider>
         <ChartDraftProvider>
           <HostProblems.Provider value={hostProblems}>
-            <ExploreChart.Provider value={onExploreChart}>
+            <ExploreChart.Provider value={onExploreChart && explore}>
               <NotebookKeepContext.Provider value={edits.keep}>
                 {used.reduceRight<ReactNode>(
                   (inner, group) => (
