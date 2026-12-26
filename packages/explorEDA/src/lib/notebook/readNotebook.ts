@@ -8,7 +8,9 @@ import {
   aggregatedBy,
   evaluateAnalysisQuery,
 } from "@/lib/analysis/evaluateProject";
+import { declaredFields } from "@/components/project/queryInput";
 import type { DslDiagnostic } from "@/lib/dsl";
+import type { DslField } from "@/lib/dsl/compile";
 import type {
   AnalysisDiagnostic,
   AnalysisProject,
@@ -37,12 +39,21 @@ export interface NotebookContext {
 
 type Rows = Array<Record<string, datum>>;
 
+interface QueryOutput {
+  rows: Rows;
+  fields: DslField[];
+}
+
 export interface NotebookReadResult extends NotebookCompileResult {
   queryId: string;
   /** The rows the notebook's own blocks chart; write-back needs them too. */
   rows: Rows;
   /** Rows of each other query a block names, by query ID. */
   queryRows: Record<string, Rows>;
+  /** The fields `rows` have, which a query with no rows still declares. */
+  fields: DslField[];
+  /** The fields of each other query, by query ID. */
+  queryFields: Record<string, DslField[]>;
   /** The charts each other query's blocks compile to, by query ID. */
   querySettings: Record<string, NotebookCompileResult["settings"]>;
   /** Queries the text names that can't give rows, at the lines that do. */
@@ -111,7 +122,7 @@ export function readNotebookText(
   const known = project.queries.map((item) => item.id);
   // Why a query can't answer, by its ID. Each block that reads it says so.
   const failures = new Map<string, Failure[]>();
-  const rowsOf = (id: string): Rows | undefined => {
+  const outputOf = (id: string): QueryOutput | undefined => {
     if (!known.includes(id)) {
       failures.set(id, [
         {
@@ -128,36 +139,38 @@ export function readNotebookText(
       return undefined;
     }
     try {
-      const { rows, diagnostics } = evaluateAnalysisQuery(
-        project,
-        tables,
-        id,
-        {}
-      );
-      const blocking = blockingFailures(id, diagnostics, context);
+      const evaluation = evaluateAnalysisQuery(project, tables, id, {});
+      const blocking = blockingFailures(id, evaluation.diagnostics, context);
       if (blocking.length) failures.set(id, blocking);
-      return rows.map((row) => row.data);
+      return {
+        rows: evaluation.rows.map((row) => row.data),
+        fields: declaredFields(evaluation),
+      };
     } catch (error) {
       failures.set(id, [
         {
           message: `${id} can't run: ${error instanceof Error ? error.message : String(error)}`,
         },
       ]);
-      return [];
+      return { rows: [], fields: [] };
     }
   };
-  const rows = rowsOf(queryId) ?? [];
+  const { rows, fields } = outputOf(queryId) ?? { rows: [], fields: [] };
   const queryRows: Record<string, Rows> = {};
+  const queryFields: Record<string, DslField[]> = {};
   for (const id of new Set(named.map((query) => query?.id ?? queryId))) {
     if (id === queryId) continue;
-    const found = rowsOf(id);
-    if (found) queryRows[id] = found;
+    const found = outputOf(id);
+    if (!found) continue;
+    queryRows[id] = found.rows;
+    queryFields[id] = found.fields;
   }
   const groups = Object.keys(queryRows);
   const options = { name: context.name, lastValid: context.lastValid, groups };
   const main = compileNotebook(text, {
     ...options,
     rows,
+    fields,
     oneRowPer: aggregatedBy(project, queryId),
   });
   // Each other query's blocks compile apart, against that query's rows.
@@ -165,6 +178,7 @@ export function readNotebookText(
     compileNotebook(text, {
       ...options,
       rows: queryRows[group]!,
+      fields: queryFields[group]!,
       group,
       oneRowPer: aggregatedBy(project, group),
     })
@@ -202,6 +216,8 @@ export function readNotebookText(
     queryId,
     rows,
     queryRows,
+    fields,
+    queryFields,
     queryProblems: problems,
     querySettings: Object.fromEntries(
       groups.map((group, index) => [group, others[index]!.settings])

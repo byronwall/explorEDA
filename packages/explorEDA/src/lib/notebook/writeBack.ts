@@ -549,9 +549,9 @@ function rewriteLines(
 function partFor(
   settings: SavedDataStructure,
   chartId: string,
-  rows: Array<Record<string, datum>>
+  { rows, fields }: NotebookCompileOptions
 ) {
-  return exportParts(settings, { rows }).charts.find(
+  return exportParts(settings, { rows, fields }).charts.find(
     (item) => item.id === chartId
   );
 }
@@ -598,8 +598,8 @@ export function writeBackChart(
       item.id === chart.id ? chart : item
     ),
   };
-  const before = partFor(compiled.settings, chart.id, options.rows);
-  const after = partFor(afterSettings, chart.id, options.rows);
+  const before = partFor(compiled.settings, chart.id, options);
+  const after = partFor(afterSettings, chart.id, options);
   if (!before || !after) {
     return unsupported("This change has no text form, so it was undone.");
   }
@@ -623,7 +623,7 @@ export function writeBackChart(
     if (edits) {
       const spliced = applyEdits(lines, edits).join("\n");
       const { settings } = compileNotebook(spliced, options);
-      if (samePart(partFor(settings, chart.id, options.rows), after)) {
+      if (samePart(partFor(settings, chart.id, options), after)) {
         return { kind: "splice", text: spliced };
       }
     }
@@ -641,7 +641,7 @@ export function writeBackChart(
     // A rewrite can change an unnamed chart's ID; find it by its position.
     const rebuilt = compileNotebook(rewritten, options);
     const id = rebuilt.blocks[block.index]?.charts[position]?.id;
-    if (id && samePart(partFor(rebuilt.settings, id, options.rows), after)) {
+    if (id && samePart(partFor(rebuilt.settings, id, options), after)) {
       return { kind: "rewrite", text: rewritten };
     }
   }
