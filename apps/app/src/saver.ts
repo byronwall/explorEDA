@@ -71,6 +71,16 @@ export class FolderSaver {
   ) {}
 
   /**
+   * Forgets the files known so far, as the page starts over from a new
+   * read. `known` then names the files it shows, so one that the page
+   * renamed or removed isn't taken for an outside change.
+   */
+  startOver() {
+    this.onDisk.clear();
+    this.texts.clear();
+  }
+
+  /**
    * Records what a file holds: `text` in the form a save would write it,
    * and `disk`, the file's own text (undefined when it doesn't exist).
    * They differ when a person wrote the file by hand.

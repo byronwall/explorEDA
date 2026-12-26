@@ -109,6 +109,14 @@ function unsaved(paths: string[]) {
     : "";
 }
 
+/** Outside changes the page can't show until its edits are saved. */
+interface Waiting {
+  paths: string[];
+  by?: string;
+}
+const waitingNotice = ({ paths, by }: Waiting) =>
+  `${describeChange(paths, by, ".")} The project reloads once your other edits are saved.${unsaved(paths)}`;
+
 /** What a refresh read, in a sentence. */
 export function describeReads(
   read: { sourceId: string; rows: number; connection: string }[]
@@ -255,10 +263,7 @@ export function App({
   const now = () => ++clock.current;
   /** The files the page shows, as last read. */
   const shownFiles = useRef<Shown>({ listed: new Set(), reads: new Map() });
-  /** Outside changes the page can't show yet, since an edit didn't save. */
-  const waiting = useRef<{ paths: string[]; by?: string } | undefined>(
-    undefined
-  );
+  const waiting = useRef<Waiting | undefined>(undefined);
   const showWaiting = useRef<(() => void) | undefined>(undefined);
   /**
    * Reads the folder with every edit the page has made in it, and starts
@@ -330,7 +335,7 @@ export function App({
         previous.status === "ready"
           ? {
               ...previous,
-              notice: `${error.message.replace(/\.?$/, ".")} Your edits are kept here; the folder wasn't read again.`,
+              notice: `${error.message.replace(/\.?$/, ".")} Your edits are kept here; the folder wasn't read again.${waiting.current ? ` ${waitingNotice(waiting.current)}` : ""}`,
             }
           : previous
       );
@@ -339,7 +344,8 @@ export function App({
 
   useEffect(() => {
     let current = true;
-    Promise.all([files.info(), readAll(files, now)])
+    // Reloads wait for the first read, and so does the check after a gap.
+    reloads.current = Promise.all([files.info(), readAll(files, now)])
       .then(([info, { folder, fetched, shown }]) => {
         if (!current) {
           return;
@@ -410,7 +416,7 @@ export function App({
               previous.status === "ready"
                 ? {
                     ...previous,
-                    notice: `${describeChange(paths, who, ".")} The project reloads once your other edits are saved.${unsaved(paths)}`,
+                    notice: waitingNotice({ paths, by: who }),
                     unread: true,
                   }
                 : previous
@@ -455,9 +461,10 @@ export function App({
       }
       await Promise.all(
         [...reads].map(async ([path, { version }]) => {
-          if (version === undefined || saver.knows(path)) return;
+          if (saver.knows(path)) return;
           try {
             const text = await files.read(path).catch(orMissing);
+            // A file that couldn't be read then has no version.
             if (textVersion(text) !== version) changed.add(path);
           } catch {
             // Not a change; a reload would say why it can't be read.

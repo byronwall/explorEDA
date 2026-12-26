@@ -346,6 +346,15 @@ row customer.region title="By region" at=0,10,12,5
       /^products.eda changed on disk\. The project reloads once/
     );
     expect(chartCount()).toBe(8);
+    // An action that can't run now says so, and still names the file.
+    fireEvent.click(await button("New analysis"));
+    fireEvent.change(await screen.findByPlaceholderText("Revenue by region"), {
+      target: { value: "Fresh" },
+    });
+    fireEvent.click(await button("Create"));
+    await screen.findByText(
+      /the folder wasn't read again\. products.eda changed on disk\./
+    );
 
     refuse = false;
     fireEvent.click(await button("Duplicate Orders by channel"));
@@ -366,13 +375,19 @@ row customer.region title="By region" at=0,10,12,5
       },
     });
     await waitFor(() => expect(chartCount()).toBe(7));
-    // The page's own save is no outside change, so its Undo steps stay.
+    // The page's own rename and save are no outside change, so its Undo
+    // steps stay.
+    const menu = await button("More for Orders");
+    fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const name = await screen.findByLabelText("New name for Orders");
+    fireEvent.change(name, { target: { value: "Receipts" } });
+    fireEvent.submit(name.closest("form")!);
+    await screen.findByText(/^Renamed orders.eda/);
+    const renamed = memory.snapshot()["receipts.eda"];
     fireEvent.click(await button("Duplicate Orders by region"));
     await waitFor(
-      () =>
-        expect(memory.snapshot()["orders.eda"]).not.toBe(
-          shopFiles()["orders.eda"]
-        ),
+      () => expect(memory.snapshot()["receipts.eda"]).not.toBe(renamed),
       { timeout: 3000 }
     );
     gap();
