@@ -611,7 +611,11 @@ function periodSelection(
     values: columns
       .map((column) => column.value as number)
       .filter(
-        (start) => start <= max && heatmapPeriod(start, interval)!.end > min
+        (start) =>
+          // A range that ends before it starts keeps no rows.
+          min <= max &&
+          start <= max &&
+          heatmapPeriod(start, interval)!.end > min
       ),
   };
 }
