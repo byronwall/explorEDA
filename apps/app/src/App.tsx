@@ -26,6 +26,7 @@ import {
   openView,
   removeSource,
   renameAnalysis,
+  replaceDatabaseSource,
 } from "./projectActions";
 import {
   readErrorText,
@@ -427,34 +428,21 @@ export function App({
     );
   }
   const { folder, info } = loaded;
-  /** Removes a source while its lines are the ones this page shows. */
-  const removeShown = (sourceId: string) =>
-    removeSource(
-      files,
-      folder,
-      sourceId,
-      // The page's own saves count as shown; the folder is as first read.
-      saver.knownText(folder.projectPath ?? "")
-    );
-  /** Adds database sources, reads each, and opens `main`'s analysis. */
-  const addSources = async (
-    sources: { sourceId: string; database: DatabaseSource }[],
-    main: string,
-    /** True when each source takes the place of one with its ID. */
-    replace = false
+  /**
+   * The project text this page shows. The page's own saves count as shown;
+   * the folder is as first read.
+   */
+  const shownText = () => saver.knownText(folder.projectPath ?? "");
+  /**
+   * Makes a change that puts database sources in the project, reads each,
+   * and opens the analysis the change returns.
+   */
+  const readInto = async (
+    sources: { sourceId: string }[],
+    change: () => Promise<string>
   ) => {
     await saver.flush();
-    if (replace) {
-      for (const { sourceId } of sources) {
-        await removeShown(sourceId);
-      }
-    }
-    const path = await addDatabaseSources(files, folder, {
-      sources,
-      main,
-      projectName: info.name,
-      layout: info.layout,
-    });
+    const path = await change();
     const read: { sourceId: string; rows: number; connection: string }[] = [];
     const failed: string[] = [];
     for (const { sourceId } of sources) {
@@ -486,6 +474,18 @@ export function App({
         .join(" ")
     );
   };
+  const addSources = (
+    sources: { sourceId: string; database: DatabaseSource }[],
+    main: string
+  ) =>
+    readInto(sources, () =>
+      addDatabaseSources(files, folder, {
+        sources,
+        main,
+        projectName: info.name,
+        layout: info.layout,
+      })
+    );
   const act =
     (
       run: () => Promise<string | undefined>,
@@ -610,7 +610,14 @@ export function App({
               addSources([{ sourceId, database }], sourceId),
             addSources,
             replaceSource: (sourceId, database) =>
-              addSources([{ sourceId, database }], sourceId, true),
+              readInto([{ sourceId }], () =>
+                replaceDatabaseSource(files, folder, {
+                  sourceId,
+                  database,
+                  projectName: info.name,
+                  shown: shownText(),
+                })
+              ),
             tableColumns: (connectionId: string, table: string) =>
               files.databases!.tableColumns(connectionId, table),
           } satisfies ProjectActions["database"],
@@ -627,7 +634,7 @@ export function App({
           removeSource: (sourceId: string) =>
             act(
               async () => {
-                await removeShown(sourceId);
+                await removeSource(files, folder, sourceId, shownText());
                 readErrors.current.delete(sourceId);
                 return undefined;
               },

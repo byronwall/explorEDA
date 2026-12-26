@@ -14,6 +14,7 @@ import {
   openView,
   removeSource,
   renameAnalysis,
+  replaceDatabaseSource,
 } from "./projectActions";
 
 const SALES = "order_id,region,revenue\nA1,West,10\nA2,East,20\n";
@@ -413,6 +414,57 @@ describe("project actions", () => {
     expect(files.snapshot()["exploreda.eda"]).toBe(
       before.replace("\nsource @plays db=app table=p\n", "")
     );
+  });
+
+  it("replaces a source in one change, or leaves it as it was", async () => {
+    const project =
+      "project @shop\n\nconnection @app driver=sqlite path=app.db\n";
+    const before = `${project}\nsource @plays db=app table=p\n`;
+    const after = `${project}\nsource @plays db=app sql=@queries/plays.sql\n`;
+    const mine = 'eda query=plays\ndashboard "Mine"\n';
+    let refused = "";
+    const files = memoryProjectFiles(
+      { "exploreda.eda": before, "plays.eda": mine, "mix.eda": mine },
+      { refuse: (path) => path === refused }
+    );
+    const folder = await readProjectFolder(files);
+    const replace = () =>
+      replaceDatabaseSource(files, folder, {
+        sourceId: "plays",
+        database: {
+          connection: "app",
+          sql: "SELECT id FROM p",
+          sqlFile: "queries/plays.sql",
+        },
+        projectName: "shop",
+      });
+
+    // Whichever file can't be written, the source stays.
+    for (const path of ["queries/plays.sql", "plays-2.eda", "exploreda.eda"]) {
+      refused = path;
+      await expect(replace()).rejects.toThrow(path);
+      expect(files.snapshot()["exploreda.eda"]).toBe(before);
+    }
+    refused = "";
+
+    // Another tab removed the source, or an editor corrected it.
+    for (const theirs of [project, before.replace("table=p", "table=plays")]) {
+      files.editOutside("exploreda.eda", theirs);
+      await expect(replace()).rejects.toThrow(
+        "exploreda.eda changed on disk, so plays wasn't replaced."
+      );
+      expect(files.snapshot()["exploreda.eda"]).toBe(theirs);
+    }
+
+    // An analysis that is gone by then doesn't stop it.
+    files.editOutside("exploreda.eda", before);
+    files.editOutside("mix.eda", undefined);
+    expect(await replace()).toBe("plays-2.eda");
+    expect(files.snapshot()).toMatchObject({
+      "exploreda.eda": after,
+      "plays.eda": mine,
+      "queries/plays.sql": "SELECT id FROM p\n",
+    });
   });
 
   it("adds several tables with one analysis, of the main table", async () => {

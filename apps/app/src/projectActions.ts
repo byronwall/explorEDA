@@ -152,7 +152,7 @@ export async function chartDataFile(
     });
   });
   return writeNew(files, takenPaths(folder), sourceId, (path) =>
-    newAnalysisText(sourceId, path, labelFromId(sourceId), { starter: true })
+    starterText(sourceId, path)
   );
 }
 
@@ -177,6 +177,48 @@ export async function addConnection(
 }
 
 /**
+ * `text` with a source that reads a database. A long query's file is written
+ * first, so the text never names a file that isn't there.
+ */
+async function withDatabaseSource(
+  files: ProjectFiles,
+  text: string | undefined,
+  {
+    projectName,
+    sourceId,
+    database,
+  }: { projectName: string; sourceId: string; database: DatabaseSource }
+) {
+  // Before its query's file is made: another tab may have the ID.
+  mustBeFree(text, "source", sourceId);
+  const { sql, sqlFile } = database;
+  return addDatabaseSourceText(text, {
+    projectId: projectName,
+    sourceId,
+    database:
+      sql && sqlFile
+        ? {
+            ...database,
+            // A file there with other text is someone's, or an old
+            // query's. The source names the file that holds its own.
+            sqlFile: await writeFree(
+              files,
+              (tried) =>
+                tried.length
+                  ? sqlFile.replace(/\.sql$/, `-${tried.length + 1}.sql`)
+                  : sqlFile,
+              () => `${sql}\n`
+            ),
+          }
+        : database,
+  });
+}
+
+/** The analysis that adding a source makes. */
+const starterText = (sourceId: string, path: string) =>
+  newAnalysisText(sourceId, path, labelFromId(sourceId), { starter: true });
+
+/**
  * Adds sources that read a database, and a new analysis that charts `main`,
  * as charting a data file does. The other sources get no analysis of their
  * own; they are there to relate. Returns the analysis.
@@ -198,35 +240,13 @@ export async function addDatabaseSources(
 ) {
   await changeProjectText(files, folder, layout, async (text) => {
     let next = text;
-    for (const { sourceId, database } of sources) {
-      // Before its query's file is made: another tab may have the ID.
-      mustBeFree(next, "source", sourceId);
-      const { sql, sqlFile } = database;
-      next = addDatabaseSourceText(next, {
-        projectId: projectName,
-        sourceId,
-        database:
-          sql && sqlFile
-            ? {
-                ...database,
-                // A file there with other text is someone's, or an old
-                // query's. The source names the file that holds its own.
-                sqlFile: await writeFree(
-                  files,
-                  (tried) =>
-                    tried.length
-                      ? sqlFile.replace(/\.sql$/, `-${tried.length + 1}.sql`)
-                      : sqlFile,
-                  () => `${sql}\n`
-                ),
-              }
-            : database,
-      });
+    for (const source of sources) {
+      next = await withDatabaseSource(files, next, { projectName, ...source });
     }
     return next!;
   });
-  return writeNew(files, takenPaths(folder), main, (analysis) =>
-    newAnalysisText(main, analysis, labelFromId(main), { starter: true })
+  return writeNew(files, takenPaths(folder), main, (path) =>
+    starterText(main, path)
   );
 }
 
@@ -247,6 +267,105 @@ function sourceLines(text: string, sourceId: string) {
 }
 
 /**
+ * `text` without a source, or undefined when it has none. Refuses when the
+ * source's lines aren't the ones in `shown`, the project text the page
+ * shows: someone corrected them since.
+ */
+function withoutSource(
+  text: string,
+  sourceId: string,
+  shown: string | undefined,
+  refusal: ProjectFileError
+) {
+  const now = sourceLines(text, sourceId);
+  if (!now) {
+    return undefined;
+  }
+  if (now.text !== sourceLines(shown ?? "", sourceId)?.text) {
+    throw refusal;
+  }
+  const { lines, start, end } = now;
+  // The blank line that set it apart goes with it.
+  const first = start > 0 && !lines[start - 1]!.trim() ? start - 1 : start;
+  lines.splice(first, end - first + 1);
+  return lines.join("\n");
+}
+
+/** The source changed on disk since the page read it, so `what` wasn't done. */
+const sourceChanged = (path: string, sourceId: string, what: string) =>
+  new ProjectFileError(
+    "conflict",
+    path,
+    `${path} changed on disk, so ${sourceId} wasn't ${what}.`
+  );
+
+/** The analyses that adding a source made and nobody has changed. */
+async function untouchedStarters(
+  files: ProjectFiles,
+  folder: ProjectFolder,
+  sourceId: string
+) {
+  const paths: string[] = [];
+  for (const { path } of folder.analyses) {
+    // One that is gone, or can't be read, isn't known to be untouched.
+    const text = await files.read(path).catch(() => undefined);
+    if (text === starterText(sourceId, path)) {
+      paths.push(path);
+    }
+  }
+  return paths;
+}
+
+/**
+ * Puts another read of a database in a source's place and returns the
+ * analysis to show: the one adding the source made while nobody has changed
+ * it, else a new one. The project text is written last, in one change, so
+ * the old source stays until the new one is there. When the source is gone,
+ * or its lines aren't the ones in `shown`, nothing is replaced.
+ */
+export async function replaceDatabaseSource(
+  files: ProjectFiles,
+  folder: ProjectFolder,
+  {
+    sourceId,
+    database,
+    projectName,
+    shown = folder.projectText,
+  }: {
+    sourceId: string;
+    database: DatabaseSource;
+    projectName: string;
+    /** The project text the page shows. */
+    shown?: string;
+  }
+) {
+  let analysis: string | undefined;
+  await changeProjectText(files, folder, "visible", async (text) => {
+    const refusal = sourceChanged(
+      folder.projectPath ?? PROJECT_FILE,
+      sourceId,
+      "replaced"
+    );
+    const without = withoutSource(text ?? "", sourceId, shown, refusal);
+    if (without === undefined) {
+      throw refusal;
+    }
+    const next = await withDatabaseSource(files, without, {
+      projectName,
+      sourceId,
+      database,
+    });
+    analysis ??=
+      (await untouchedStarters(files, folder, sourceId))[0] ??
+      (await writeNew(files, takenPaths(folder), sourceId, (path) =>
+        starterText(sourceId, path)
+      ));
+    return next;
+  });
+  return analysis!;
+}
+
+/**
  * Removes a source from the project text, with the analysis adding it made
  * when that analysis is still untouched. Other analyses are kept. `shown` is
  * the project text the page shows: when the source's lines are no longer
@@ -262,45 +381,23 @@ export async function removeSource(
   if (!path) {
     return;
   }
-  const seen = sourceLines(shown ?? "", sourceId)?.text;
   let found = false;
   await changeProjectText(files, folder, "visible", (text) => {
-    const now = sourceLines(text!, sourceId);
-    found = now !== undefined;
-    if (!now) {
-      return text!;
-    }
-    if (now.text !== seen) {
-      throw new ProjectFileError(
-        "conflict",
-        path,
-        `${path} changed on disk, so ${sourceId} wasn't removed.`
-      );
-    }
-    const { lines, start, end } = now;
-    // The blank line that set it apart goes with it.
-    const first = start > 0 && !lines[start - 1]!.trim() ? start - 1 : start;
-    lines.splice(first, end - first + 1);
-    return lines.join("\n");
+    const refusal = sourceChanged(path, sourceId, "removed");
+    const next = withoutSource(text!, sourceId, shown, refusal);
+    found = next !== undefined;
+    return next ?? text!;
   });
   if (!found) {
     return;
   }
-  for (const analysis of folder.analyses) {
-    const starter = newAnalysisText(
-      sourceId,
-      analysis.path,
-      labelFromId(sourceId),
-      { starter: true }
-    );
-    if ((await files.read(analysis.path)) === starter) {
-      await files
-        .remove(analysis.path, textVersion(starter))
-        .catch((error: unknown) => {
-          // Someone just started to edit it, so it stays.
-          if (!hasCode(error, "conflict")) throw error;
-        });
-    }
+  for (const starter of await untouchedStarters(files, folder, sourceId)) {
+    await files
+      .remove(starter, textVersion(starterText(sourceId, starter)))
+      .catch((error: unknown) => {
+        // Someone just started to edit it, so it stays.
+        if (!hasCode(error, "conflict")) throw error;
+      });
   }
 }
 
