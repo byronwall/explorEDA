@@ -280,6 +280,56 @@ row customer.region title="By region" at=0,10,12,5
     expect(memory.snapshot()["orders.eda"]).toMatch(/Order size.*50/s);
   });
 
+  it("keeps a notebook's open edits when another file's change is read", async () => {
+    // A notebook draws its charts once it has a width, which jsdom lacks.
+    const width = vi
+      .spyOn(Element.prototype, "clientWidth", "get")
+      .mockReturnValue(900);
+    const memory = openApp({
+      ...shopFiles(),
+      "notes.eda.md":
+        "# Notes\n\n```eda query=order-lines\nhist @size orders.amount title=Size\n```\n",
+    });
+    fireEvent.click(await button(/^notes/i));
+    const domain = () =>
+      document
+        .querySelector('[data-axis-edit="x"]')
+        ?.getAttribute("data-domain");
+    await waitFor(() => expect(domain()).toBeTruthy());
+    fireEvent.doubleClick(document.querySelector('[data-axis-edit="x"]')!);
+    fireEvent.change(await screen.findByLabelText("X minimum"), {
+      target: { value: "50" },
+    });
+    // The person looks at the chart for a while, with the editor open.
+    const now = performance.now.bind(performance);
+    const later = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => now() + 60_000);
+    const change = () =>
+      memory.editOutside(
+        "products.eda",
+        `${memory.snapshot()["products.eda"]}# a note\n`
+      );
+    change();
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(domain()).toMatch(/^50,/));
+    later.mockRestore();
+    expect(memory.snapshot()["notes.eda.md"]).toContain("x.min=50");
+
+    // Text typed less than a moment ago, which the editor still holds.
+    fireEvent.click(await button("Edit text"));
+    const text = await waitFor(() => {
+      const found = document.querySelector("textarea");
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    fireEvent.change(text, { target: { value: "# Typed" } });
+    change();
+    await screen.findByRole("heading", { name: "Typed" });
+    expect(memory.snapshot()["notes.eda.md"]).toContain("# Typed");
+    width.mockRestore();
+  });
+
   it("says that a file changed while an edit can't save, and reloads once it can", async () => {
     let refuse = true;
     const memory = openApp(shopFiles(), undefined, undefined, {
