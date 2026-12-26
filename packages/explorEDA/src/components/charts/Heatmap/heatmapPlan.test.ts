@@ -244,7 +244,13 @@ describe("planHeatmap", () => {
   });
 
   it("marks every weekly column that a date range overlaps", () => {
-    const days: datum[] = ["2024-06-03", "2024-06-24", "2024-07-01"];
+    // June 3 is before the start, and June 6 keeps its week marked.
+    const days: datum[] = [
+      "2024-06-03",
+      "2024-06-06",
+      "2024-06-24",
+      "2024-07-01",
+    ];
     const ids = days.map((_, id) => id);
     const column = (values: datum[]) =>
       Object.fromEntries(values.map((value, id) => [id, value]));
@@ -279,5 +285,31 @@ describe("planHeatmap", () => {
         .filter((item) => item.selected)
         .map((item) => item.column.value)
     ).toEqual([3, 10, 17, 24].map((date) => Date.UTC(2024, 5, date)));
+  });
+
+  it("leaves unmarked a period whose rows a time bound cuts out", () => {
+    const column = (values: datum[]) =>
+      Object.fromEntries(values.map((value, id) => [id, value]));
+    const result = planHeatmap({
+      settings: settings({
+        columnField: "Day",
+        columnInterval: "week",
+        filters: [
+          { type: "date-range", field: "Day", min: "2024-06-05T12:00" },
+        ],
+      }),
+      width: 480,
+      height: 320,
+      snapshot: {
+        revision: "r1",
+        allIds: [0, 1],
+        liveIds: [0, 1],
+        rowData: column(["North", "North"]),
+        columnData: column(["2024-06-05T09:00", "2024-06-10"]),
+        measureData: {},
+      },
+      getFieldLabel: (field) => field,
+    });
+    expect(result.cells.map((item) => item.selected)).toEqual([false, true]);
   });
 });

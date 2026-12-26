@@ -6,11 +6,10 @@ import {
   type AggregateInputRow,
 } from "@/lib/aggregates";
 import { categoryKey, categoryLabel, categoryValue } from "@/lib/categories";
-import { applyFilter } from "@/hooks/applyFilter";
+import { applyFilter, selectedBuckets } from "@/hooks/applyFilter";
 import type { datum } from "@/types/ChartTypes";
 import type { DateRangeFilter, Filter, ValueFilter } from "@/types/FilterTypes";
 import { utcPeriod } from "@/lib/dailyRollup";
-import { dateBound } from "@/lib/valueParsing";
 import { periodFilter } from "../LineChart/timeSeriesPlan";
 import { heatFill, heatText, planHeatScale } from "../heatScale";
 import type { HeatmapSettings } from "./definition";
@@ -405,7 +404,7 @@ export function planHeatmap({
   );
   // A binned column selects by a date range; it covers the periods it spans.
   const columnFilter: ValueFilter | undefined = interval
-    ? periodSelection(settings, columnRank.shown, interval)
+    ? periodSelection(settings, columnRank.shown, snapshot, interval)
     : settings.filters.find(
         (filter): filter is ValueFilter =>
           filter.type === "value" && filter.field === columnField
@@ -591,11 +590,12 @@ function columnFilterFor(
 
 /**
  * A binned column's date-range selection, read back as the starts of the
- * periods it overlaps, so cells and labels mark it like a value selection.
+ * periods it selects, so cells and labels mark it like a value selection.
  */
 function periodSelection(
   settings: HeatmapSettings,
   columns: { value: datum }[],
+  { allIds, columnData }: HeatmapSnapshot,
   interval: ColumnInterval
 ): ValueFilter | undefined {
   const range = settings.filters.find(
@@ -603,19 +603,17 @@ function periodSelection(
       filter.type === "date-range" && filter.field === settings.columnField
   );
   if (!range) return undefined;
-  const min = range.min ? dateBound(range.min) : -Infinity;
-  const max = range.max ? dateBound(range.max, true) : Infinity;
+  const selected = selectedBuckets(
+    range,
+    allIds,
+    columnData,
+    (value) => heatmapPeriod(value, interval)?.start
+  );
   return {
     type: "value",
     field: settings.columnField,
     values: columns
       .map((column) => column.value as number)
-      .filter(
-        (start) =>
-          // A range that ends before it starts keeps no rows.
-          min <= max &&
-          start <= max &&
-          heatmapPeriod(start, interval)!.end > min
-      ),
+      .filter((start) => selected(start, heatmapPeriod(start, interval)!.end)),
   };
 }
