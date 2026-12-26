@@ -60,6 +60,7 @@ export {
   addSourceText,
   sourceIdForTable,
   analysisPathFor,
+  appendProjectText,
   newAnalysisText,
   slugify,
   sourceIdForFile,

@@ -465,6 +465,52 @@ describe("project actions", () => {
       ).toEqual(["source", "lookup"]);
     });
 
+    it("keeps a person's comments when a view brings a new query", async () => {
+      const written = tables["exploreda.eda"]
+        .replace(
+          "source @item",
+          "# Item comes from the warehouse\nsource @item"
+        )
+        .replace("\nrelate", "\n\n# checked by hand\nrelate");
+      const files = memoryProjectFiles({ ...tables, "exploreda.eda": written });
+      const folder = await readProjectFolder(files);
+      const copyTo = async (id: string) => {
+        const sales = folder.project.queries.find((q) => q.id === "sales")!;
+        const project = {
+          ...folder.project,
+          queries: [...folder.project.queries, { ...sales, id, name: id }],
+          relationships: [
+            ...folder.project.relationships,
+            { ...folder.project.relationships[0]!, id: `link-${id}`, name: id },
+          ],
+        };
+        await openView(files, folder, {
+          view: { id: "v", name: id, queryId: id },
+          name: id,
+          project,
+          context: folder.project,
+          layout: "visible",
+        });
+        return project;
+      };
+      const project = await copyTo("west");
+      const text = files.snapshot()["exploreda.eda"]!;
+      expect(text.startsWith(written)).toBe(true);
+      const next = await readProjectFolder(files);
+      expect(next.problems).toEqual([]);
+      // It reads as the project the view brought.
+      expect(projectFileText(next, next.project)).toBe(
+        projectFileText(folder, project)
+      );
+      // The page's folder is behind the text now, and that changes nothing.
+      await copyTo("east");
+      const both = files.snapshot()["exploreda.eda"]!;
+      expect(both.startsWith(text)).toBe(true);
+      expect(
+        (await readProjectFolder(files)).project.queries.map((q) => q.id)
+      ).toEqual(expect.arrayContaining(["west", "east"]));
+    });
+
     it("opens a new query's view as its own analysis", async () => {
       const files = memoryProjectFiles(tables);
       const folder = await readProjectFolder(files);

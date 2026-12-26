@@ -138,6 +138,34 @@ export function addSourceText(
 }
 
 /**
+ * `text` with only what `next` adds to `held` at its end, so a person's
+ * comments and layout stay. `held` and `next` are what `projectFileText`
+ * writes for the project `text` holds and the one it should hold. Undefined
+ * when `next` also changes or drops something, which no added text can say.
+ */
+export function appendProjectText(text: string, held: string, next: string) {
+  const before = held.trimEnd().split("\n\n");
+  const added: string[] = [];
+  let at = 0;
+  for (const section of next.trimEnd().split("\n\n")) {
+    const same = before[at];
+    if (section === same) {
+      at += 1;
+    } else if (same !== undefined && section.startsWith(`${same}\n`)) {
+      // A list of one-line declarations, such as links, that got longer.
+      added.push(section.slice(same.length + 1));
+      at += 1;
+    } else {
+      added.push(section);
+    }
+  }
+  if (at < before.length) {
+    return undefined;
+  }
+  return [text.trimEnd(), ...added].join("\n\n") + "\n";
+}
+
+/**
  * A new analysis that charts one query. `starter` opens it on a summary of
  * every field, so charting a data file shows the data at once; the rows
  * open in their own drawer.

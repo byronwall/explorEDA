@@ -8,6 +8,7 @@ import {
   addSourceText,
   analysisFileText,
   analysisPathFor,
+  appendProjectText,
   HIDDEN_PROJECT_FILE,
   labelFromId,
   newAnalysisText,
@@ -317,12 +318,25 @@ export async function openView(
 ) {
   if (project) {
     const held = context ?? folder.project;
+    /** `text`, which holds the project `from`, made to hold `to`. */
+    const change = (
+      text: string | undefined,
+      at: ProjectFolder,
+      from: AnalysisProject,
+      to: AnalysisProject
+    ) => {
+      const next = projectFileText(at, to);
+      return (
+        (text && appendProjectText(text, projectFileText(at, from), next)) ||
+        next
+      );
+    };
     await changeProjectText(files, folder, layout, async (text) => {
-      if (
-        text === folder.projectText ||
-        text === projectFileText(folder, held)
-      ) {
-        return projectFileText(folder, project);
+      if (text === folder.projectText) {
+        return change(text, folder, folder.project, project);
+      }
+      if (text === projectFileText(folder, held)) {
+        return change(text, folder, held, project);
       }
       // Another tab or program changed the text: only what the view brings
       // goes into it.
@@ -348,7 +362,7 @@ export async function openView(
           `The project no longer has a source named ${gone.sourceId}.`
         );
       }
-      return projectFileText(now, {
+      return change(text, now, now.project, {
         ...now.project,
         queries: [...now.project.queries, ...added],
       });
