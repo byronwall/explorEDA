@@ -224,6 +224,26 @@ export function readChild(text: string): ChartText {
   };
 }
 
+/** The places in `list` of what it has beyond `base`, when it has all of that. */
+function extraIn(list: string[], base: string[]): number[] | undefined {
+  let next = 0;
+  const extra = list.flatMap((item, index) => {
+    if (item !== base[next]) return [index];
+    next++;
+    return [];
+  });
+  return next === base.length ? extra : undefined;
+}
+
+/** Child lines as whole children: export gives a block one line at a time. */
+function wholeChildren(children: string[]): string[] {
+  const lines = children.join("\n").split("\n");
+  const whole = parseDocument(lines.join("\n")).declarations.map((item) =>
+    lines.slice(item.span.line - 1, item.endLine).join("\n")
+  );
+  return whole.join("\n") === lines.join("\n") ? whole : children;
+}
+
 /** What a child line is about: its word, name, and first plain value. */
 function childIdentity(child: ChartText) {
   return `${child.word} @${child.name ?? ""} ${child.positional[0] ?? ""}`;
@@ -303,9 +323,8 @@ function insertEdit(
 }
 
 /**
- * Adds a one-line child as the last line of the declaration's block, with
- * its children's indent. Undefined when the declaration has no block to add
- * it to, or the line opens one of its own.
+ * Adds children at the end of the declaration's block, with its own
+ * children's indent. Undefined when it has no block to add them to.
  */
 function addChildEdit(
   lines: string[],
@@ -313,11 +332,7 @@ function addChildEdit(
   child: string
 ): Edit | undefined {
   const close = lines[declaration.endLine - 1];
-  if (
-    /[{}]/.test(child) ||
-    declaration.endLine <= declaration.span.line ||
-    close?.trim() !== "}"
-  ) {
+  if (declaration.endLine <= declaration.span.line || close?.trim() !== "}") {
     return undefined;
   }
   const last = lines[declaration.endLine - 2]!;
@@ -332,7 +347,10 @@ function addChildEdit(
     line: declaration.endLine - 1,
     start: last.length,
     end: last.length,
-    text: `\n${indent}${child}`,
+    text: child
+      .split("\n")
+      .map((line) => `\n${indent}${line}`)
+      .join(""),
   };
 }
 
@@ -375,56 +393,68 @@ export function spliceEdits(
     return undefined;
   }
   const edits: Edit[] = [];
-  let children = after.children;
-  if (children.length === before.children.length + 1) {
-    // One new child line, such as a series the text didn't style yet, goes
-    // at the end of the declaration's block.
-    const without = (index: number) =>
-      children.filter((_, other) => other !== index);
-    const added = children.findIndex((_, index) =>
-      sameList(before.children, without(index))
+  const old = wholeChildren(before.children);
+  let children = wholeChildren(after.children);
+  // The text may order its children its own way, but not those of one word:
+  // the third title in it is the third one here.
+  const writtenChild = (index: number) => {
+    const was = readChild(old[index]!);
+    const alike = declaration.children.filter(
+      (child) => child.keyword === was.word
     );
-    const edit =
-      added === -1
-        ? undefined
-        : addChildEdit(lines, declaration, children[added]!);
+    const same = alike.filter(
+      (child) => declarationIdentity(child) === childIdentity(was)
+    );
+    if (same.length === 1) {
+      return same[0];
+    }
+    const peers = old.flatMap((child, other) =>
+      readChild(child).word === was.word ? [other] : []
+    );
+    return alike.length === peers.length
+      ? alike[peers.indexOf(index)]
+      : undefined;
+  };
+  const added = extraIn(children, old);
+  const removed = extraIn(old, children);
+  if (added?.length) {
+    // New children, such as a series the text didn't style yet, go at the
+    // end of the declaration's block.
+    const child = added.map((index) => children[index]).join("\n");
+    const edit = addChildEdit(lines, declaration, child);
     if (!edit) {
       return undefined;
     }
     edits.push(edit);
-    children = without(added);
+    children = old;
+  } else if (removed?.length) {
+    for (const index of removed) {
+      const written = writtenChild(index);
+      if (!written || written.span.line === declaration.span.line) {
+        return undefined;
+      }
+      for (let line = written.span.line; line <= written.endLine; line++) {
+        const end = lines[line - 1]!.length;
+        edits.push({ line, start: 0, end, text: "" });
+      }
+    }
+    children = old;
   }
-  if (!sameList(before.children, children)) {
-    if (before.children.length !== children.length) {
+  if (!sameList(old, children)) {
+    if (old.length !== children.length) {
       return undefined;
     }
-    // Text that has each child in the same order says which one changed.
-    const inOrder =
-      declaration.children.length === before.children.length &&
-      declaration.children.every(
-        (child, index) =>
-          child.keyword === tokenize(before.children[index]!).tokens[0]?.text
-      );
-    for (const [index, line] of before.children.entries()) {
+    for (const [index, line] of old.entries()) {
       if (line === children[index]) {
         continue;
       }
       const was = readChild(line);
       const now = readChild(children[index]!);
-      const identity = childIdentity(was);
-      const written = inOrder
-        ? [declaration.children[index]!]
-        : declaration.children.filter(
-            (child) => declarationIdentity(child) === identity
-          );
-      if (
-        written.length !== 1 ||
-        was.name !== now.name ||
-        (!inOrder && childIdentity(now) !== identity)
-      ) {
-        return undefined;
-      }
-      const childEdits = spliceEdits(lines, written[0]!, was, now);
+      const written = writtenChild(index);
+      const childEdits =
+        written && was.name === now.name
+          ? spliceEdits(lines, written, was, now)
+          : undefined;
       if (!childEdits) {
         return undefined;
       }
@@ -433,17 +463,31 @@ export function spliceEdits(
   }
   if (!sameList(before.positional, after.positional)) {
     const written = declaration.positional;
-    if (
+    if (!written.length && after.positional.length) {
+      // The text leaves its values out, such as a table's list of columns.
+      const { tokens } = tokenize(lines[declaration.span.line - 1]!);
+      const last =
+        tokens.find((token) => token.text === `@${declaration.name}`) ??
+        tokens.find((token) => token.column + 1 === declaration.span.column)!;
+      const at = last.column + last.text.length;
+      edits.push({
+        line: declaration.span.line,
+        start: at,
+        end: at,
+        text: ` ${after.positional.join(" ")}`,
+      });
+    } else if (
       written.length !== before.positional.length ||
       written.length !== after.positional.length
     ) {
       return undefined;
+    } else {
+      after.positional.forEach((value, index) => {
+        if (value !== before.positional[index]) {
+          edits.push(spanEdit(written[index]!.span, value));
+        }
+      });
     }
-    after.positional.forEach((value, index) => {
-      if (value !== before.positional[index]) {
-        edits.push(spanEdit(written[index]!.span, value));
-      }
-    });
   }
   const keys = new Set([...before.pairs.keys(), ...after.pairs.keys()]);
   for (const key of keys) {

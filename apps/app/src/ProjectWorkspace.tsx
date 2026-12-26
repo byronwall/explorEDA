@@ -117,21 +117,21 @@ function asWritten(settings: SavedDataStructure, lifted?: Lifted) {
     return settings;
   }
   const places = [...to.values()];
-  const bottom = Math.max(0, ...places.map(({ y, h }) => y + h));
   return {
     ...settings,
     charts: settings.charts.map((chart) => {
       const { x, y, w, h } = chart.layout;
-      const covers = places.some(
-        (at) =>
-          x < at.x + at.w && at.x < x + w && y < at.y + at.h && at.y < y + h
-      );
-      return {
-        ...chart,
-        layout:
-          to.get(chart.id) ??
-          (covers ? { ...chart.layout, y: bottom } : chart.layout),
-      };
+      let layout = to.get(chart.id);
+      if (!layout) {
+        const covers = places.some(
+          (at) =>
+            x < at.x + at.w && at.x < x + w && y < at.y + at.h && at.y < y + h
+        );
+        const bottom = Math.max(...places.map((at) => at.y + at.h));
+        layout = covers ? { ...chart.layout, y: bottom } : chart.layout;
+        places.push(layout);
+      }
+      return { ...chart, layout };
     }),
   };
 }
