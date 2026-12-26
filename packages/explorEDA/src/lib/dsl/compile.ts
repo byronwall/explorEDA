@@ -48,6 +48,7 @@ import {
 } from "@/lib/notebook/findings";
 import {
   equalsWritten,
+  isDateText,
   isMissingValue,
   parseDateText,
 } from "@/lib/valueParsing";
@@ -152,6 +153,22 @@ export function rowFieldTypes(
     rows,
     declared,
     fields.map((field) => field.name)
+  );
+}
+
+/**
+ * True for a field that no row holds a value for and nothing gives a type,
+ * such as every field of a file with only its header. Its rows can't say
+ * whether a range on it is of dates or numbers, so the range's ends do.
+ */
+export function isUntypedField(
+  name: string,
+  rows: Array<Record<string, datum>>,
+  fields: readonly DslField[] = []
+): boolean {
+  return (
+    !fields.some((field) => field.name === name && field.type) &&
+    rows.every((row) => isMissingValue(row[name]))
   );
 }
 
@@ -2214,7 +2231,14 @@ export function compileDocument(
       const [low, high] = range.map((part) => part.trim());
       const minExclusive = Boolean(interval && interval[1] === "(" && low);
       const maxExclusive = Boolean(interval && interval[3] === ")" && high);
-      if (fieldType(field) === "datetime") {
+      const dated =
+        fieldType(field) === "datetime" ||
+        ((low || high) &&
+          [low, high].every((end) => !end || isDateText(end, "iso")) &&
+          !fieldSettings[field]?.type &&
+          sourceSet.has(field) &&
+          isUntypedField(field, rows, options.fields));
+      if (dated) {
         return {
           type: "date-range",
           field,

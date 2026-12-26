@@ -563,6 +563,40 @@ query @all "All sales" glyph=◆ {
     expect(empty.problems).toEqual([]);
   });
 
+  it("keeps filters through a save made while a file has only its header", async () => {
+    const read = (body: string, text: string) =>
+      readProjectFolder(
+        memoryProjectFiles({
+          "exploreda.eda": "project @p\n\nsource @d path=d.csv\n",
+          "d.csv": `id,region,day,amount\n${body}`,
+          "v.eda": text,
+        })
+      );
+    const rows = "1,East,2024-01-01,5\n2,West,2024-02-02,6\n";
+    const text = [
+      "eda query=d",
+      'filter "d.day"=2024-01-01..2024-01-31',
+      'row d.region where."d.day"=2024-01.. where."d.amount"=2..5',
+      'hist d.amount select."d.amount"=[2..5)',
+      'line x=d.day y=d.amount select."d.day"=..2024-01-31T12:00:00Z',
+      "",
+    ].join("\n");
+    const filters = (folder: Awaited<ReturnType<typeof read>>) => {
+      const { settings } = folder.analyses[0]!.result.views[0]!;
+      return [
+        settings.workspaceFilters,
+        settings.charts.map((chart) => [chart.localFilters, chart.filters]),
+      ];
+    };
+    const full = await read(rows, text);
+    const empty = await read("", text);
+    expect(empty.problems).toEqual([]);
+    const { views } = empty.analyses[0]!.result;
+    const saved = exportAnalysisText(views, empty);
+    expect(saved.omitted).toEqual([]);
+    expect(filters(await read(rows, saved.text))).toEqual(filters(full));
+  });
+
   it("keeps long whole-number IDs apart in a JSON file", async () => {
     const ids = ["9007199254740992", "9007199254740993"];
     const folder = await readProjectFolder(
