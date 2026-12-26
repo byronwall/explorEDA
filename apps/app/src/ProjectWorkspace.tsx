@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   analysisFileText,
+  exportAnalysisText,
   ExplorEdaNotebook,
   ExplorEdaProject,
   HIDDEN_PROJECT_FILE,
@@ -323,6 +324,17 @@ export function ProjectWorkspace({
   // Where the file has each view's charts, and where the grid lifted them to.
   const lifted = useRef(new Map<string, Lifted>());
 
+  /** A file's views as its text places their charts. */
+  const writtenViews = (path: string, views: Map<string, AnalysisView[]>) =>
+    textViews(
+      (views.get(path) ?? []).map((item) => ({
+        ...item,
+        settings:
+          item.settings &&
+          asWritten(item.settings, lifted.current.get(item.id)),
+      }))
+    );
+
   /** The text each file would hold for the project and views as they are. */
   const fileText = (
     path: string,
@@ -333,14 +345,7 @@ export function ProjectWorkspace({
       : analysisFileText(
           folder,
           path,
-          textViews(
-            (state.views.get(path) ?? []).map((item) => ({
-              ...item,
-              settings:
-                item.settings &&
-                asWritten(item.settings, lifted.current.get(item.id)),
-            }))
-          ),
+          writtenViews(path, state.views),
           state.project,
           names.get(path)
         );
@@ -370,16 +375,37 @@ export function ProjectWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // What each saved file has no text for, or skips when it opens again.
+  const [leftOut, setLeftOut] = useState(new Map<string, string[]>());
+  const unchecked = useRef(new Set<string>());
+
   const dirty = useRef(new Set<string>());
   const workspace = useRef<ExplorEdaProjectHandle>(null);
   useEffect(() => {
     for (const path of dirty.current) {
       saver.queue(path, fileText(path, { project, views }));
+      if (path !== projectPath) unchecked.current.add(path);
     }
     dirty.current.clear();
     // fileText reads only folder and names, which don't change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, views, saver]);
+
+  useEffect(() => {
+    if (saveState.status !== "saved" || !unchecked.current.size) return;
+    const found = [...unchecked.current].map((path) => {
+      const { omitted } = exportAnalysisText(writtenViews(path, views), {
+        project,
+        tables: folder.tables,
+        name: names.get(path),
+      });
+      return [path, omitted] as const;
+    });
+    unchecked.current.clear();
+    setLeftOut((previous) => new Map([...previous, ...found]));
+    // Once for each finished save, for the views it wrote.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveState]);
 
   // Session undo. Each project or chart change is one step, and an undo
   // saves like any edit. A reload from disk remounts this workspace, so a
@@ -751,6 +777,7 @@ export function ProjectWorkspace({
         team={team}
         readOnly={readOnly}
         saveState={saveState}
+        leftOut={leftOut}
         notice={notice}
         readErrors={readErrors}
         fetched={fetched}

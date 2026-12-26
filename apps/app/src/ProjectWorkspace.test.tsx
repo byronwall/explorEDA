@@ -191,6 +191,29 @@ row customer.region title="By region" at=0,10,12,5
     expect(memory.snapshot()["orders.eda"]).toContain("at=0,10,12,5");
   });
 
+  it("names the charts a save's file will skip, until they open again", async () => {
+    openApp(shopFiles());
+    await waitFor(() => expect(chartCount()).toBe(7));
+    fireEvent.click(await button("Query"));
+    fireEvent.keyDown(
+      await screen.findByRole("combobox", { name: "Query for this view" }),
+      { key: "ArrowDown" }
+    );
+    fireEvent.click(await screen.findByRole("option", { name: "Products" }));
+    fireEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "Saved, but 6 items won't reopen" },
+        { timeout: 3000 }
+      )
+    );
+    const list = await screen.findByRole("dialog", { name: /won't reopen/ });
+    expect(list.textContent).toContain("Overview: row customer.region");
+
+    fireEvent.click(await button("Undo"));
+    await screen.findByText("Saved to the folder", {}, { timeout: 3000 });
+  });
+
   it("saves an edit made while another file's outside change is read", async () => {
     let pause: Promise<void> | undefined;
     const memory = openApp(shopFiles(), () => pause);
