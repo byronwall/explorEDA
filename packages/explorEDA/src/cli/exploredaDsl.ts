@@ -12,7 +12,7 @@ import {
 import type { GeometryAsset } from "@/lib/geometryAssets";
 import type { datum } from "@/types/ChartTypes";
 import { checkVersion, textVersion } from "@/lib/project/files";
-import { parseCsv } from "@/lib/project/tables";
+import { readTable } from "@/lib/project/tables";
 import {
   readProjectFolder,
   type ProjectFolder,
@@ -60,10 +60,13 @@ Read database sources before checking: exploreda read <folder>.`;
 function readSource(path: string): {
   rows: Array<Record<string, datum>>;
   geometryAssets?: GeometryAsset[];
+  /** What the reader changed, such as extra values it left out of rows. */
+  notes?: string[];
 } {
   const text = readFileSync(path, "utf8");
   if (!path.endsWith(".json")) {
-    return { rows: parseCsv(text) as Array<Record<string, datum>> };
+    const { rows, notes } = readTable("data.csv", text);
+    return { rows: rows as Array<Record<string, datum>>, notes };
   }
   const json = JSON.parse(text);
   if (Array.isArray(json)) {
@@ -80,14 +83,21 @@ function readSource(path: string): {
   );
 }
 
-/** `--data`'s rows, or undefined after one line saying why it can't be read. */
+/**
+ * `--data`'s rows, or undefined after one line saying why it can't be read.
+ * Notes about the file go to stderr, so `--json` output stays JSON.
+ */
 function loadData(path: string) {
   if (!existsSync(path)) {
     console.error(`Can't read ${path}: there is no such file.`);
     return undefined;
   }
   try {
-    return readSource(path);
+    const source = readSource(path);
+    for (const note of source.notes ?? []) {
+      console.error(`${path}: ${note}`);
+    }
+    return source;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error(`Can't read ${path}: ${reason.replace(/\s+/g, " ")}`);

@@ -189,6 +189,17 @@ describe("add_data", () => {
     });
   });
 
+  it("says which rows had more values than the header has names", async () => {
+    const added = await addData(memoryProjectFiles(), {
+      path: "sales.csv",
+      rows: "id,region\nA,East\nB,West,5\nC,West,6\n",
+    });
+    expect(added.rows).toBe(3);
+    expect(added.notes).toEqual([
+      "Row 2 and 1 more has more values than the header has fields, so the extra values are left out.",
+    ]);
+  });
+
   it("starts an empty folder from rows, ready to chart", async () => {
     const files = memoryProjectFiles();
     const added = await addData(files, { path: "data/sales.csv", rows: CSV });
