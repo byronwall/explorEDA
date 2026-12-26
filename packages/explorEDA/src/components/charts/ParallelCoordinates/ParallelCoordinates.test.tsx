@@ -115,6 +115,17 @@ it("selects, moves, and clears an axis range from the keyboard, and reorders axe
   );
   expect(screen.getByTestId("axes").textContent).toBe("Width,Length");
 
+  // Arrows walk the axis names and flip buttons, which are one tab stop.
+  const press = (key: string) =>
+    fireEvent.keyDown(document.activeElement!, { key });
+  screen.getByRole("button", { name: "Width, axis 1 of 2" }).focus();
+  press("ArrowRight");
+  expect(document.activeElement).toHaveAccessibleName("Length, axis 2 of 2");
+  press("ArrowDown");
+  expect(document.activeElement).toHaveAccessibleName("Flip Length");
+  press("ArrowLeft");
+  expect(document.activeElement).toHaveAccessibleName("Flip Width");
+
   fireEvent.click(screen.getByRole("button", { name: "Flip Length" }));
   expect(screen.getByRole("button", { name: "Flip Length" })).toHaveAttribute(
     "aria-pressed",
