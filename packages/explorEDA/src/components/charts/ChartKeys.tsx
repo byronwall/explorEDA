@@ -16,6 +16,7 @@ const DRAWN = [
   `svg [role="button"]`,
   "svg rect[data-cell]",
   ".eda-missingness-row",
+  ".eda-fit-label",
 ];
 /** Table marks and headings are plain buttons, with no tabindex until now. */
 const STOPS = [
