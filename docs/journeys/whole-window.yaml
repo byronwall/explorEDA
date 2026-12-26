@@ -1222,10 +1222,10 @@ viewport:
     - {
         do: key Cmd-Z,
         when: [sales],
-        does: Takes back the last change in a view that is not on screen,
+        does: "Opens the view of the last change, then takes the change back",
+        to: book,
         back: Shift-Cmd-Z,
         hint: the Undo tooltip names the chart and not the view,
-        note: Only the Undo button changes.,
       }
     - { do: key Cmd-K, does: nothing }
     - {
@@ -1605,17 +1605,9 @@ scenarios:
               via: [view_tabs],
               verbs: [Click],
               do: the Undo button in the toolbar,
-              see: "Nothing changes in Sales mix, but the button turns grey",
-              p: 0.6,
-              why: The tooltip names the chart and not the view. A second click takes back one more step.,
-              outcome: friction,
-            }
-          - {
-              at: row_charts,
-              verbs: [Read],
-              do: "Orders by category, back in Order book",
-              p: 0.85,
-              why: They must go and look.,
+              see: "Order book opens, with Orders by category back",
+              p: 0.9,
+              why: The view that the step changed opens by itself.,
             }
       - name: Cmd-Z
         kind: click
@@ -1626,18 +1618,11 @@ scenarios:
               via: [view_tabs],
               verbs: [Press],
               do: Cmd-Z,
-              p: 0.6,
-              why: "They know the key, but nothing on screen answers it, so they press it again.",
+              see: "Order book opens, with Orders by category back",
+              p: 0.9,
+              why: The key answers on screen.,
               hidden: shortcut,
               told: the Undo tooltip,
-              outcome: friction,
-            }
-          - {
-              at: row_charts,
-              verbs: [Read],
-              do: "Orders by category, back in Order book",
-              p: 0.85,
-              why: They must go and look.,
             }
   - id: share
     title: Send the filtered view to a colleague
@@ -1691,7 +1676,6 @@ scenarios:
             }
 gaps:
   - A saved analysis file opens without its charts
-  - Undo acts on a view that is not on screen
   - A filter stops at its view and nothing says so
   - Two charts filter one field apart
   - No gesture swaps one pick for another
