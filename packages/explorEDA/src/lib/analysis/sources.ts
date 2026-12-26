@@ -8,6 +8,7 @@ import type {
 } from "@/types/AnalysisProject";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
+import { canonicalPattern } from "@/components/charts/JointMissingness/jointMissingnessPlan";
 import { evaluateAnalysisQuery } from "./evaluateProject";
 import { encodeAnalysisRowKeys } from "@/components/project/analysisRowKeys";
 
@@ -146,7 +147,8 @@ const FIELD_KEY = /(^fields?$|Fields?$|Variable$|^stages$|^levels$)/;
 
 /**
  * Renames field references in saved settings: chart and Rows settings that
- * name a field, field settings, and fields in calculation expressions.
+ * name a field, missing-values selections, field settings, and fields in
+ * calculation expressions.
  * Titles and other text stay as they are.
  */
 export function renameSettingsFields(
@@ -159,7 +161,13 @@ export function renameSettingsFields(
       return Object.fromEntries(
         Object.entries(value).map(([childKey, child]) => [
           childKey,
-          visit(child, childKey),
+          childKey === "patterns" &&
+          "type" in value &&
+          value.type === "missingness-pattern"
+            ? (child as string[][]).map((pattern) =>
+                canonicalPattern(pattern.map((field) => rename(field) ?? field))
+              )
+            : visit(child, childKey),
         ])
       );
     }

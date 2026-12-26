@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { registerAllCharts } from "@/charts/registerAllCharts";
+import { compileDocument } from "@/lib/dsl/compile";
+import { validateSavedData } from "@/utils/saveDataUtils";
 import {
   addSourceFromRows,
   singleTableProject,
@@ -39,6 +42,8 @@ const settings = {
   },
   fieldSettings: { hours: { label: "Delivery time", unit: "h" } },
 } as unknown as SavedDataStructure;
+
+beforeAll(() => registerAllCharts());
 
 describe("sourceFromRows", () => {
   it("keys rows by a distinct column, or adds a row number", () => {
@@ -114,6 +119,37 @@ describe("singleTableProject", () => {
         );
       })
     ).toEqual(charts.map(() => ["deliveries.route", "deliveries.service"]));
+  });
+
+  it("moves the fields of a missing-values selection, sorted as a save needs", () => {
+    const data = rows.map((row) => ({ ...row, Zone: 1 }));
+    // Renamed, "Zone" sorts after the calculation "a".
+    const { settings: missing } = compileDocument(
+      'calc a = "[\\"hours\\"]"\njoint-missingness @m fields=route,Zone,a',
+      { rows: data }
+    );
+    missing.charts[0]!.filters = [
+      {
+        type: "missingness-pattern",
+        field: "__ID",
+        patterns: [["Zone", "a"], ["route"], []],
+      },
+    ];
+    expect(validateSavedData(missing)).toBe(true);
+    const { view } = singleTableProject({
+      name: "Missing",
+      sourceName: "Deliveries.csv",
+      rows: data,
+      settings: missing,
+    });
+    expect(view.settings!.charts[0]!.filters).toEqual([
+      {
+        type: "missingness-pattern",
+        field: "__ID",
+        patterns: [["a", "deliveries.Zone"], ["deliveries.route"], []],
+      },
+    ]);
+    expect(validateSavedData(view.settings)).toBe(true);
   });
 
   it("resolves every field the settings read in the new query", () => {
