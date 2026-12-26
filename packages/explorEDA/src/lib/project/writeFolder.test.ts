@@ -276,6 +276,16 @@ view Second {
       "eda query=order-lines",
       "table @rows orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount",
     ]);
+    // The same table, shared by a view that keeps its query.
+    expect(
+      await edited(
+        "eda query=orders\n# keep this\ntable @all\nview One {\n  layout {\n    5: all\n  }\n}\nview Two {\n  layout {\n    5: all\n  }\n}\n",
+        (view) => ({ ...view, queryId: "order-lines" })
+      )
+    ).toEqual([
+      "table @all orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount",
+      "view One query=order-lines {",
+    ]);
     // The layout names a chart by its field.
     expect(
       await edited(

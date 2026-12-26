@@ -931,7 +931,7 @@ class TextEdit {
       positional,
     });
     if (!sameText(head(left), head(right))) {
-      if (others.length) throw new NoPlace();
+      // The other views that show it are read again before this is accepted.
       this.splice(item, head(left), head(right));
     }
     if (left.children.join("\n") !== right.children.join("\n")) {

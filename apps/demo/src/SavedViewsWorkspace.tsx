@@ -509,16 +509,16 @@ export function SavedViewsWorkspace({
   );
   // Dashboard text checks field names against rows. In a project those are
   // each view's query result, not the session's single table.
-  const { tables } = session;
+  const { tables: sessionTables } = session;
   const viewRows = useCallback(
     ({ queryId, bindings }: Pick<SavedView, "queryId" | "bindings">) => {
-      if (!shownProject || !tables || !queryId) {
+      if (!shownProject || !sessionTables || !queryId) {
         return sourceRows;
       }
       try {
         return evaluateAnalysisQuery(
           shownProject,
-          tables,
+          sessionTables,
           queryId,
           bindings
         ).rows.map((row) => row.data as DatumObject);
@@ -526,7 +526,7 @@ export function SavedViewsWorkspace({
         return [];
       }
     },
-    [shownProject, tables, sourceRows]
+    [shownProject, sessionTables, sourceRows]
   );
   // The query runs only while the panel is open.
   const { queryId, bindings } = view;
