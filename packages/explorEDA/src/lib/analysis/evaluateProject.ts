@@ -116,7 +116,7 @@ function unknownFields(
  * A file reads a column as text when one of its codes isn't a number, and the
  * file it links to may hold numbers only.
  */
-const matchKey = (key: AnalysisScalar) =>
+export const matchKey = (key: AnalysisScalar) =>
   typeof key === "number" ? String(key) : key;
 const stable = (value: AnalysisScalar) => `${typeof value}:${String(value)}`;
 const rowKey = (sourceId: string, key: AnalysisScalar, index: number) =>

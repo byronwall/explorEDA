@@ -89,6 +89,26 @@ describe("proposeLinks", () => {
     ]);
   });
 
+  it("counts a number and the same number as text as one key, as a lookup does", () => {
+    // One code that isn't a number makes a file read the whole column as text.
+    const links = fileLinks({
+      customers: [{ id: "7" }, { id: "8" }, { id: "X1" }],
+      orders: [
+        { order: 1, customerId: 7 },
+        { order: 2, customerId: 8 },
+      ],
+      items: [
+        { line: 1, orderId: "1", customerId: "7" },
+        { line: 2, orderId: "2", customerId: "8" },
+      ],
+    });
+    // An item's customer is its order's, so that link is a shortcut.
+    expect(links).toEqual([
+      "orders.customerId -> customers.id 2/2",
+      "items.orderId -> orders.order 2/2",
+    ]);
+  });
+
   it("links a field named for another table to that table's id", () => {
     const input = setup({
       orders: [
