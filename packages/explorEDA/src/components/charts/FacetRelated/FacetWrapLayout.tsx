@@ -94,7 +94,7 @@ export function FacetWrapLayout({
             <div className="mb-1 flex h-4 min-w-0 items-center gap-0.5 text-xs font-medium">
               <button
                 type="button"
-                className="min-w-0 truncate text-left underline-offset-2 hover:underline"
+                className="-my-1 h-6 min-w-6 truncate text-left underline-offset-2 hover:underline"
                 aria-pressed={isFacetFiltered(rowVariable, facet.rowRawValue)}
                 onKeyDown={traceOnAltEnter(
                   onTraceFacet && (() => onTraceFacet("panel", [facet], layout))
@@ -119,7 +119,7 @@ export function FacetWrapLayout({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-5 shrink-0 text-muted-foreground hover:text-foreground"
+                className="-my-1 size-6 shrink-0 text-muted-foreground hover:text-foreground"
                 tooltip="Focus facet"
                 data-export="omit"
                 aria-label={`Focus ${formatFacetValue(rowVariable, facet.rowRawValue)} facet`}

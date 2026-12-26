@@ -78,10 +78,10 @@ export function ThemeSettingsPanel() {
       </ToggleGroup>
 
       <section className="eda-setting-section" aria-labelledby="eda-overrides">
-        <h5 id="eda-overrides">
+        <h3 id="eda-overrides">
           Overrides
           <span className="eda-override-count">{total}</span>
-        </h5>
+        </h3>
         {total === 0 ? (
           <p className="eda-setting-note">
             Every chart follows the{" "}

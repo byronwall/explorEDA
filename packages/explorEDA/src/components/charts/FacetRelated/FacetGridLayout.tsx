@@ -154,7 +154,7 @@ export function FacetGridLayout({
                 >
                   <button
                     type="button"
-                    className="max-w-full truncate underline-offset-2 hover:underline"
+                    className="-my-1 h-6 min-w-6 max-w-full truncate align-middle underline-offset-2 hover:underline"
                     aria-pressed={isFacetFiltered(columnVariable, column.value)}
                     onKeyDown={traceOnAltEnter(
                       onTraceFacet &&
@@ -200,7 +200,7 @@ export function FacetGridLayout({
                 <th className="border border-border/50 bg-muted/30 px-2 py-1 text-left font-medium">
                   <button
                     type="button"
-                    className="max-w-full truncate underline-offset-2 hover:underline"
+                    className="-my-1 h-6 min-w-6 max-w-full truncate align-middle underline-offset-2 hover:underline"
                     aria-pressed={isFacetFiltered(rowVariable, row.value)}
                     onKeyDown={traceOnAltEnter(
                       onTraceFacet &&
@@ -249,7 +249,7 @@ export function FacetGridLayout({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="size-5 text-muted-foreground hover:text-foreground"
+                                className="-my-0.5 size-6 text-muted-foreground hover:text-foreground"
                                 tooltip="Focus facet"
                                 data-export="omit"
                                 aria-label={`Focus ${formatFacetValue(rowVariable, facet.rowRawValue)}${facet.columnRawValue !== null ? `, ${formatFacetValue(columnVariable, facet.columnRawValue)}` : ""} facet`}
