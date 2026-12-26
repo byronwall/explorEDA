@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { inlineLinkClass } from "../docs/components/chrome";
+import { siteLinkClass } from "../docs/components/chrome";
 import { SiteNav } from "../landing/SiteNav";
 import { dailyPath, remakeEntries, type DailyOriginal } from "./corpus";
 import { DailyThumb } from "./DailyCard";
@@ -19,7 +19,7 @@ export function OriginalCredit({
   return (
     <p className={`text-sm leading-relaxed text-muted-foreground ${className}`}>
       After{" "}
-      <a href={original.url} className={cn("relative z-10", inlineLinkClass)}>
+      <a href={original.url} className={cn("relative z-10", siteLinkClass)}>
         {original.title}
         <ExternalLink
           className="ml-1 inline size-3.5 align-[-2px]"

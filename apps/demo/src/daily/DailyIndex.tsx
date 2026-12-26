@@ -1,7 +1,7 @@
 import { LayoutGrid, List } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { inlineLinkClass } from "../docs/components/chrome";
+import { siteLinkClass } from "../docs/components/chrome";
 import { SiteNav } from "../landing/SiteNav";
 import {
   chartWordOf,
@@ -279,7 +279,7 @@ export default function DailyIndex() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
             One notebook, graphic, or dashboard a day, built from public
             datasets. Well-known published charts, rebuilt, are in{" "}
-            <Link to="/remakes" className={inlineLinkClass}>
+            <Link to="/remakes" className={siteLinkClass}>
               Remakes
             </Link>
             .

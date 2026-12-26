@@ -10,6 +10,9 @@ export const inlineCodeClass =
   "rounded border border-border/70 bg-muted/70 px-[0.3em] py-px font-mono text-[0.85em] text-foreground";
 export const inlineLinkClass =
   "font-medium text-docs-accent underline decoration-docs-accent/30 underline-offset-[3px] transition-colors hover:decoration-docs-accent focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** The same link outside the docs frame, where the accent is the site's. */
+export const siteLinkClass =
+  "text-site-accent underline decoration-site-accent/30 underline-offset-[3px] transition-colors hover:decoration-site-accent focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 export const labelClass = "text-xs font-semibold text-foreground/70";
 export const stretchedLinkClass =
   "after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none";

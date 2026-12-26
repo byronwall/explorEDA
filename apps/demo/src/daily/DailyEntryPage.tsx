@@ -39,7 +39,7 @@ import {
 } from "exploreda";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { inlineLinkClass } from "../docs/components/chrome";
+import { siteLinkClass } from "../docs/components/chrome";
 import { SiteNav } from "../landing/SiteNav";
 import {
   assetPath,
@@ -943,7 +943,7 @@ export default function DailyEntryPage() {
             <p className="text-muted-foreground">
               <Link
                 to={remake ? "/remakes" : "/daily"}
-                className={inlineLinkClass}
+                className={siteLinkClass}
               >
                 {remake ? "Remakes" : "Daily data viz"}
               </Link>
@@ -977,7 +977,7 @@ export default function DailyEntryPage() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <p className="text-sm text-muted-foreground">
               {kindLabel(entry)} · {entry.industry} · {entry.analysis} ·{" "}
-              <a href="#data" className={inlineLinkClass}>
+              <a href="#data" className={siteLinkClass}>
                 {source?.title ?? entry.family}
               </a>
             </p>
@@ -1006,7 +1006,7 @@ export default function DailyEntryPage() {
               <div className="mt-3 grid gap-x-10 gap-y-4 text-sm leading-relaxed md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div>
                   <p>
-                    <a href={source.url} className={inlineLinkClass}>
+                    <a href={source.url} className={siteLinkClass}>
                       {source.title}
                     </a>
                     <span className="text-muted-foreground">
@@ -1017,7 +1017,7 @@ export default function DailyEntryPage() {
                   <p className="mt-1 text-muted-foreground">{source.notes}</p>
                   <p className="mt-1 text-muted-foreground">
                     {source.version} ·{" "}
-                    <a href={source.license_url} className={inlineLinkClass}>
+                    <a href={source.license_url} className={siteLinkClass}>
                       {source.license}
                     </a>
                   </p>
@@ -1030,7 +1030,7 @@ export default function DailyEntryPage() {
                         download
                         className={cn(
                           "inline-flex items-center gap-1.5",
-                          inlineLinkClass
+                          siteLinkClass
                         )}
                       >
                         <Download className="size-3.5" aria-hidden="true" />
@@ -1047,7 +1047,7 @@ export default function DailyEntryPage() {
                       download
                       className={cn(
                         "inline-flex items-center gap-1.5",
-                        inlineLinkClass
+                        siteLinkClass
                       )}
                     >
                       <Download className="size-3.5" aria-hidden="true" />
