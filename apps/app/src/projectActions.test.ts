@@ -479,6 +479,41 @@ describe("project actions", () => {
     expect(files.snapshot()["exploreda.eda"]).toBe(before);
   });
 
+  it("changes nothing when an analysis can't be read", async () => {
+    const files = memoryProjectFiles({
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    });
+    const database = { connection: "app", table: "p" };
+    await addDatabaseSources(files, await readProjectFolder(files), {
+      sources: [{ sourceId: "plays", database }],
+      main: "plays",
+      projectName: "shop",
+      layout: "visible",
+    });
+    files.editOutside("zed.eda", 'eda query=plays\ndashboard "Zed"\n');
+    const folder = await readProjectFolder(files);
+    const before = files.snapshot();
+    for (const failing of ["plays.eda", "zed.eda"]) {
+      const flaky = {
+        ...files,
+        read: async (path: string) => {
+          if (path === failing) throw new Error("too many open files");
+          return files.read(path);
+        },
+      };
+      await expect(removeSource(flaky, folder, "plays")).rejects.toThrow();
+      await expect(
+        replaceDatabaseSource(flaky, folder, {
+          sourceId: "plays",
+          database: { ...database, limit: 5 },
+          projectName: "shop",
+        })
+      ).rejects.toThrow("too many open files");
+      expect(files.snapshot()).toEqual(before);
+    }
+  });
+
   it("adds several tables with one analysis, of the main table", async () => {
     const files = memoryProjectFiles({
       "exploreda.eda":
