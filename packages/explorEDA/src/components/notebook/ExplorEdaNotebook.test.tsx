@@ -633,6 +633,24 @@ describe("ExplorEdaNotebook with several queries", () => {
     expect(value("regions")).toHaveTextContent(/^2$/);
   });
 
+  it("names the query of an explored chart", () => {
+    const explore = vi.fn();
+    render(
+      <ExplorEdaNotebook
+        text={text}
+        data={orders}
+        queries={{ regions }}
+        onExploreChart={explore}
+      />
+    );
+    for (const button of screen.getAllByRole("button", { name: /^Explore/ }))
+      fireEvent.click(button);
+    expect(explore.mock.calls.map(([id, , queryId]) => [id, queryId])).toEqual([
+      ["by-region", undefined],
+      ["names", "regions"],
+    ]);
+  });
+
   it("charts nothing in a block whose query has no rows here", () => {
     const { container } = render(
       <ExplorEdaNotebook text={text} data={orders} queries={{}} />

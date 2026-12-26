@@ -115,9 +115,14 @@ export interface ExplorEdaNotebookProps {
   /**
    * Shows an Explore button on each chart. It reports the chart's id and the
    * notebook's settings as they are now; `exploreChartCopy` turns them into
-   * a workspace to open beside the notebook.
+   * a workspace to open beside the notebook. A chart of one of `queries`
+   * also reports that query's ID, so the host can pass its rows.
    */
-  onExploreChart?: (chartId: string, settings: SavedDataStructure) => void;
+  onExploreChart?: (
+    chartId: string,
+    settings: SavedDataStructure,
+    queryId?: string
+  ) => void;
 }
 
 /** The host's problems, by the index of the block that shows them. */
@@ -1194,20 +1199,28 @@ interface BlockViewProps {
 function NotebookBlockView(props: BlockViewProps) {
   const scopes = useContext(QueryScopes);
   const scope = props.group ? scopes.get(props.group) : undefined;
+  const explore = useContext(ExploreChart);
   if (!scope) return <BlockBody {...props} />;
   return (
-    <DataLayerContext.Provider value={scope.store}>
-      <NotebookKeepContext.Provider value={scope.keep}>
-        <CalculationEditorProvider>
-          <ChartDraftProvider>
-            <BlockBody
-              {...props}
-              block={scope.result.blocks[props.block.index] ?? props.block}
-            />
-          </ChartDraftProvider>
-        </CalculationEditorProvider>
-      </NotebookKeepContext.Provider>
-    </DataLayerContext.Provider>
+    <ExploreChart.Provider
+      value={
+        explore &&
+        ((id, settings) => explore(id, settings, props.group as string))
+      }
+    >
+      <DataLayerContext.Provider value={scope.store}>
+        <NotebookKeepContext.Provider value={scope.keep}>
+          <CalculationEditorProvider>
+            <ChartDraftProvider>
+              <BlockBody
+                {...props}
+                block={scope.result.blocks[props.block.index] ?? props.block}
+              />
+            </ChartDraftProvider>
+          </CalculationEditorProvider>
+        </NotebookKeepContext.Provider>
+      </DataLayerContext.Provider>
+    </ExploreChart.Provider>
   );
 }
 

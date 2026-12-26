@@ -414,13 +414,33 @@ function NotebookContent({
   const queryProblem = sourceResult.diagnostics.find(
     (item) => item.effect === "rows-missing"
   );
-  const lastRows = useRef({ queryId: entry.query, rows: loaded.rows });
-  if (!queryProblem && lastRows.current.queryId !== sourceResult.queryId) {
-    lastRows.current = {
-      queryId: sourceResult.queryId,
-      rows: sourceResult.rows,
-    };
-  }
+  // A query's rows don't depend on the text, so the first answer is kept:
+  // an edit then doesn't reload the charts.
+  const kept = useRef(new Map([[entry.query, loaded.rows]]));
+  const keep = (id: string, rows: typeof loaded.rows) => {
+    const found = kept.current.get(id);
+    if (found) return found;
+    kept.current.set(id, rows);
+    return rows;
+  };
+  // While a query can't answer, every block shows the last rows that did.
+  const broken = sourceResult.queryProblems.length > 0;
+  const lastId = useRef(entry.query);
+  if (!broken) lastId.current = sourceResult.queryId;
+  const shownId = lastId.current;
+  const rows = broken
+    ? kept.current.get(shownId)!
+    : keep(shownId, sourceResult.rows);
+  const queryRows = broken
+    ? undefined
+    : Object.fromEntries(
+        Object.entries(sourceResult.queryRows).map(([id, found]) => [
+          id,
+          keep(id, found),
+        ])
+      );
+  const typesOf = (queryId: string) =>
+    queryId === entry.query ? loaded.fieldTypes : undefined;
   const sourceInvalid = sourceResult.diagnostics.some(
     (item) => item.severity === "error"
   );
@@ -441,15 +461,23 @@ function NotebookContent({
   const [aside, setAside] = useState<{
     settings: SavedDataStructure;
     version: number;
-    rows: boolean;
+    rowsOpen: boolean;
+    queryId: string;
+    data: typeof loaded.rows;
   }>();
   const latest = useRef<SavedDataStructure>(undefined);
-  const open = (settings: SavedDataStructure, rows = false) => {
+  const open = (
+    queryId: string,
+    settings: SavedDataStructure,
+    rowsOpen = false
+  ) => {
     latest.current = settings;
     setAside((current) => ({
       settings,
       version: (current?.version ?? 0) + 1,
-      rows,
+      rowsOpen,
+      queryId,
+      data: queryId === shownId ? rows : queryRows![queryId]!,
     }));
   };
   useEffect(() => {
@@ -458,17 +486,24 @@ function NotebookContent({
   }, [aside]);
   const notebook = (
     <ExplorEdaNotebook
-      onExploreChart={(id, settings) =>
-        open(exploreChartCopy(settings, id, aside && latest.current))
+      onExploreChart={(id, settings, queryId = shownId) =>
+        // Copies share the panel only while they count the same rows.
+        open(
+          queryId,
+          exploreChartCopy(
+            settings,
+            id,
+            aside?.queryId === queryId ? latest.current : undefined
+          )
+        )
       }
       // The page header shows the title; a notebook with one starts at its
       // lede, and edits put the title back.
       text={body}
       onTextChange={source ? (next) => setText(title + next) : undefined}
-      data={lastRows.current.rows}
-      fieldTypes={
-        lastRows.current.queryId === entry.query ? loaded.fieldTypes : undefined
-      }
+      data={rows}
+      queries={queryRows}
+      fieldTypes={typesOf(shownId)}
       name={entry.title}
       layout="sections"
       sheet={sheet}
@@ -498,7 +533,7 @@ function NotebookContent({
             sourceInvalid ? "daily-explore-unavailable" : undefined
           }
           onClick={() =>
-            open(exploreChartCopy(sourceResult.settings, ""), true)
+            open(shownId, exploreChartCopy(sourceResult.settings, ""), true)
           }
         >
           <Rows3 aria-hidden="true" />
@@ -522,11 +557,11 @@ function NotebookContent({
       )}
       {aside && (
         <ExploreAside
-          data={loaded.rows}
-          fieldTypes={loaded.fieldTypes}
+          data={aside.data}
+          fieldTypes={typesOf(aside.queryId)}
           settings={aside.settings}
           version={aside.version}
-          rowsOpen={aside.rows}
+          rowsOpen={aside.rowsOpen}
           onChange={(settings) => {
             latest.current = settings;
           }}
