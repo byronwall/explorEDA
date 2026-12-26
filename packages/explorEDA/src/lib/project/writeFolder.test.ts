@@ -276,16 +276,6 @@ view Second {
       "eda query=order-lines",
       "table @rows orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount",
     ]);
-    // The same table, shared by a view that keeps its query.
-    expect(
-      await edited(
-        "eda query=orders\n# keep this\ntable @all\nview One {\n  layout {\n    5: all\n  }\n}\nview Two {\n  layout {\n    5: all\n  }\n}\n",
-        (view) => ({ ...view, queryId: "order-lines" })
-      )
-    ).toEqual([
-      "table @all orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount",
-      "view One query=order-lines {",
-    ]);
     // The layout names a chart by its field.
     expect(
       await edited(
@@ -303,6 +293,71 @@ view Second {
       "  a",
       "  b title=New",
     ]);
+  });
+
+  it("keeps the other views when a view's query changes and changes back", async () => {
+    const queries = ["orders", "order-lines", "products"];
+    const open = async (text: string) => {
+      const folder = await readProjectFolder(
+        memoryProjectFiles({ ...exampleFiles(), "mine.eda": text })
+      );
+      const { result } = folder.analyses.find(
+        (item) => item.path === "mine.eda"
+      )!;
+      return { folder, result };
+    };
+    /** What a view shows, without the time it was read. */
+    const shown = ({ queryId, settings }: AnalysisTextView) => ({
+      queryId,
+      charts: settings.charts,
+      grid: settings.gridSettings,
+    });
+    // Two or three views on two shared charts, a table that lists no columns
+    // and one that names its field by an alias: one view takes another query,
+    // so does the last view, then the first goes back, with and without a
+    // reopen between.
+    const pairs = queries.flatMap((a) => queries.map((b) => [a, b]));
+    const starts = [...pairs, ...pairs.map((pair) => [...pair, "order-lines"])];
+    for (const start of starts) {
+      const text = `eda query=orders\nchannel=orders.channel\ntable @all\nrow @ch channel\n${start
+        .map(
+          (query, index) =>
+            `view V${index} query=${query} {\n  layout {\n    5: ${index ? "ch all" : "all ch"}\n  }\n}\n`
+        )
+        .join("")}`;
+      for (const query of queries.filter((item) => item !== start[0])) {
+        for (const reopen of [true, false]) {
+          let before = await open(text);
+          let { folder, result } = before;
+          let { views } = result;
+          for (const [edited, next] of [
+            [0, query],
+            [start.length - 1, "customers"],
+            [0, start[0]!],
+          ] as const) {
+            views = views.map((view, index) =>
+              index === edited ? { ...view, queryId: next } : view
+            );
+            const saved = analysisFileText(
+              folder,
+              "mine.eda",
+              views,
+              folder.project,
+              result.name
+            );
+            const after = await open(saved);
+            const others = ({ result }: typeof after) =>
+              result.views.filter((_, index) => index !== edited).map(shown);
+            expect(others(after)).toEqual(others(before));
+            before = after;
+            if (reopen) {
+              ({ folder, result } = after);
+              ({ views } = result);
+            }
+          }
+        }
+      }
+    }
   });
 
   it("writes a shared chart once when only some views can build it", async () => {

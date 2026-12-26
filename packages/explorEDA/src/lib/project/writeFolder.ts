@@ -22,8 +22,14 @@ import { parseLayout, placeLayout } from "@/lib/dsl/layout";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { block } from "@/lib/dsl/print";
 import type { ChartLayout } from "@/types/ChartTypes";
+import type { SavedChartSettings } from "@/types/SavedDataTypes";
 import { editAnalysisText, editSources, isChart } from "./editAnalysis";
-import { exportAnalysisText, type AnalysisTextView } from "./analysisText";
+import {
+  analysisParts,
+  exportAnalysisText,
+  type AnalysisTextContext,
+  type AnalysisTextView,
+} from "./analysisText";
 import {
   analysisNameFromPath,
   type FolderAnalysis,
@@ -127,8 +133,24 @@ export function analysisFileText(
     if (whole !== undefined) return whole;
   }
   const { text } = exportAnalysisText(views, context);
-  const kept = read ? keepUnbuilt(read, text) : text;
+  const kept = read ? keepUnbuilt(read, text, unwritten(views, context)) : text;
   return [...sources.flatMap(({ after }) => after ?? []), kept].join("\n");
+}
+
+/**
+ * The charts each view holds that its query has no fields for now, so the
+ * printed text lacks them.
+ */
+function unwritten(views: AnalysisTextView[], context: AnalysisTextContext) {
+  const { parts } = analysisParts(views, context);
+  return new Map(
+    views.map(({ name, settings }, index) => [
+      name,
+      settings.charts.filter(
+        ({ id }) => !parts[index]!.charts.some((part) => part.id === id)
+      ),
+    ])
+  );
 }
 
 /** The charts a text with views defines above them, by the name views use. */
@@ -153,12 +175,17 @@ function isUnknown(declaration: DslDeclaration) {
 
 /**
  * Puts back the lines of charts and unknown lines that the reader skipped,
- * since the views hold no trace of them. Each goes in its own view, after
- * the built charts that came before it there. A shared chart goes into each
- * view that skipped it, with that view's settings and place, since another
- * view may have built it and written it.
+ * since the views hold no trace of them, and of charts that a view's new
+ * query can't build. Each goes in its own view, after the built charts that
+ * came before it there. A shared chart goes into each view that skipped it,
+ * with that view's settings and place, since another view may have built it
+ * and written it.
  */
-function keepUnbuilt({ text, result }: FolderAnalysis, written: string) {
+function keepUnbuilt(
+  { text, result }: FolderAnalysis,
+  written: string,
+  unwritten: Map<string, SavedChartSettings[]>
+) {
   const original = text.split("\n");
   const source = parseDocument(text).declarations;
   const shared = sharedCharts(source);
@@ -210,12 +237,24 @@ function keepUnbuilt({ text, result }: FolderAnalysis, written: string) {
     add(lines[first - 1] === "" ? first - 1 : first, linesOf(item));
   }
 
-  result.viewCharts.forEach(({ skippedCharts }, index) => {
+  result.viewCharts.forEach(({ charts: built, skippedCharts }, index) => {
     const header = headers[index];
     // Views are matched by name; a view deleted on purpose takes its lines.
     const view = header ? targetNames.indexOf(viewName(header, index)) : 0;
     if (view < 0) return;
-    const skipped = new Set(skippedCharts.map((chart) => chart.line));
+    const lacking = new Map(
+      unwritten
+        .get(result.views[index]!.name)
+        ?.flatMap(({ id, layout }) =>
+          built.flatMap((chart) =>
+            chart.id === id ? [[chart.line, layout] as const] : []
+          )
+        )
+    );
+    const skipped = new Set([
+      ...skippedCharts.map((chart) => chart.line),
+      ...lacking.keys(),
+    ]);
     const own = source.filter((item) => item.view === header?.view);
     const isSkipped = (item: DslDeclaration) =>
       skipped.has((named(item, shared) ?? item).span.line);
@@ -242,17 +281,22 @@ function keepUnbuilt({ text, result }: FolderAnalysis, written: string) {
 
     // Shared charts, as this view showed them: its layout says where.
     const layout = own.filter((item) => item.keyword === "layout").at(-1);
-    const places = layout
-      ? placeLayout(
-          parseLayout(layout, []),
-          result.views[index]!.settings.gridSettings.columnCount,
-          (name) => name,
-          []
-        )
-      : new Map<string, ChartLayout>();
+    const { columnCount } = result.views[index]!.settings.gridSettings;
+    const placesIn = (item: DslDeclaration | undefined) =>
+      item
+        ? placeLayout(parseLayout(item, []), columnCount, (name) => name, [])
+        : new Map<string, ChartLayout>();
+    const places = placesIn(layout);
+    // The printed layout has cells for the charts the view still holds.
+    const printed = placesIn(inView.find((item) => item.keyword === "layout"));
     const wholeChart = (chart: DslDeclaration) => {
-      const place = places.get(chart.name ?? implicitName(chart) ?? "");
-      const pairs = chart.pairs.filter((pair) => !place || pair.key !== "at");
+      const name = chart.name ?? implicitName(chart) ?? "";
+      const place = printed.has(name)
+        ? undefined
+        : (lacking.get(chart.span.line) ?? places.get(name));
+      const pairs = chart.pairs.filter(
+        (pair) => pair.key !== "at" || !(place || printed.has(name))
+      );
       return block(
         [
           chart.keyword,
@@ -300,10 +344,26 @@ function keepUnbuilt({ text, result }: FolderAnalysis, written: string) {
       );
       whole.delete(line);
     }
+    // One that was built keeps its place in the view's order of charts.
+    const order = built.filter((chart) => !lacking.has(chart.line));
     for (const chart of whole.values()) {
-      add(indexAfter(charts.length), wholeChart(chart), indent);
+      const { line } = chart.span;
+      const at = built.findIndex((item) => item.line === line);
+      const before =
+        at < 0
+          ? charts.length
+          : order.filter((item) => built.indexOf(item) < at).length;
+      add(indexAfter(before), wholeChart(chart), indent);
     }
   });
+  // The printed text names fields in full, so an alias that a kept line uses
+  // is defined again.
+  const words = new Set([...inserts.values()].flat().join(" ").split(/\W+/));
+  const aliases = source.flatMap(({ alias }) =>
+    alias && words.has(alias.name) ? [`${alias.name}=${alias.field.raw}`] : []
+  );
+  const heading = target.find((item) => item.keyword === "dashboard");
+  if (aliases.length) add(heading?.endLine ?? 0, aliases);
   for (const at of [...inserts.keys()].sort((a, b) => b - a)) {
     lines.splice(at, 0, ...inserts.get(at)!);
   }

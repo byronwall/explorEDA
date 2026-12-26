@@ -931,7 +931,9 @@ class TextEdit {
       positional,
     });
     if (!sameText(head(left), head(right))) {
-      // The other views that show it are read again before this is accepted.
+      // One line can't list other fields for each view, so the whole text
+      // is printed.
+      if (others.length) throw new NoPlace();
       this.splice(item, head(left), head(right));
     }
     if (left.children.join("\n") !== right.children.join("\n")) {
