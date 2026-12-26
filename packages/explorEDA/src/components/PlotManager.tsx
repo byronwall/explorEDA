@@ -217,7 +217,7 @@ export function PlotManager({
   const toolbarEditRef = useRef<HTMLFieldSetElement>(null);
   const toolbarConfigRef = useRef<HTMLFieldSetElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
-  const chartAreaRef = useRef<HTMLElement>(null);
+  const chartAreaRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     toolbarEditRef.current?.toggleAttribute("inert", readOnly);
     toolbarConfigRef.current?.toggleAttribute("inert", readOnly);
