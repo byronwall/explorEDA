@@ -158,6 +158,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   held = undefined;
 });
 
@@ -282,9 +283,7 @@ row customer.region title="By region" at=0,10,12,5
 
   it("keeps a notebook's open edits when another file's change is read", async () => {
     // A notebook draws its charts once it has a width, which jsdom lacks.
-    const width = vi
-      .spyOn(Element.prototype, "clientWidth", "get")
-      .mockReturnValue(900);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(900);
     const memory = openApp({
       ...shopFiles(),
       "notes.eda.md":
@@ -327,7 +326,6 @@ row customer.region title="By region" at=0,10,12,5
     change();
     await screen.findByRole("heading", { name: "Typed" });
     expect(memory.snapshot()["notes.eda.md"]).toContain("# Typed");
-    width.mockRestore();
   });
 
   it("says that a file changed while an edit can't save, and reloads once it can", async () => {
