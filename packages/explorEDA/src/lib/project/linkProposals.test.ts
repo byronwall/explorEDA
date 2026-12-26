@@ -94,8 +94,8 @@ describe("proposeLinks", () => {
     const links = fileLinks({
       customers: [{ id: "7" }, { id: "8" }, { id: "X1" }],
       orders: [
-        { order: 1, customerId: 7 },
-        { order: 2, customerId: 8 },
+        { id: 1, customerId: 7 },
+        { id: 2, customerId: 8 },
       ],
       items: [
         { line: 1, orderId: "1", customerId: "7" },
@@ -105,7 +105,7 @@ describe("proposeLinks", () => {
     // An item's customer is its order's, so that link is a shortcut.
     expect(links).toEqual([
       "orders.customerId -> customers.id 2/2",
-      "items.orderId -> orders.order 2/2",
+      "items.orderId -> orders.id 2/2",
     ]);
   });
 

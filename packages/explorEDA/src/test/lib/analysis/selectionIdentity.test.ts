@@ -174,6 +174,15 @@ describe("a file with no key", () => {
     expect(await found(3, lines.slice(0, 3))).toEqual(none);
   });
 
+  it("reports a record when the columns change, since values can trade places", async () => {
+    // Renamed, the columns sort the other way round.
+    const twins = ["1,2", "2,1"];
+    const before = await read(twins, "a,b");
+    const after = await read(twins, "z,b");
+    const keys = new Set(before.rows.map((row) => row.key));
+    expect(after.rows.filter((row) => keys.has(row.key))).toEqual([]);
+  });
+
   it("finds a source reference by content, not by row number", async () => {
     const before = await read(lines);
     const after = await read([...lines].reverse());
@@ -227,15 +236,20 @@ describe("source references", () => {
     ).toBe("L02");
   });
 
-  it("does not hand a duplicate's position to a keyed record", () => {
+  it("finds a record whose key repeats by its content", () => {
+    const withFields = {
+      ...source,
+      fields: [{ id: "logicalId", name: "Logical ID" }],
+    };
     const duplicate = rows.map((row, index) =>
       index === 8 ? { ...row, key: 303 } : row
     );
-    const ref = sourceRowIdentities(source, duplicate)[9]!.ref;
-    expect(ref.rowKey).toBe("records:row:9");
-    expect(resolveSourceRow(source, duplicate, ref).row?.logicalId).toBe("L10");
-    // Reversed, position 9 holds L03, whose key is unique.
-    expect(resolveSourceRow(source, [...duplicate].reverse(), ref)).toEqual({
+    const ref = sourceRowIdentities(withFields, duplicate)[9]!.ref;
+    const find = (table: AnalysisSourceRow[]) =>
+      resolveSourceRow(withFields, table, ref);
+    expect(find(duplicate).row?.logicalId).toBe("L10");
+    expect(find([...duplicate].reverse()).row?.logicalId).toBe("L10");
+    expect(find(duplicate.filter((_, index) => index !== 9))).toEqual({
       issue: "unresolved",
     });
   });

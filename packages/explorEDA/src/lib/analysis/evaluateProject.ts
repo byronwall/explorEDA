@@ -7,7 +7,10 @@ import {
 } from "@/lib/valueParsing";
 import { Calculator } from "@/lib/calculations/engine/Calculator";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
-import { sourceRowIdentities } from "@/components/project/sourceRowIdentity";
+import {
+  matchKey,
+  sourceRowIdentities,
+} from "@/components/project/sourceRowIdentity";
 import { isRecodeExpression } from "@/lib/calculations/recode";
 import type {
   AnalysisDiagnostic,
@@ -112,13 +115,6 @@ function unknownFields(
   }
 }
 
-/**
- * A key as relationships match it: a number matches the same number as text.
- * A file reads a column as text when one of its codes isn't a number, and the
- * file it links to may hold numbers only.
- */
-export const matchKey = (key: AnalysisScalar) =>
-  typeof key === "number" ? String(key) : key;
 const stable = (value: AnalysisScalar) => `${typeof value}:${String(value)}`;
 
 function sourceFrame(

@@ -11,7 +11,7 @@ import type {
   AnalysisSourceRow,
   RelationshipDefinition,
 } from "@/types/AnalysisProject";
-import { matchKey } from "@/lib/analysis/evaluateProject";
+import { matchKey } from "@/components/project/sourceRowIdentity";
 
 /**
  * A one-column foreign key a database declares: `table.column` holds

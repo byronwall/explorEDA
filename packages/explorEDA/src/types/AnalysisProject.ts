@@ -18,8 +18,8 @@ export interface SourceDefinition {
   entityKey: string;
   /**
    * The row number `sourceFromRows` adds to a table with no key. While it is
-   * the key, a saved selection names each row by its content, since a row's
-   * number changes when the file's order does.
+   * the key, a saved selection names each row by its content: a row's number
+   * changes when the file's order does.
    */
   rowNumberField?: string;
   fields: FieldDefinition[];

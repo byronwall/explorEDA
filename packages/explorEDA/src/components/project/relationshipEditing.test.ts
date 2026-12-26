@@ -15,7 +15,8 @@ describe("relationship editing", () => {
     const counts = countMatches(
       [{ k: 1 }, { k: 2 }, { k: 3 }, { k: null }],
       "k",
-      [{ k: 1 }, { k: 2 }, { k: 2 }],
+      // The text "1" matches the number, as in a lookup.
+      [{ k: "1" }, { k: 2 }, { k: 2 }],
       "k"
     );
     expect(counts).toEqual({

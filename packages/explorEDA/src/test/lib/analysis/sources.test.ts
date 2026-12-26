@@ -125,7 +125,7 @@ describe("singleTableProject", () => {
     const data = rows.map((row) => ({ ...row, Zone: 1 }));
     // Renamed, "Zone" sorts after the calculation "a".
     const { settings: missing } = compileDocument(
-      'calc a = "[\\"hours\\"]"\njoint-missingness @m fields=route,Zone,a',
+      'calc a = "[\\"hours\\"]"\nchart joint-missingness @m fields[]=route,Zone,a',
       { rows: data }
     );
     missing.charts[0]!.filters = [

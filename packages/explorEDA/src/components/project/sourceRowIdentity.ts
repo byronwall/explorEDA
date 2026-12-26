@@ -1,8 +1,17 @@
 import type {
+  AnalysisScalar,
   AnalysisSourceReference,
   AnalysisSourceRow,
   SourceDefinition,
 } from "@/types/AnalysisProject";
+
+/**
+ * A key as relationships match it: a number matches the same number as text.
+ * A file reads a column as text when one of its codes isn't a number, and the
+ * file it links to may hold numbers only.
+ */
+export const matchKey = (key: AnalysisScalar) =>
+  typeof key === "number" ? String(key) : key;
 
 export interface SourceRowIdentity {
   ref: AnalysisSourceReference;
@@ -46,31 +55,34 @@ const contentKeyCache = new WeakMap<
 >();
 
 /**
- * Keys for the rows of a source that has none: each row's content, and a
- * number that tells rows with the same content apart. A row keeps its key
- * wherever it moves in the file, and a changed row gets another.
+ * Keys for rows that no key column names: each row's content, and a number
+ * that tells rows with the same content apart. A row keeps its key wherever
+ * it moves in the file, and a changed row gets another. So does every row
+ * when the columns change, or two renamed columns could trade values.
  */
 function contentKeys(
   source: SourceDefinition,
   rows: readonly AnalysisSourceRow[]
 ) {
-  const fields = source.fields
-    .map((field) => field.id)
-    .filter((id) => id !== source.rowNumberField)
+  const fields = [
+    ...new Set([source.entityKey, ...source.fields.map((field) => field.id)]),
+  ]
+    .filter((id) => id && id !== source.rowNumberField)
     .sort();
   const basis = JSON.stringify([source.id, fields]);
   const cached = contentKeyCache.get(rows);
   if (cached?.basis === basis) return cached.keys;
+  const columns = hashText(JSON.stringify(fields));
   const counts = new Map<string, number>();
   const keys = rows.map((row) => {
-    let content = "";
+    let content = columns;
     for (const field of fields) {
       const value = row[field];
-      // Quotes keep the text "12" apart from the number.
+      // A length keeps text apart from the next value, and "12" from 12.
       content +=
         typeof value === "string"
-          ? `${JSON.stringify(value)},`
-          : `${value ?? ""},`;
+          ? `,${value.length}"${value}`
+          : `,${value ?? ""}`;
     }
     const hash = hashText(content);
     const copy = counts.get(hash) ?? 0;
@@ -81,57 +93,40 @@ function contentKeys(
   return keys;
 }
 
+/** A row by its key, or by its content when its key is missing or repeats. */
 export function sourceRowIdentities(
   source: SourceDefinition,
   rows: readonly AnalysisSourceRow[]
 ): SourceRowIdentity[] {
-  if (hasNoKey(source))
-    return contentKeys(source, rows).map((rowKey, index) => ({
-      ref: {
-        sourceId: source.id,
-        rowKey,
-        entityKey: rows[index]![source.entityKey],
-      },
-    }));
+  const noKey = hasNoKey(source);
   const counts = new Map<string, number>();
-  const keys = rows.map((row) => row[source.entityKey]);
-  for (const key of keys) {
-    if (!validKey(key)) continue;
-    const token = `${typeof key}:${String(key)}`;
-    counts.set(token, (counts.get(token) ?? 0) + 1);
-  }
-
-  return keys.map((key, index) => {
-    const duplicate =
-      validKey(key) && counts.get(`${typeof key}:${String(key)}`)! > 1;
-    const rowKey =
-      validKey(key) && !duplicate
-        ? `${source.id}:${typeof key}:${String(key)}`
-        : `${source.id}:row:${index}`;
+  if (!noKey)
+    for (const row of rows) {
+      const key = row[source.entityKey];
+      if (!validKey(key)) continue;
+      const token = `${typeof key}:${String(key)}`;
+      counts.set(token, (counts.get(token) ?? 0) + 1);
+    }
+  let contents: string[] | undefined;
+  return rows.map((row, index) => {
+    const entityKey = row[source.entityKey];
+    const token = `${typeof entityKey}:${String(entityKey)}`;
+    if (counts.get(token) === 1 && validKey(entityKey))
+      return {
+        ref: {
+          sourceId: source.id,
+          rowKey: `${source.id}:${token}`,
+          entityKey,
+        },
+      };
+    contents ??= contentKeys(source, rows);
+    const ref = { sourceId: source.id, rowKey: contents[index]! };
+    if (noKey) return { ref: { ...ref, entityKey } };
     return {
-      ref: {
-        sourceId: source.id,
-        rowKey,
-        ...(!duplicate && validKey(key) ? { entityKey: key } : {}),
-      },
-      issue: duplicate
-        ? "duplicate-key"
-        : !validKey(key)
-          ? "missing-key"
-          : undefined,
+      ref,
+      issue: validKey(entityKey) ? "duplicate-key" : "missing-key",
     };
   });
-}
-
-/** The position a reference names, when it names a row by position. */
-function rowPosition(source: SourceDefinition, rowKey: string) {
-  // Keyed references read `<source>:<type>:<key>`, and a key's type is never
-  // "row", so only an exact `<source>:row:<n>` is a position. A key that
-  // ends in ":row:9" is still a key.
-  const prefix = `${source.id}:row:`;
-  if (!rowKey.startsWith(prefix)) return undefined;
-  const rest = rowKey.slice(prefix.length);
-  return /^\d+$/.test(rest) ? Number(rest) : undefined;
 }
 
 export function resolveSourceRow(
@@ -139,11 +134,8 @@ export function resolveSourceRow(
   rows: readonly AnalysisSourceRow[],
   ref: AnalysisSourceReference
 ): { row?: AnalysisSourceRow; issue?: "ambiguous" | "unresolved" } {
-  if (hasNoKey(source)) {
-    const row = rows[contentKeys(source, rows).indexOf(ref.rowKey)];
-    return row ? { row } : { issue: "unresolved" };
-  }
-  if (ref.entityKey != null) {
+  const noKey = hasNoKey(source);
+  if (ref.entityKey != null && !noKey) {
     const matches = rows.filter(
       (row) => row[source.entityKey] === ref.entityKey
     );
@@ -151,14 +143,12 @@ export function resolveSourceRow(
     return { issue: matches.length > 1 ? "ambiguous" : "unresolved" };
   }
 
-  const index = rowPosition(source, ref.rowKey);
-  const row = index == null ? undefined : rows[index];
+  const row = rows[contentKeys(source, rows).indexOf(ref.rowKey)];
   if (!row) return { issue: "unresolved" };
-  // A position stands in for a record only while the record there has no
-  // key of its own. A uniquely keyed record at that position now is another
-  // record, so the old reference no longer finds anything.
+  // A row whose key is unique now goes by that key, as in a query's result.
   const key = row[source.entityKey];
   if (
+    !noKey &&
     validKey(key) &&
     rows.filter((other) => other[source.entityKey] === key).length === 1
   )
@@ -170,9 +160,12 @@ export function matchingSourceRows(
   source: SourceDefinition,
   rows: readonly AnalysisSourceRow[],
   fieldId: string,
-  value: unknown
+  value: AnalysisScalar
 ) {
+  const key = matchKey(value);
   return sourceRowIdentities(source, rows).flatMap(({ ref, issue }, index) =>
-    rows[index]?.[fieldId] === value ? [{ ref, row: rows[index]!, issue }] : []
+    matchKey(rows[index]?.[fieldId]) === key
+      ? [{ ref, row: rows[index]!, issue }]
+      : []
   );
 }
