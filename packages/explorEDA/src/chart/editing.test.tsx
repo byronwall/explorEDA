@@ -720,15 +720,18 @@ describe("editing a standalone chart", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it("saves a 3D camera move when the chart goes, resizes or loses the pointer", async () => {
+  it("saves a 3D camera move across a resize, and before the next press or key", async () => {
     const onChange = vi.fn();
+    type Camera = { cameraPosition: { z: number } };
     const scatter = {
       type: "3d-scatter",
       xField: "Price",
       yField: "Rating",
       zField: "Units",
-    } as ChartConfig;
-    const chart = (width: number, config = scatter) => (
+      cameraPosition: { x: 10, y: 10, z: 10 },
+      cameraTarget: { x: 0, y: 0, z: 0 },
+    } as ChartConfig & Camera;
+    const chart = (width: number, config: ChartConfig = scatter) => (
       <Chart
         data={SAMPLE_ROWS}
         config={config}
@@ -737,45 +740,40 @@ describe("editing a standalone chart", () => {
         height={240}
       />
     );
-    const { container, rerender, unmount } = render(chart(400));
+    const { container, rerender } = render(chart(400));
     await settle();
-    /** Zooms out and returns the camera's distance the chart should save. */
     const zoom = () => {
       const canvas = container.querySelector("canvas")!;
-      Object.defineProperty(canvas, "clientHeight", { value: 240 });
+      Object.defineProperty(canvas, "clientHeight", {
+        value: 240,
+        configurable: true,
+      });
       act(() => void fireEvent.wheel(canvas, { deltaY: 100 }));
       return canvas;
     };
-    const last = () =>
-      onChange.mock.calls.at(-1)![0] as ChartConfig & {
-        cameraPosition: { x: number; y: number; z: number };
-      };
+    const last = () => onChange.mock.calls.at(-1)![0] as ChartConfig & Camera;
 
+    // The rebuilt scene stands where the move left it, so two moves add up.
     zoom();
     rerender(chart(300));
+    fireEvent.pointerLeave(zoom());
     expect(onChange).toHaveBeenCalledTimes(1);
-    const first = last();
-    rerender(chart(300, first));
+    const twice = last();
+    rerender(chart(300, twice));
     await settle();
-
-    // The rebuilt scene stands where the move left it, so the next one adds.
-    fireEvent.pointerLeave(zoom().parentElement!);
+    zoom();
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
     expect(onChange).toHaveBeenCalledTimes(2);
-    expect(last().cameraPosition.z).toBeGreaterThan(first.cameraPosition.z);
+    const steps = [scatter, twice, last()].map((c) => c.cameraPosition.z);
+    expect(steps[1]! / steps[0]!).toBeCloseTo((steps[2]! / steps[1]!) ** 2);
     rerender(chart(300, last()));
     await settle();
 
-    // A move that hasn't saved gives way to a chart the host sets instead.
+    // A preset the host sets along with a new size wins over the move.
     zoom();
-    rerender(chart(300, LINE));
-    await settle();
+    rerender(chart(400, scatter));
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
     expect(onChange).toHaveBeenCalledTimes(2);
-    rerender(chart(300, scatter));
-    await settle();
-
-    zoom();
-    unmount();
-    expect(onChange).toHaveBeenCalledTimes(3);
   });
 
   it("reports nothing when the host turns editing on for a note", async () => {

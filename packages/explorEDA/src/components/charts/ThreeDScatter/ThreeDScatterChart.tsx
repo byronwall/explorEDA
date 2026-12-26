@@ -1,21 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { registerCanvasReader } from "@/components/charts/export/rasterizePanel";
 import * as THREE from "three";
 import { ticks as niceTicks } from "d3-array";
 import { Focus } from "lucide-react";
 import { ThreeDScatterChartProps } from "./types";
 
-import {
-  useDataLayer,
-  useDataLayerSnapshot,
-} from "@/providers/DataLayerProvider";
+import { useDataLayer } from "@/providers/DataLayerProvider";
 import { formatFieldValue as formatValue } from "@/lib/fieldSettings";
 import { Button } from "@/components/ui/button";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -107,7 +97,6 @@ export function ThreeDScatterChart({
   const applyingRef = useRef(false);
 
   const updateChart = useDataLayer((state) => state.updateChart);
-  const snapshot = useDataLayerSnapshot();
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
   const fieldSettings = useDataLayer((state) => state.fieldSettings);
   const { points, axes } = useThreeDScatterData(settings, facetIds);
@@ -298,43 +287,29 @@ export function ThreeDScatterChart({
   const placeOverlayRef = useRef(placeOverlay);
   placeOverlayRef.current = placeOverlay;
 
-  /**
-   * Saves a move that still waits for the camera to rest. A chart the host
-   * replaced, or gave another camera, keeps what the host set.
-   */
+  /** Saves a move that still waits for the camera to rest. */
   const saveMove = useCallback(() => {
-    if (!timeoutRef.current) return;
+    if (!timeoutRef.current || !cameraStateRef.current) return;
     clearTimeout(timeoutRef.current);
     timeoutRef.current = null;
-    const moved = cameraStateRef.current;
-    const from = appliedCameraRef.current;
-    const chart = snapshot().charts.find((item) => item.id === settings.id);
-    if (
-      !moved ||
-      chart?.type !== "3d-scatter" ||
-      !from?.position.equals(chart.cameraPosition) ||
-      !from.target.equals(chart.cameraTarget)
-    )
-      return;
-    savedCameraRef.current = moved;
+    savedCameraRef.current = cameraStateRef.current;
     updateChart(settings.id, {
-      cameraPosition: moved.position,
-      cameraTarget: moved.target,
+      cameraPosition: cameraStateRef.current.position,
+      cameraTarget: cameraStateRef.current.target,
     });
-  }, [settings.id, snapshot, updateChart]);
+  }, [settings.id, updateChart]);
 
-  // The scene goes when the chart does, and is built again at a new size.
-  // The move saves first, in a layout effect because the data layer stops
-  // reporting before this chart's other effects end.
-  useLayoutEffect(
-    () => () => {
-      saveMove();
-      // The new scene starts from the old settings, so it must move to this
-      // camera when it arrives.
-      savedCameraRef.current = null;
-    },
-    [width, height, saveMove]
-  );
+  // A key ends a move, as the pointer leaving does: Undo or Delete comes
+  // next, and its step must hold the move. A chart the host takes away
+  // drops its waiting move, so it never writes over what replaced it.
+  useEffect(() => {
+    window.addEventListener("keydown", saveMove, true);
+    return () => {
+      window.removeEventListener("keydown", saveMove, true);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    };
+  }, [saveMove]);
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -348,8 +323,13 @@ export function ThreeDScatterChart({
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-    camera.position.copy(settings.cameraPosition);
-    camera.lookAt(settings.cameraTarget);
+    // A scene built again at a new size stays at a move that hasn't saved.
+    const start = (timeoutRef.current && cameraStateRef.current) || {
+      position: settings.cameraPosition,
+      target: settings.cameraTarget,
+    };
+    camera.position.copy(start.position);
+    camera.lookAt(start.target);
     // A tall chart narrows the view, so zoom out until the cube fits across.
     camera.zoom = Math.min(1, width / height);
     camera.updateProjectionMatrix();
@@ -375,7 +355,7 @@ export function ThreeDScatterChart({
     });
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(settings.cameraTarget);
+    controls.target.copy(start.target);
     controls.enableDamping = false;
     controlsRef.current = controls;
     // Save only the camera a person moves. `update()` for a saved camera,
