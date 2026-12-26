@@ -200,12 +200,28 @@ export function readPart(
   };
 }
 
-/** A one-line child, such as `series actual lineColor=#3479a8`. */
-function readChild(line: string): ChartText {
-  return readTokens(
-    tokenize(line).tokens.map((token) => token.text),
-    1
-  );
+/** A child, such as `series actual lineColor=#3479a8` or a `unit` block. */
+export function readChild(text: string): ChartText {
+  const item = parseDocument(text).declarations[0]!;
+  const lines = text.split("\n");
+  return {
+    ...readTokens(
+      [
+        item.keyword,
+        ...(item.name === undefined ? [] : [`@${item.name}`]),
+        ...item.positional.map((value) => value.value.raw),
+        ...item.pairs.map((pair) => `${pair.key}=${pair.value.raw}`),
+      ],
+      1,
+      () => false
+    ),
+    children: item.children.map((child) =>
+      lines
+        .slice(child.span.line - 1, child.endLine)
+        .map((line) => line.trim())
+        .join("\n")
+    ),
+  };
 }
 
 /** What a child line is about: its word, name, and first plain value. */
@@ -379,12 +395,16 @@ export function spliceEdits(
     children = without(added);
   }
   if (!sameList(before.children, children)) {
-    if (
-      before.children.length !== children.length ||
-      [...before.children, ...children].some((line) => /[{}]/.test(line))
-    ) {
+    if (before.children.length !== children.length) {
       return undefined;
     }
+    // Text that has each child in the same order says which one changed.
+    const inOrder =
+      declaration.children.length === before.children.length &&
+      declaration.children.every(
+        (child, index) =>
+          child.keyword === tokenize(before.children[index]!).tokens[0]?.text
+      );
     for (const [index, line] of before.children.entries()) {
       if (line === children[index]) {
         continue;
@@ -392,10 +412,16 @@ export function spliceEdits(
       const was = readChild(line);
       const now = readChild(children[index]!);
       const identity = childIdentity(was);
-      const written = declaration.children.filter(
-        (child) => declarationIdentity(child) === identity
-      );
-      if (childIdentity(now) !== identity || written.length !== 1) {
+      const written = inOrder
+        ? [declaration.children[index]!]
+        : declaration.children.filter(
+            (child) => declarationIdentity(child) === identity
+          );
+      if (
+        written.length !== 1 ||
+        was.name !== now.name ||
+        (!inOrder && childIdentity(now) !== identity)
+      ) {
         return undefined;
       }
       const childEdits = spliceEdits(lines, written[0]!, was, now);

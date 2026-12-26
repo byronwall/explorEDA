@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
+import type { AnalysisTextView } from "./analysisText";
 import { memoryProjectFiles, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
 import { analysisFileText, projectFileText } from "./writeFolder";
@@ -194,7 +195,7 @@ view First {
 
 view Second {
   layout {
-    4: one gone one
+    4: one gone .
   }
 }
 `;
@@ -227,6 +228,70 @@ view Second {
         [expect.any(String), 0, 4],
         ["Cost", 4, 4],
       ],
+    ]);
+  });
+
+  it("changes only what an edit changes", async () => {
+    const edited = async (
+      text: string,
+      edit: (view: AnalysisTextView) => AnalysisTextView
+    ) => {
+      const folder = await readProjectFolder(
+        memoryProjectFiles({ ...exampleFiles(), "mine.eda": text })
+      );
+      const { result } = folder.analyses.find(
+        (item) => item.path === "mine.eda"
+      )!;
+      const views = result.views.map((view, index) =>
+        index === 0 ? edit(view) : view
+      );
+      const saved = analysisFileText(
+        folder,
+        "mine.eda",
+        views,
+        folder.project,
+        result.name
+      );
+      const before = text.split("\n");
+      return saved.split("\n").filter((line) => !before.includes(line));
+    };
+    const chart =
+      (index: number, change: object) => (view: AnalysisTextView) => ({
+        ...view,
+        settings: {
+          ...view.settings,
+          charts: view.settings.charts.map((item, at) =>
+            at === index ? { ...item, ...change } : item
+          ) as typeof view.settings.charts,
+        },
+      });
+
+    // A query with more fields would add columns to a table that lists none.
+    expect(
+      await edited("eda query=orders\ntable @rows\n", (view) => ({
+        ...view,
+        queryId: "order-lines",
+      }))
+    ).toEqual([
+      "eda query=order-lines",
+      "table @rows orders.orderId,orders.customerId,orders.channel,orders.orderedAt,orders.amount",
+    ]);
+    // The layout names a chart by its field.
+    expect(
+      await edited(
+        "eda query=order-lines\nrow customer.region\nrow orders.channel\nlayout {\n  4: customer.region orders.channel\n}\n",
+        chart(1, { field: "orders.customerId" })
+      )
+    ).toEqual([
+      "row orders.customerId",
+      "  4: customer.region orders.customerId",
+    ]);
+    // A chart named in its view would come before the ones that aren't.
+    const shared =
+      "eda query=order-lines\nrow @a customer.region\nrow @b orders.channel\nview One {\n  layout {\n    4: a b\n  }\n}\nview Two {\n  layout {\n    4: a b\n  }\n}\n";
+    expect(await edited(shared, chart(1, { title: "New" }))).toEqual([
+      "  a",
+      "  b title=New",
     ]);
   });
 

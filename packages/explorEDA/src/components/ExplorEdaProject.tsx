@@ -43,6 +43,7 @@ import { queryInput, withDeclared } from "./project/queryInput";
 import { lookupField, relatedTables } from "./project/relatedFields";
 import { followRelationship } from "./project/stepEditing";
 import { projectSchemaGraph } from "@/lib/schema/schemaGraph";
+import type { FieldSettings } from "@/lib/fieldSettings";
 import type { LinkProposal } from "@/lib/project/linkProposals";
 
 /** `ExplorEda`'s handle, plus a way to show the Schema diagram. */
@@ -273,7 +274,10 @@ export const ExplorEdaProject = forwardRef<
     [hasPreset, settings, settingsCompatible, fieldNames, data]
   );
   const canStartOver = hasPreset || startedOver !== undefined;
-  /** Settings to report: only what differs from the declared fields. */
+  /**
+   * Settings to report: what differs from the declared fields, and what the
+   * view already said itself.
+   */
   const reported = (next: SavedDataStructure) => {
     const encoded = encodeAnalysisRowKeys(next, keysById);
     if (!encoded.fieldSettings) {
@@ -283,7 +287,10 @@ export const ExplorEdaProject = forwardRef<
     for (const [id, saved] of Object.entries(encoded.fieldSettings)) {
       const own = Object.fromEntries(
         Object.entries(saved ?? {}).filter(
-          ([key, value]) => declared[id]?.[key] !== value
+          ([key, value]) =>
+            declared[id]?.[key] !== value ||
+            settings?.fieldSettings?.[id]?.[key as keyof FieldSettings] !==
+              undefined
         )
       );
       if (Object.keys(own).length) {

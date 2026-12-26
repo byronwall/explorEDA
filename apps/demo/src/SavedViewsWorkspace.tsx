@@ -502,33 +502,32 @@ export function SavedViewsWorkspace({
     [sourceAnalysis]
   );
   // Dashboard text checks field names against rows. In a project those are
-  // the current view's query result, not the session's single table. The
-  // query runs only while the panel is open.
-  const textRows = useMemo(() => {
-    if (!shownProject || !session.tables || !view.queryId) {
-      return sourceRows;
-    }
-    if (!textOpen) {
-      return [];
-    }
-    try {
-      return evaluateAnalysisQuery(
-        shownProject,
-        session.tables,
-        view.queryId,
-        view.bindings
-      ).rows.map((row) => row.data as DatumObject);
-    } catch {
-      return [];
-    }
-  }, [
-    shownProject,
-    session.tables,
-    view.queryId,
-    view.bindings,
-    sourceRows,
-    textOpen,
-  ]);
+  // each view's query result, not the session's single table.
+  const { tables } = session;
+  const viewRows = useCallback(
+    ({ queryId, bindings }: Pick<SavedView, "queryId" | "bindings">) => {
+      if (!shownProject || !tables || !queryId) {
+        return sourceRows;
+      }
+      try {
+        return evaluateAnalysisQuery(
+          shownProject,
+          tables,
+          queryId,
+          bindings
+        ).rows.map((row) => row.data as DatumObject);
+      } catch {
+        return [];
+      }
+    },
+    [shownProject, tables, sourceRows]
+  );
+  // The query runs only while the panel is open.
+  const { queryId, bindings } = view;
+  const textRows = useMemo(
+    () => (textOpen || !queryId ? viewRows({ queryId, bindings }) : []),
+    [textOpen, queryId, bindings, viewRows]
+  );
   // Source rows and tables are saved under their own keys when they change.
   // The session, which changes on every edit, is saved without them.
   const storageKey = session.project ? PROJECT_STORAGE_KEY : STORAGE_KEY;
@@ -1188,7 +1187,9 @@ export function SavedViewsWorkspace({
                   ? active
                   : (tab.settings ?? blankSettings(active, tab.name)!),
             }));
-            return exportViews(views, { rows: sourceRows });
+            return exportViews(views, { rows: sourceRows }, (index) => ({
+              rows: viewRows(session.tabs[index]!),
+            }));
           }}
         />
       ),

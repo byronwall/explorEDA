@@ -174,6 +174,12 @@ row customer.region title="By region" at=0,10,12,5
 
     fireEvent.click(await button("Duplicate By region"));
     await waitFor(() => expect(chartCount()).toBe(2));
+    // Nor does the next edit write where the grid put it.
+    await waitFor(() =>
+      expect(memory.snapshot()["orders.eda"]).toMatch(
+        /title="By region" at=0,10,12,5\nrow .*title="By region"/
+      )
+    );
     fireEvent.click(await button("Undo"));
     await waitFor(() => expect(chartCount()).toBe(1));
     expect((await button("Redo")).disabled).toBe(false);
