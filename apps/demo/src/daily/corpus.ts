@@ -114,6 +114,15 @@ export function publishedEntries(entries: DailyEntry[], today = todayKey()) {
     .sort((a, b) => b.published.localeCompare(a.published));
 }
 
+/** A series part's accessible name, which starts with its visible words. */
+export function partName(
+  part: number,
+  label: string | undefined,
+  rest: string
+) {
+  return `${part}. ${label ?? `Part ${part}`}: ${rest}`;
+}
+
 /** "Oct 16" or "Oct 16, 2026" when the year differs from this one. */
 export function formatDay(day: string, withYear = false) {
   return new Date(`${day}T12:00:00`).toLocaleDateString("en-US", {

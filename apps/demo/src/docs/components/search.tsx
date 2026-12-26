@@ -421,7 +421,6 @@ export function SearchButton({ className }: { className?: string }) {
     <button
       type="button"
       onClick={open}
-      aria-label="Search the docs"
       aria-keyshortcuts="Meta+K Control+K /"
       className={cn(
         "group flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm text-muted-foreground transition-colors hover:border-docs-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -430,7 +429,10 @@ export function SearchButton({ className }: { className?: string }) {
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="flex-1 text-left">Search the docs</span>
-      <kbd className="hidden rounded border border-border bg-muted px-1.5 font-mono text-[0.7rem] sm:inline">
+      <kbd
+        aria-hidden="true"
+        className="hidden rounded border border-border bg-muted px-1.5 font-mono text-[0.7rem] sm:inline"
+      >
         {searchModifier} K
       </kbd>
     </button>

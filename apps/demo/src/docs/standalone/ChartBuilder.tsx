@@ -1,3 +1,4 @@
+import { inlineLinkClass } from "../components/chrome";
 import type { ChartConfig } from "exploreda/chart";
 import { readTableText } from "exploreda/readers";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -279,7 +280,7 @@ export function ChartBuilder() {
         <h1 className="text-2xl font-semibold tracking-tight">Chart builder</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Pick a chart, change its settings, and copy the code.{" "}
-          <Link className="text-docs-accent" to={docsPath("standalone-charts")}>
+          <Link className={inlineLinkClass} to={docsPath("standalone-charts")}>
             How Chart works
           </Link>
         </p>

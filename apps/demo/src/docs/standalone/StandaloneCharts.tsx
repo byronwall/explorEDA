@@ -1,3 +1,4 @@
+import { inlineLinkClass } from "../components/chrome";
 import type {
   ChartConfig,
   ChartProps,
@@ -161,7 +162,7 @@ export function StandaloneGallery() {
             <span className="flex items-center gap-3">
               <SettingsLink type={type} />
               <Link
-                className="text-docs-accent"
+                className={inlineLinkClass}
                 to={`${docsPath(BUILDER)}?type=${encodeURIComponent(type)}`}
               >
                 Open in builder
@@ -295,7 +296,7 @@ export function ChartImportsTable() {
             return (
               <tr key={page.topic}>
                 <td className="px-3 py-1.5">
-                  <Link className="text-docs-accent" to={docsPath(page.topic)}>
+                  <Link className={inlineLinkClass} to={docsPath(page.topic)}>
                     {page.title}
                   </Link>
                 </td>
@@ -320,7 +321,7 @@ function SettingsLink({ type }: { type: string }) {
   if (!page) return null;
   return (
     <Link
-      className="text-docs-accent"
+      className={inlineLinkClass}
       to={`${docsPath(page.topic)}#saved-settings`}
     >
       Settings
