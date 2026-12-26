@@ -290,6 +290,60 @@ describe("FolderSaver", () => {
     expect(files.snapshot()["a.eda"]).toBe("x\n");
   });
 
+  it("has nothing left to save after an undo of a refused save", async () => {
+    const files = memoryProjectFiles(
+      { "a.eda": "A0", "b.eda": "B0" },
+      { refuse: () => true }
+    );
+    const states: SaveState[] = [];
+    const saver = new FolderSaver(files, (state) => states.push(state), 0);
+    saver.known("a.eda", "A0", "A0");
+    saver.known("b.eda", "B0", "B0");
+    saver.queue("a.eda", "A1");
+    saver.queue("b.eda", "B1");
+    await expect(saver.flush()).rejects.toThrow("a.eda");
+    // The other file's change still waits.
+    saver.queue("a.eda", "A0");
+    await expect(saver.flush()).rejects.toThrow("b.eda");
+    expect(states.at(-1)).toMatchObject({ status: "failed", path: "b.eda" });
+    saver.queue("b.eda", "B0");
+    await saver.flush();
+    expect(states.at(-1)).toEqual({ status: "saved" });
+  });
+
+  it("knows its own save when the answer to it was lost", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
+    let lose = true;
+    const saver = new FolderSaver(
+      {
+        ...files,
+        write: async (...args) => {
+          await files.write(...args);
+          if (lose) throw new TypeError("Failed to fetch");
+        },
+      },
+      () => {},
+      0
+    );
+    const conflicts: string[] = [];
+    saver.onConflict = (path) => conflicts.push(path);
+    saver.known("a.eda", "A0", "A0");
+    saver.known("b.eda", "B0", "B0");
+    saver.queue("a.eda", "A1");
+    await expect(saver.flush()).rejects.toThrow("a.eda");
+    expect(await saver.changedOutside()).toEqual([]);
+    lose = false;
+    // The undo must reach the file, which holds the change.
+    saver.queue("a.eda", "A0");
+    await saver.flush();
+    expect(files.snapshot()["a.eda"]).toBe("A0");
+    expect(conflicts).toEqual([]);
+
+    files.editOutside("a.eda", "outside");
+    files.editOutside("b.eda", undefined);
+    expect(await saver.changedOutside()).toEqual(["a.eda", "b.eda"]);
+  });
+
   it("never writes when it is read-only", async () => {
     const write = vi.fn(async () => {});
     const states: SaveState["status"][] = [];
