@@ -568,14 +568,17 @@ query @all "All sales" glyph=◆ {
       readProjectFolder(
         memoryProjectFiles({
           "exploreda.eda": "project @p\n\nsource @d path=d.csv\n",
-          "d.csv": `id,region,day,amount\n${body}`,
+          "d.csv": `id,region,day,amount,sent\n${body}`,
           "v.eda": text,
         })
       );
-    const rows = "1,East,2024-01-01,5\n2,West,2024-02-02,6\n";
+    const rows = "1,East,2024-01-01,5,20240105\n2,West,2024-02-02,6,20240206\n";
     const text = [
       "eda query=d",
+      // Its values are numbers, and its setting says they are dates.
+      'field "d.sent" as=date',
       'filter "d.day"=2024-01-01..2024-01-31',
+      'filter "d.sent"=2024-01-01..2024-01-31',
       'row d.region where."d.day"=2024-01.. where."d.amount"=2..5',
       'hist d.amount select."d.amount"=[2..5)',
       'line x=d.day y=d.amount select."d.day"=..2024-01-31T12:00:00Z',
@@ -590,11 +593,14 @@ query @all "All sales" glyph=◆ {
     };
     const full = await read(rows, text);
     const empty = await read("", text);
+    expect(full.problems).toEqual([]);
     expect(empty.problems).toEqual([]);
-    const { views } = empty.analyses[0]!.result;
-    const saved = exportAnalysisText(views, empty);
-    expect(saved.omitted).toEqual([]);
-    expect(filters(await read(rows, saved.text))).toEqual(filters(full));
+    for (const folder of [full, empty]) {
+      const { views } = folder.analyses[0]!.result;
+      const saved = exportAnalysisText(views, folder);
+      expect(saved.omitted).toEqual([]);
+      expect(filters(await read(rows, saved.text))).toEqual(filters(full));
+    }
   });
 
   it("keeps long whole-number IDs apart in a JSON file", async () => {
