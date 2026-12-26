@@ -655,6 +655,49 @@ describe("editing a standalone chart", () => {
     }
   });
 
+  it("leaves text typed for one chart out of the chart the host shows next", async () => {
+    const onChange = vi.fn();
+    const props = { data: SAMPLE_ROWS, onConfigChange: onChange };
+    const { rerender } = render(<ChartSettings config={BAR} {...props} />);
+    const tab = screen.getByRole("tab", { name: "Labels" });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    const field = await screen.findByLabelText("Subtitle");
+    act(() => field.focus());
+    act(() => void fireEvent.change(field, { target: { value: "Mine" } }));
+    const next = { ...BAR, field: "Product" } as ChartConfig;
+    rerender(<ChartSettings config={next} {...props} />);
+    await settle();
+    expect(screen.getByLabelText("Subtitle")).toHaveValue("");
+    act(() => screen.getByLabelText("Subtitle").focus());
+    act(() => screen.getByLabelText("Subtitle").blur());
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps a title the host sets as it closes the chart's open editor", async () => {
+    const onChange = vi.fn();
+    const chart = (title: string, settingsButton: boolean) => (
+      <Chart
+        data={SAMPLE_ROWS}
+        config={{ ...HISTOGRAM, title } as ChartConfig}
+        onConfigChange={onChange}
+        settingsButton={settingsButton}
+        width={400}
+        height={240}
+      />
+    );
+    const { rerender } = render(chart("Old", true));
+    const width = await openGear();
+    act(() => width.focus());
+    act(() => void fireEvent.change(width, { target: { value: "2" } }));
+    rerender(chart("Replacement", false));
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["range", "Bin width", "5", bins(10, 20)],
     ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
