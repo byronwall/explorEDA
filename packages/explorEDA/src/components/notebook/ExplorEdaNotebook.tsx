@@ -66,7 +66,9 @@ export interface ExplorEdaNotebookProps {
    * Rows of other queries, by query ID. A block whose `eda query=` names one
    * of them charts those rows instead, and its definitions reach only the
    * blocks that name the same query. Charts of different queries never
-   * share a selection or a `filter`.
+   * share a selection or a `filter`. A block that names a query missing here
+   * charts nothing; say why in `problems`. Omit `queries` to chart every
+   * block from `data`.
    */
   queries?: Record<string, DatumObject[]>;
   /**
@@ -557,9 +559,12 @@ export function ExplorEdaNotebook({
   const ownMemory = useRef<Record<number, string>>({});
   const memory = lastValid ?? ownMemory;
   // The same IDs keep the same groups, however often the rows change.
-  const queryIds = JSON.stringify(Object.keys(queries ?? {}));
-  const groups = useMemo(() => JSON.parse(queryIds) as string[], [queryIds]);
-  const scope = useMemo(() => ({ groups }), [groups]);
+  const queryIds = queries && JSON.stringify(Object.keys(queries));
+  const groups = useMemo(
+    () => (queryIds ? (JSON.parse(queryIds) as string[]) : undefined),
+    [queryIds]
+  );
+  const scope = useMemo(() => (groups ? { groups } : undefined), [groups]);
   const result = useNotebookResult(text, data, name, memory, scope);
   const edits = useNotebookEdits({
     text,
@@ -587,7 +592,7 @@ export function ExplorEdaNotebook({
     return byBlock;
   }, [problems, result]);
   // Only a query that a block charts needs a store of its own.
-  const used = groups.filter((group) => result.groups.includes(group));
+  const used = groups?.filter((group) => result.groups.includes(group)) ?? [];
 
   const column = (
     <AllFindings>
@@ -624,7 +629,7 @@ export function ExplorEdaNotebook({
                     <QueryScope
                       key={group}
                       group={group}
-                      groups={groups}
+                      groups={groups!}
                       rows={queries![group]!}
                       text={text}
                       name={name}

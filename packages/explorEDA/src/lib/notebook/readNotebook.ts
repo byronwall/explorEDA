@@ -10,9 +10,12 @@ import {
 } from "@/lib/analysis/evaluateProject";
 import type { DslDiagnostic } from "@/lib/dsl";
 import type {
+  AnalysisDiagnostic,
   AnalysisProject,
   AnalysisSourceRow,
 } from "@/types/AnalysisProject";
+import { projectSchemaGraph } from "@/lib/schema/schemaGraph";
+import { querySources } from "@/lib/schema/sourceUsage";
 import type { datum } from "@/types/ChartTypes";
 import {
   blockQueries,
@@ -46,6 +49,56 @@ export interface NotebookReadResult extends NotebookCompileResult {
   queryProblems: DslDiagnostic[];
 }
 
+type Failure = Pick<DslDiagnostic, "message" | "suggestion">;
+
+const problemsAt = (
+  failures: Failure[] = [],
+  { line, column }: { line: number; column: number }
+): DslDiagnostic[] =>
+  failures.map((failure) => ({
+    severity: "error",
+    effect: "rows-missing",
+    ...failure,
+    line,
+    column,
+    length: 4,
+  }));
+
+/** Codes that leave a query without its answer; the rest describe its rows. */
+const BLOCKING: ReadonlySet<AnalysisDiagnostic["code"]> = new Set([
+  "invalid-query",
+  "missing-parameter",
+  "missing-source",
+  "unknown-field",
+]);
+
+/** Why an evaluated query has no answer, once per field a step names. */
+function blockingFailures(
+  queryId: string,
+  diagnostics: readonly AnalysisDiagnostic[],
+  { project, tables }: NotebookContext
+): Failure[] {
+  // A source with no rows may not be read yet, so its fields aren't known.
+  const unread = () =>
+    [
+      ...(querySources(projectSchemaGraph(project, tables)).get(queryId) ?? []),
+    ].some((id) => !tables[id]?.length);
+  const found = new Map<string, Failure>();
+  for (const { code, message, stepId, fieldId } of diagnostics) {
+    const key = `${stepId}:${fieldId}`;
+    if (!BLOCKING.has(code) || found.has(key)) continue;
+    if (code === "unknown-field" && unread()) continue;
+    found.set(key, {
+      message: `${queryId} can't answer: ${message.replace(/\.$/, "")}.`,
+      ...(code === "missing-parameter" && {
+        suggestion:
+          "A notebook can't set parameters. Name a query without one, or chart this query in an analysis file.",
+      }),
+    });
+  }
+  return [...found.values()];
+}
+
 export function readNotebookText(
   text: string,
   context: NotebookContext
@@ -55,48 +108,50 @@ export function readNotebookText(
   const first = named.find(Boolean);
   const queryId =
     first?.id ?? context.defaultQueryId ?? project.queries[0]?.id ?? "";
-  const problems: DslDiagnostic[] = [];
   const known = project.queries.map((item) => item.id);
-  const rowsOf = (id: string, at?: { line: number; column: number }) => {
-    const query = project.queries.find((item) => item.id === id);
-    if (!query) {
-      problems.push({
-        severity: "error",
-        effect: "rows-missing",
-        message: id
-          ? `No query is named ${id}.`
-          : "The project has no query for this notebook to chart.",
-        line: at?.line ?? 1,
-        column: at?.column ?? 1,
-        length: 4,
-        suggestion: known.length
-          ? `Name one of the project's queries: ${known.join(", ")}.`
-          : "Add a source with path= so the notebook has rows.",
-      });
+  // Why a query can't answer, by its ID. Each block that reads it says so.
+  const failures = new Map<string, Failure[]>();
+  const rowsOf = (id: string): Rows | undefined => {
+    if (!known.includes(id)) {
+      failures.set(id, [
+        {
+          message: id
+            ? `No query is named ${id}.`
+            : first
+              ? "eda query= names no query."
+              : "The project has no query for this notebook to chart.",
+          suggestion: known.length
+            ? `Name one of the project's queries: ${known.join(", ")}.`
+            : "Add a source with path= so the notebook has rows.",
+        },
+      ]);
       return undefined;
     }
     try {
-      return evaluateAnalysisQuery(project, tables, query.id, {}).rows.map(
-        (row) => row.data
+      const { rows, diagnostics } = evaluateAnalysisQuery(
+        project,
+        tables,
+        id,
+        {}
       );
+      const blocking = blockingFailures(id, diagnostics, context);
+      if (blocking.length) failures.set(id, blocking);
+      return rows.map((row) => row.data);
     } catch (error) {
-      problems.push({
-        severity: "error",
-        effect: "rows-missing",
-        message: `${query.id} can't run: ${error instanceof Error ? error.message : String(error)}`,
-        line: at?.line ?? 1,
-        column: 1,
-        length: 4,
-      });
+      failures.set(id, [
+        {
+          message: `${id} can't run: ${error instanceof Error ? error.message : String(error)}`,
+        },
+      ]);
       return [];
     }
   };
-  const rows = rowsOf(queryId, first) ?? [];
+  const rows = rowsOf(queryId) ?? [];
   const queryRows: Record<string, Rows> = {};
-  for (const query of named) {
-    if (!query || query.id === queryId || query.id in queryRows) continue;
-    const found = rowsOf(query.id, query);
-    if (found) queryRows[query.id] = found;
+  for (const id of new Set(named.map((query) => query?.id ?? queryId))) {
+    if (id === queryId) continue;
+    const found = rowsOf(id);
+    if (found) queryRows[id] = found;
   }
   const groups = Object.keys(queryRows);
   const options = { name: context.name, lastValid: context.lastValid, groups };
@@ -116,9 +171,23 @@ export function readNotebookText(
   );
   const all = [main, ...others];
   const blocks = main.blocks.map((block, index) => {
-    const group = main.groups[index];
-    return group ? others[groups.indexOf(group)]!.blocks[index]! : block;
+    const group = main.groups[index]!;
+    return others[groups.indexOf(group)]?.blocks[index] ?? block;
   });
+  // A failure shows where a block names its query, and on a block that names
+  // none but still draws from it.
+  const problems = named.flatMap((query, index) => {
+    const { charts, findings } = blocks[index]!;
+    const at =
+      query ??
+      (charts.length || findings.length
+        ? { line: main.notebook.blocks[index]!.startLine, column: 1 }
+        : undefined);
+    return at ? problemsAt(failures.get(query?.id ?? queryId), at) : [];
+  });
+  // With no such block, the failure is the notebook's.
+  if (!problems.length)
+    problems.push(...problemsAt(failures.get(queryId), { line: 1, column: 1 }));
   const diagnostics = [
     ...problems,
     ...all.flatMap((item) => item.diagnostics),

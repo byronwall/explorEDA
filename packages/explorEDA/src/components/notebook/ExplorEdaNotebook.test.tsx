@@ -632,4 +632,18 @@ describe("ExplorEdaNotebook with several queries", () => {
     expect(value("orders")).toHaveTextContent(/^3$/);
     expect(value("regions")).toHaveTextContent(/^2$/);
   });
+
+  it("charts nothing in a block whose query has no rows here", () => {
+    const { container } = render(
+      <ExplorEdaNotebook text={text} data={orders} queries={{}} />
+    );
+    expect(
+      [...container.querySelectorAll<HTMLElement>("[data-chart-id]")].map(
+        (item) => item.dataset.chartId
+      )
+    ).toEqual(["by-region"]);
+    expect(
+      container.querySelector('[data-finding="regions"]')
+    ).toHaveTextContent("unknown finding");
+  });
 });
