@@ -7,6 +7,7 @@
  */
 import {
   checkVersion,
+  conflictError,
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
@@ -38,6 +39,7 @@ export interface FileHandleLike {
   createWritable(): Promise<{
     write(data: string): Promise<void>;
     close(): Promise<void>;
+    abort(): Promise<void>;
   }>;
 }
 
@@ -149,14 +151,25 @@ export function directoryProjectFiles(
     async write(path, text, ifVersion) {
       const names = parts(path, true);
       await inTurn(async () => {
-        checkVersion(path, await currentText(path), text, ifVersion);
+        const checked = await currentText(path);
+        checkVersion(path, checked, text, ifVersion);
         const folder = await folderOf(names.slice(0, -1), true);
-        const handle = await folder.getFileHandle(names.at(-1)!, {
-          create: true,
-        });
+        const handle = await folder
+          .getFileHandle(names.at(-1)!, { create: checked === undefined })
+          .catch((error: unknown) => {
+            // Removed since the check, so it isn't made again.
+            throw isMissing(error) ? conflictError(path, text) : error;
+          });
         // The browser writes to a copy and swaps it in on close.
         const writable = await handle.createWritable();
         await writable.write(text);
+        // The browser can't replace a file only if it is unchanged. Looking
+        // again here leaves another program's save at risk only while the
+        // file is closed, not for the whole write. A new file is empty now.
+        if (((await currentText(path)) ?? "") !== (checked ?? "")) {
+          await writable.abort();
+          throw conflictError(path, text);
+        }
         await writable.close();
         seen.set(names.join("/"), (await handle.getFile()).lastModified);
       });
