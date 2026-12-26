@@ -89,6 +89,9 @@ An edit made in place on a chart is reported once, when it ends: typing a title,
 dragging an axis, or a session in an axis range popover. A host that records
 each callback as an undo step therefore gets one step per edit. An edit
 cancelled with Escape is not reported at all.
+Call `reportOpenEdits()` before you replace a workspace or a notebook, such as
+after its file changed: it reports an edit whose editor is still open, which
+otherwise goes with the workspace.
 `ref.current.getSettings()` reads the current `SavedDataStructure` after mount,
 including initial settings when `savedData` is omitted. It reflects later edits
 when called again. It does not change the edit-only callback behavior.

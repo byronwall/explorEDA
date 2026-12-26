@@ -338,6 +338,7 @@ export {
 export * from "@/lib/project";
 // Notebooks: Markdown with eda blocks, and chart edits written back to them.
 export * from "@/lib/notebook";
+export { reportOpenEdits } from "@/lib/openEdits";
 export {
   ExplorEdaNotebook,
   useNotebookResult,

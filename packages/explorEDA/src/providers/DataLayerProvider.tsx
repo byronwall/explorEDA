@@ -68,6 +68,7 @@ import {
   useRef,
 } from "react";
 import { onLocatorReady } from "@/lib/boundaries/locate";
+import { onReportOpenEdits } from "@/lib/openEdits";
 import "@/lib/boundaries/regionFunction";
 import { createStore, useStore } from "zustand";
 import isEqual from "react-fast-compare";
@@ -348,7 +349,8 @@ interface DataLayerProps<T extends DatumObject> {
   savedData?: SavedDataStructure;
   onStateChange?: (
     state: SavedDataStructure,
-    change: { source: StateChangeSource }
+    /** `held` when an in-place edit was still open. */
+    change: { source: StateChangeSource; held: boolean }
   ) => void;
   /**
    * Keeps each chart's clicks and brushes to that chart, as a notebook
@@ -1812,7 +1814,7 @@ export function DataLayerProvider<T extends DatumObject>({
     seenFingerprintRef.current = savedStateFingerprintRef.current;
     onAppliedRef.current?.(applied);
 
-    const report = (state: DataLayerState<T>, closing = false) => {
+    const report = (state: DataLayerState<T>, now = false) => {
       // An editor the host closed while it set new settings ends its edit
       // before they arrive. The old ones must not go back over them.
       if (incomingRef.current !== propsRef.current.savedData) return;
@@ -1825,8 +1827,10 @@ export function DataLayerProvider<T extends DatumObject>({
         seenFingerprintRef.current = nextFingerprint;
         if (!state.fillingDefaults()) personChangedRef.current = true;
       }
-      // A held edit reports once, when its last hold is released.
-      if (state.stateChangeHolds > 0 && !closing) return;
+      // A held edit reports when its last hold is released, or when the
+      // host asks for it.
+      const held = state.stateChangeHolds > 0;
+      if (held && !now) return;
       const source: StateChangeSource = personChangedRef.current
         ? "person"
         : "defaults";
@@ -1838,16 +1842,21 @@ export function DataLayerProvider<T extends DatumObject>({
 
       savedStateFingerprintRef.current = nextFingerprint;
       if (!suppressStateChangeRef.current) {
-        onStateChangeRef.current?.(savedData, { source });
+        onStateChangeRef.current?.(savedData, { source, held });
       }
     };
-    const stop = store.subscribe((state) => report(state));
-    return () => {
-      stop();
-      // The host removed the workspace during a held edit, such as text
-      // still being typed. The field's own release comes too late to report.
+    const reportHeld = () => {
       const state = store.getState();
       if (state.stateChangeHolds > 0) report(state, true);
+    };
+    const stop = store.subscribe((state) => report(state));
+    const stopAsking = onReportOpenEdits(reportHeld);
+    return () => {
+      stop();
+      stopAsking();
+      // The host removed the workspace during a held edit, such as text
+      // still being typed. The field's own release comes too late to report.
+      reportHeld();
     };
   }, []);
 

@@ -32,6 +32,7 @@ import {
   DataLayerProvider,
   useDataLayer,
   type DatumObject,
+  type StateChangeSource,
 } from "@/providers/DataLayerProvider";
 import type { FindingResult } from "@/lib/notebook/findings";
 import type { ChartSettings } from "@/types/ChartTypes";
@@ -360,14 +361,21 @@ function useNotebookEdits({
     group: scope?.group,
   });
 
-  const handleStateChange = (settings: SavedDataStructure) => {
+  const handleStateChange = (
+    settings: SavedDataStructure,
+    { source, held }: { source: StateChangeSource; held: boolean }
+  ) => {
     onStateChange?.(settings);
     if (!onTextChange) return;
     const previous = applied.current;
     applied.current = settings;
     // Charts also save what they fill in as they draw, such as a series'
-    // color. Only a change that follows someone's input is an edit.
-    if (!previous || performance.now() - lastInput.current > INPUT_WINDOW) {
+    // color. Only a change that follows someone's input is an edit, or one
+    // in an editor still open, however long ago they typed.
+    const typed =
+      (held && source === "person") ||
+      performance.now() - lastInput.current <= INPUT_WINDOW;
+    if (!previous || !typed) {
       return;
     }
     const { text: next, results } = writeBackSettings(
