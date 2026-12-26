@@ -32,5 +32,10 @@ describe("related source row identity", () => {
     expect(
       matches.reduce((total, { row }) => total + Number(row.amount), 0)
     ).toBe(31);
+    // A file can read the other side's column as text.
+    const numbered = [{ orderId: 1, customerId: 7 }];
+    expect(
+      matchingSourceRows(orders, numbered, "customerId", "7")
+    ).toHaveLength(1);
   });
 });

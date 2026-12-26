@@ -1,5 +1,6 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { datum, RangeFilter } from "@/types/FilterTypes";
+import { applyFilter } from "@/hooks/applyFilter";
 import {
   mapRowIdFilters,
   movedRange,
@@ -29,9 +30,15 @@ export function encodeAnalysisRowKeys(
   );
 }
 
-/** A brush between two rows covers none, so it has no keys to lack. */
-function lacksKeys(range: RangeFilter, count: number) {
-  return !range.rowKeys && rowsInRange(range, count).length > 0;
+/**
+ * Whether a range covers rows it doesn't name. A brush between two rows
+ * covers none. One past the last row does: its file had more rows then.
+ */
+function lacksKeys(range: RangeFilter) {
+  if (range.rowKeys) return false;
+  const first = Math.max(0, Math.ceil(range.min ?? 0));
+  // A range can leave out the row at its lower bound.
+  return applyFilter(first, range) || applyFilter(first + 1, range);
 }
 
 /**
@@ -46,8 +53,11 @@ export function decodeAnalysisRowKeys(
 ) {
   const idOf = (value: datum) => {
     if (typeof value !== "string") return value;
-    if (value.startsWith(unresolvedPrefix)) return value;
-    return idsByKey.get(value) ?? `${unresolvedPrefix}${value}`;
+    // A row that was missing when the view was saved may be back.
+    const key = value.startsWith(unresolvedPrefix)
+      ? value.slice(unresolvedPrefix.length)
+      : value;
+    return idsByKey.get(key) ?? `${unresolvedPrefix}${key}`;
   };
   const allFound = (values: datum[]): values is number[] =>
     values.every((value) => typeof value === "number");
@@ -61,7 +71,7 @@ export function decodeAnalysisRowKeys(
         : { ...filter, values };
     }
     const { rowKeys, ...range } = filter;
-    if (!rowKeys) return lacksKeys(filter, idsByKey.size) ? undefined : range;
+    if (!rowKeys) return lacksKeys(filter) ? undefined : range;
     const values = rowKeys.map(idOf);
     const covered = new Set<datum>(rowsInRange(range, idsByKey.size));
     if (
@@ -76,14 +86,11 @@ export function decodeAnalysisRowKeys(
 }
 
 /** Whether a view holds a row sequence range that doesn't name its rows. */
-export function hasUnkeyedRange(
-  settings: SavedDataStructure | undefined,
-  count: number
-) {
+export function hasUnkeyedRange(settings: SavedDataStructure | undefined) {
   return Boolean(
     settings &&
       rowIdFilters(settings).some(
-        (filter) => filter.type === "range" && lacksKeys(filter, count)
+        (filter) => filter.type === "range" && lacksKeys(filter)
       )
   );
 }

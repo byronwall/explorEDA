@@ -127,7 +127,7 @@ describe("multi-source analysis", () => {
     ).toBe(5);
   });
 
-  it("tells a keyless source's rows apart by position without reporting each one", () => {
+  it("tells a keyless source's like rows apart without reporting each one", () => {
     const project: AnalysisProject = {
       id: "keyless",
       version: 1,
@@ -158,10 +158,9 @@ describe("multi-source analysis", () => {
       "birds"
     );
     expect(result.diagnostics).toEqual([]);
-    expect(result.rows.map((row) => row.sourceRows[0]!.rowKey)).toEqual([
-      "birds:row:0",
-      "birds:row:1",
-    ]);
+    expect(
+      new Set(result.rows.map((row) => row.sourceRows[0]!.rowKey)).size
+    ).toBe(2);
   });
 
   it("keeps null and unlike scalar keys from matching", () => {

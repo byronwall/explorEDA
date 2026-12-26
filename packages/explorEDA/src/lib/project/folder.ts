@@ -174,7 +174,12 @@ function inferSource(
   return {
     source: {
       ...source,
-      entityKey: source.entityKey || inferred.source.entityKey,
+      ...(source.entityKey
+        ? {}
+        : {
+            entityKey: inferred.source.entityKey,
+            rowNumberField: inferred.source.rowNumberField,
+          }),
       fields,
     },
     rows: source.entityKey ? rows : inferred.rows,

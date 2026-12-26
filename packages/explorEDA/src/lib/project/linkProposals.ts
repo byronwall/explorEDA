@@ -11,6 +11,7 @@ import type {
   AnalysisSourceRow,
   RelationshipDefinition,
 } from "@/types/AnalysisProject";
+import { matchKey } from "@/components/project/sourceRowIdentity";
 
 /**
  * A one-column foreign key a database declares: `table.column` holds
@@ -100,7 +101,7 @@ function namesKey(
 }
 
 interface Column {
-  /** Each value and how many rows hold it. */
+  /** Each value, as a lookup matches it, and how many rows hold it. */
   values: Map<unknown, number>;
   count: number;
 }
@@ -143,7 +144,7 @@ export function proposeLinks({
       const values = new Map<unknown, number>();
       let count = 0;
       for (const row of tables[sourceId] ?? []) {
-        const value = row[fieldId];
+        const value = matchKey(row[fieldId]);
         if (value == null || value === "") continue;
         values.set(value, (values.get(value) ?? 0) + 1);
         count += 1;
@@ -165,7 +166,7 @@ export function proposeLinks({
     let matched = 0;
     let total = 0;
     for (const row of tables[from.sourceId] ?? []) {
-      const value = row[from.fieldId];
+      const value = matchKey(row[from.fieldId]);
       if (value == null || value === "") continue;
       total += 1;
       // A lookup finds nothing when the value names two rows.
@@ -344,19 +345,19 @@ function withoutShortcuts(
     const middle = new Map<unknown, unknown>();
     const twice = new Set<unknown>();
     for (const row of tables[step.to.sourceId] ?? []) {
-      const key = row[step.to.fieldId];
+      const key = matchKey(row[step.to.fieldId]);
       if (middle.has(key)) twice.add(key);
       if (key == null || key === "") continue;
-      middle.set(key, row[field]);
+      middle.set(key, matchKey(row[field]));
     }
     // Every row the direct link reads must reach the same value through
     // one row of the middle table; a missing or doubled middle key keeps
     // the direct link.
     let checked = 0;
     for (const row of tables[from] ?? []) {
-      const value = row[field];
+      const value = matchKey(row[field]);
       if (value == null || value === "") continue;
-      const key = row[step.from.fieldId];
+      const key = matchKey(row[step.from.fieldId]);
       // A lookup matches no row on an empty key.
       if (
         key == null ||

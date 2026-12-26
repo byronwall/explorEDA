@@ -1,3 +1,4 @@
+import { matchKey } from "./sourceRowIdentity";
 import type {
   AnalysisProject,
   AnalysisSourceRow,
@@ -39,7 +40,7 @@ export function countMatches(
 ): MatchCounts {
   const counts = new Map<unknown, number>();
   for (const row of toRows) {
-    const key = row[toField];
+    const key = matchKey(row[toField]);
     if (key != null) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   let matched = 0;
@@ -47,7 +48,7 @@ export function countMatches(
   let ambiguous = 0;
   let expanded = 0;
   for (const row of fromRows) {
-    const key = row[fromField];
+    const key = matchKey(row[fromField]);
     const count = key == null ? 0 : (counts.get(key) ?? 0);
     if (!count) unmatched += 1;
     else {
