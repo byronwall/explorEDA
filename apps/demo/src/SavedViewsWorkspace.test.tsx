@@ -748,6 +748,30 @@ describe("saved view session and history", () => {
     ).toBe("string");
   });
 
+  it("keeps an edit made while the added file is read", async () => {
+    const onPromoteToProject = vi.fn();
+    const { container } = render(
+      <SavedViewsWorkspace
+        data={[{ region: "North" }]}
+        initialSettings={makeSettings()}
+        viewName="Orders"
+        onPromoteToProject={onPromoteToProject}
+      />
+    );
+    await screen.findByTestId("workspace");
+    const file = new File([], "shipments.csv");
+    let finish = (_text: string) => {};
+    file.text = () => new Promise((resolve) => (finish = resolve));
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Emit filter" }));
+    finish("region\nNorth\n");
+    await waitFor(() => expect(onPromoteToProject).toHaveBeenCalled());
+    const [projectFile] = onPromoteToProject.mock.calls[0]!;
+    expect(projectFile.views[0].settings.rowsSettings.filters).toHaveLength(1);
+  });
+
   it("shows the history bound and exports when local storage refuses a save", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("Storage full", "QuotaExceededError");
