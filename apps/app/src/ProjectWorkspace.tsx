@@ -85,6 +85,57 @@ const textViews = (views: AnalysisView[]) =>
     settings: view.settings ?? ({} as SavedDataStructure),
   }));
 
+interface Lifted {
+  /** The view as its file has it. */
+  written: SavedDataStructure;
+  /** The same view once the grid lifted its charts into empty rows. */
+  shown: SavedDataStructure;
+}
+
+/**
+ * Settings with each chart back where its file has it, unless someone moved
+ * a chart since the grid lifted them. A new chart that would cover one of
+ * them goes below.
+ */
+function asWritten(settings: SavedDataStructure, lifted?: Lifted) {
+  if (!lifted) return settings;
+  const { written, shown } = lifted;
+  const placesIn = ({ charts }: SavedDataStructure) =>
+    new Map(charts.map((chart) => [chart.id, chart.layout]));
+  const [from, to] = [placesIn(shown), placesIn(written)];
+  const moved = settings.charts.some(({ id, layout }) => {
+    const at = from.get(id);
+    return (
+      at &&
+      (["x", "y", "w", "h"] as const).some((key) => at[key] !== layout[key])
+    );
+  });
+  if (
+    moved ||
+    settings.gridSettings.columnCount !== written.gridSettings.columnCount
+  ) {
+    return settings;
+  }
+  const places = [...to.values()];
+  const bottom = Math.max(0, ...places.map(({ y, h }) => y + h));
+  return {
+    ...settings,
+    charts: settings.charts.map((chart) => {
+      const { x, y, w, h } = chart.layout;
+      const covers = places.some(
+        (at) =>
+          x < at.x + at.w && at.x < x + w && y < at.y + at.h && at.y < y + h
+      );
+      return {
+        ...chart,
+        layout:
+          to.get(chart.id) ??
+          (covers ? { ...chart.layout, y: bottom } : chart.layout),
+      };
+    }),
+  };
+}
+
 export interface ProjectActions {
   chartFile(dataPath: string): Promise<void>;
   createAnalysis(name: string, queryId: string): Promise<void>;
@@ -269,6 +320,9 @@ export function ProjectWorkspace({
     folder.projectPath ??
     (folder.layout === "hidden" ? HIDDEN_PROJECT_FILE : PROJECT_FILE);
 
+  // Where the file has each view's charts, and where the grid lifted them to.
+  const lifted = useRef(new Map<string, Lifted>());
+
   /** The text each file would hold for the project and views as they are. */
   const fileText = (
     path: string,
@@ -279,7 +333,14 @@ export function ProjectWorkspace({
       : analysisFileText(
           folder,
           path,
-          textViews(state.views.get(path) ?? []),
+          textViews(
+            (state.views.get(path) ?? []).map((item) => ({
+              ...item,
+              settings:
+                item.settings &&
+                asWritten(item.settings, lifted.current.get(item.id)),
+            }))
+          ),
           state.project,
           names.get(path)
         );
@@ -524,7 +585,13 @@ export function ProjectWorkspace({
     // The grid lifts charts into empty rows of any layout it is given: on
     // open, after an undo, and when a narrow window widens. That is not an
     // edit, so it is no undo step and it writes no file.
-    if (change.cause === "layout") return;
+    if (change.cause === "layout") {
+      if (view?.settings) {
+        const written = asWritten(view.settings, lifted.current.get(view.id));
+        lifted.current.set(view.id, { written, shown: settings });
+      }
+      return;
+    }
     // Settings the workspace reports back unchanged are not an edit.
     if (view && JSON.stringify(settings) === JSON.stringify(view.settings)) {
       return;

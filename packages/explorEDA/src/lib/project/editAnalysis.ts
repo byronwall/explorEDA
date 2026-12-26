@@ -23,7 +23,12 @@ import {
   placeLayout,
   type LayoutRow,
 } from "@/lib/dsl/layout";
-import { parseDocument, tokenize, type DslDeclaration } from "@/lib/dsl/parse";
+import {
+  parseDocument,
+  splitPair,
+  tokenize,
+  type DslDeclaration,
+} from "@/lib/dsl/parse";
 import { encodeScalar, formatPath, parsePath } from "@/lib/dsl/paths";
 import { block } from "@/lib/dsl/print";
 import { compileProjectText, exportSourceText } from "@/lib/dsl/project";
@@ -32,6 +37,7 @@ import {
   aliasLine,
   aliasPart,
   aliasesOf,
+  readChild,
   readPart,
   spanEdit,
   spliceEdits,
@@ -103,18 +109,21 @@ function meaning(views: AnalysisTextView[], { parts, definitions }: Parts) {
           inputsOf(view),
         ]),
         ...part.charts.map((chart) =>
-          JSON.stringify([
-            index,
-            named(chart.head, undefined),
-            withoutAt(chart.tokens).sort(),
-            chart.children,
-            places.get(chart.id),
-          ])
+          chartMeaning(index, chart, places.get(chart.id))
         ),
       ];
     }),
   ].sort();
 }
+
+const chartMeaning = (view: number, chart: DslChartPart, at?: string) =>
+  JSON.stringify([
+    view,
+    named(chart.head, undefined),
+    withoutAt(chart.tokens).sort(),
+    chart.children,
+    at,
+  ]);
 
 /** The query a view reads, and its parameter values. */
 const inputsOf = ({ name, queryId, bindings = {} }: AnalysisTextView) =>
@@ -122,23 +131,15 @@ const inputsOf = ({ name, queryId, bindings = {} }: AnalysisTextView) =>
 
 /** A declaration that `block` printed, as the splice compares them. */
 function printedText(lines: string[], aliases: Aliases): ChartText {
-  const item = parseDocument(lines.join("\n")).declarations[0]!;
+  const { positional, pairs, ...rest } = readChild(lines.join("\n"));
   return {
-    ...readPart({
-      id: "",
-      name: "",
-      head: item.keyword,
-      tokens: [
-        ...item.positional.map((value) => value.value.raw),
-        ...item.pairs.map((pair) => `${pair.key}=${pair.value.raw}`),
-      ].map((token) => aliasLine(token, aliases, 0)),
-      children: item.children.map((child) =>
-        lines
-          .slice(child.span.line - 1, child.endLine)
-          .map((line) => line.trim())
-          .join("\n")
-      ),
-    }),
+    ...rest,
+    positional: positional.map((value) => aliasLine(value, aliases, 0)),
+    pairs: new Map(
+      [...pairs].map(
+        ([key, value]) => splitPair(aliasLine(`${key}=${value}`, aliases, 0))!
+      )
+    ),
   };
 }
 
@@ -518,11 +519,10 @@ class TextEdit {
       (view, index) => view.queryId !== read.views[index]!.queryId
     );
     // Views that take the file's query, which its `eda` line may name.
-    const plain = views.flatMap((_, index) =>
-      headers[index] && raw(headers[index], "query") !== undefined
-        ? []
-        : [index]
-    );
+    const plain = views.flatMap((_, index) => {
+      const header = headers[index];
+      return header && raw(header, "query") !== undefined ? [] : [index];
+    });
     const queries = new Set(plain.map((index) => views[index]!.queryId));
     const whole = queries.size === 1 && plain.some((index) => moved[index]);
     if (whole) {
@@ -699,6 +699,27 @@ class TextEdit {
     return (reference && raw(reference, "at")) ?? raw(item, "at");
   }
 
+  /**
+   * The name a chart has once this edit is written. A chart without one of
+   * its own goes by its field, so another field renames it.
+   */
+  private nameAfter(index: number, id: string, built: Set<string>) {
+    const partIn = (parts: Parts) =>
+      parts.parts[index]!.charts.find((part) => part.id === id);
+    const now = partIn(this.to);
+    if (!built.has(id)) return now?.name;
+    const item = this.chartOf(index, id);
+    const was = partIn(this.from);
+    if (item.name !== undefined || !was || !now) return nameOf(item);
+    const [old, next] = [was, now].map((part) => {
+      const { keyword } = item;
+      const text = [named(part.head, undefined), ...part.tokens].join(" ");
+      const said = parseDocument(aliasLine(text, this.aliases)).declarations[0];
+      return said && implicitName({ ...said, keyword });
+    });
+    return old === next ? nameOf(item) : next;
+  }
+
   /** The charts that went, the ones that changed, and the new ones. */
   private editCharts(index: number) {
     const { charts } = this.views[index]!.settings;
@@ -820,10 +841,10 @@ class TextEdit {
     const wereAt = new Map(
       was.charts.map((chart) => [chart.id, atOf(chart.layout)])
     );
-    const nameIn = (id: string) =>
-      built.has(id)
-        ? nameOf(this.chartOf(index, id))
-        : this.to.parts[index]!.charts.find((part) => part.id === id)?.name;
+    const nameIn = (id: string) => this.nameAfter(index, id, built);
+    const oldNames = new Map(
+      [...built].map((id) => [id, nameOf(this.chartOf(index, id))])
+    );
     /** Whether the layout block places a chart, or can. */
     const inBlock = (id: string) => {
       const name = nameIn(id);
@@ -831,7 +852,7 @@ class TextEdit {
         !!layout &&
         name !== undefined &&
         !this.pinned.has(`${index} ${id}`) &&
-        (placed.has(name) ||
+        (placed.has(oldNames.get(id) ?? name) ||
           !built.has(id) ||
           this.atOf(index, id) === undefined)
       );
@@ -850,7 +871,10 @@ class TextEdit {
     );
     const same =
       charts.length === built.size &&
-      charts.every(({ id, layout: place }) => wereAt.get(id) === atOf(place));
+      charts.every(
+        ({ id, layout: place }) =>
+          wereAt.get(id) === atOf(place) && nameIn(id) === oldNames.get(id)
+      );
     if (!layout || (same && !pins.size)) return pins;
 
     // Cells of charts the reader skipped stay where they are, or go below
@@ -861,7 +885,7 @@ class TextEdit {
     const all: Array<{ id?: string; name: string; layout: ChartLayout }> = [
       ...cells,
     ];
-    const known = new Set([...built].map(nameIn));
+    const known = new Set(oldNames.values());
     for (const [name, place] of placed) {
       if (known.has(name)) continue;
       const free =
@@ -919,7 +943,7 @@ class TextEdit {
       const inReference = reference && raw(reference, key) !== undefined;
       const inShared = raw(item, key);
       if (now !== undefined) {
-        if (inShared !== undefined && !inReference && !others.length) {
+        if (!inReference && !others.length && key !== "at") {
           this.setPair(item, key, now);
         } else {
           this.viewLine(index, name).set.set(key, now);
@@ -957,6 +981,16 @@ class TextEdit {
         if (lines.includes(span.line) && !gone.has(span.line)) names.add(name);
       }
     }
+    // A named chart comes before the ones only the layout names, so the ones
+    // that came before it are named too, to keep their order.
+    let after = false;
+    for (const [name, { span }] of [...this.shared].reverse()) {
+      if (references.has(span.line) || gone.has(span.line)) continue;
+      if (names.has(name)) after = true;
+      else if (after && this.linesIn(index).includes(span.line)) {
+        names.add(name);
+      }
+    }
     if (
       !layout &&
       !names.size &&
@@ -964,8 +998,8 @@ class TextEdit {
     ) {
       // A view that names no shared chart shows them all; an empty layout
       // keeps them out.
-      const after = own.at(-1)?.endLine ?? this.headers[index]!.span.line;
-      this.addToView(index, after, ["layout {", "}"]);
+      const last = own.at(-1)?.endLine ?? this.headers[index]!.span.line;
+      this.addToView(index, last, ["layout {", "}"]);
     }
     for (const [name, { span }] of this.shared) {
       if (!names.has(name)) continue;
@@ -1164,6 +1198,10 @@ export function editAnalysisText(
   };
   for (const plan of PLANS) {
     const pinned = new Set<string>();
+    // Charts the text says otherwise under a changed query.
+    const reread = new Map<string, DslChartPart>();
+    // The ones no text can say, since the query lacks a field they name.
+    const unsayable = new Set<string>();
     for (;;) {
       let edited: ReturnType<Lines["print"]>;
       try {
@@ -1171,7 +1209,15 @@ export function editAnalysisText(
           text,
           read,
           views,
-          from,
+          {
+            ...from,
+            parts: from.parts.map((part, index) => ({
+              ...part,
+              charts: part.charts.map(
+                (chart) => reread.get(`${index} ${chart.id}`) ?? chart
+              ),
+            })),
+          },
           to,
           plan,
           pinned
@@ -1183,6 +1229,7 @@ export function editAnalysisText(
       const again = readAnalysisText(edited.text, context);
       if (again.views.length !== views.length) break;
       let more = false;
+      // The charts by the names the views have for them.
       const seen = again.views.map((view, index) => {
         const lines = read.viewCharts[index]!;
         const ids = new Map(
@@ -1197,33 +1244,43 @@ export function editAnalysisText(
           })
         );
         // A chart the first read skipped can build once a query changes.
-        const charts = view.settings.charts.filter((chart) =>
-          ids.get(chart.id)
-        );
-        for (const chart of charts) {
-          const id = ids.get(chart.id)!;
-          const goalChart = views[index]!.settings.charts.find(
-            (item) => item.id === id
-          );
+        const charts = view.settings.charts.flatMap((chart) => {
+          const id = ids.get(chart.id);
+          return id === undefined ? [] : [{ ...chart, id }];
+        });
+        return { ...view, settings: { ...view.settings, charts } };
+      });
+      const parts = analysisParts(seen, context);
+      let same = again.views.map(inputsOf).join() === inputs;
+      seen.forEach(({ settings }, index) => {
+        for (const { id, layout } of settings.charts) {
           const key = `${index} ${id}`;
-          if (
-            goalChart &&
-            atOf(goalChart.layout) !== atOf(chart.layout) &&
-            !pinned.has(key)
-          ) {
+          const partIn = (all: Parts) =>
+            all.parts[index]!.charts.find((part) => part.id === id);
+          const [said, wanted] = [partIn(parts), partIn(to)];
+          const place = views[index]!.settings.charts.find(
+            (chart) => chart.id === id
+          )?.layout;
+          if (!place || !said || !wanted) continue;
+          const moved = atOf(place) !== atOf(layout);
+          if (moved && !pinned.has(key)) {
             pinned.add(key);
             more = true;
           }
+          const differs =
+            chartMeaning(index, said) !== chartMeaning(index, wanted);
+          if (differs && !sameInputs && !unsayable.has(key)) {
+            if (reread.delete(key)) unsayable.add(key);
+            else reread.set(key, said);
+            more = true;
+          }
+          same &&= !moved && (!differs || unsayable.has(key));
         }
-        return { ...view, settings: { ...view.settings, charts } };
       });
-      if (sameSettings) {
-        // Only a query changed. Lines it has no fields for stay as written.
-        if (again.views.map(inputsOf).join() === inputs) return edited.text;
-        break;
-      }
+      // When only a query changed, lines it has no fields for stay as written.
       if (
-        agrees(meaning(seen, analysisParts(seen, context)), goal, readPrinted)
+        (sameSettings && same) ||
+        agrees(meaning(seen, parts), goal, readPrinted)
       ) {
         return edited.text;
       }
