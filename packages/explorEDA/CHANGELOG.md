@@ -1,5 +1,33 @@
 # exploreda
 
+## 0.10.0
+
+### Minor Changes
+
+- 70ec704: A click on a second Sankey node adds it to the pick, as in a row chart. Before, it replaced the first one, and only Shift-click or Command-click added. A click on a picked node takes it out.
+- c54922a: A click on a second value adds it to the chart's selection in every chart: regions, funnel steps, tree branches, parallel axis values, missingness patterns, slices, boxes, legends, and headings. Before, some charts replaced the selection. Marks for a range, one record, or two fields still replace it.
+- 4483b41: A name on a category axis now works like its bar, box, or cell. Click it to select the value, Shift-click it to add the value, Command-click it to inspect the field, Alt-click it to trace the mark, or right-click it for the field menu.
+- 5da3e2f: An edit another program saves while a file is renamed or deleted is kept. The rename or delete is refused instead, and `write_eda` no longer makes a file again when it moved since the agent read it. In the file adapters, `write` and `remove` now both take the version of the text you read (`textVersion`), and refuse to replace or remove anything else.
+- ae463a3: Compositions can draw a mark from chosen rows, color values in classes, place axes on any side, reverse a scale and pick a type family. An appended project source can keep its own fields.
+- e998e98: Compositions can draw maps, filled and varying paths, grid cells, drop lines, styled point labels and tens of thousands of points as one image that still finds each row.
+- 84e0c26: Escape now clears the selection of the chart you last clicked, in every chart type, after it closes any open menu or the details view. A click on empty space clears the selection in heatmaps, calendars, pivot tables, and missingness charts too.
+- bdf7b77: Right-click a chart's mark to copy its value, keep only its rows, or exclude it. The image actions stay at the end of the menu.
+- 78e8d80: Shift-click or Command-click adds any mark to a chart's selection: points, heatmap cells, Sankey flows, timeline bars, and grouped bars. Retention cells and the totals of a bridge still replace. On a histogram, a calendar, or a time chart it stretches the range to that mark. A branch under another parent can now be added in a treemap.
+- 4add279: The Edit panel has controls for row filters, class edges, placed axes, maps, varying paths, cells, raster points and drop lines. Labels stay with their classes and ticks when you edit them.
+
+### Patch Changes
+
+- aba97a9: A click anywhere on a table column's name now sorts. The inspect and filter buttons sit beside the name instead of over it, so default columns are a little wider, and a sorted column shows its sort arrow where the type icon was.
+- 045fa51: A grouped bar chart that shows shares now draws its faint all-rows bars as shares too, so they fit the percent axis. The readout shows the all-rows value in the chart's own format.
+- e948b58: A selection in a project keeps its records when a file with no key column, or with repeated keys, is reordered. A message says when a selected record is gone or changed. A selection saved before this on such a file must be made again. A selected row that was missing is found again once it is back, a missing-values selection survives when a table becomes a project, and a link between a number column and the same numbers as text is suggested and counted.
+- 4142afb: `add_data` and the `--data` commands now say when a CSV row had more values than the header names, or when a header was renamed. `add_data` returns the message in `notes`; the commands print it to stderr.
+- 36e54ce: Compositions with dense points and maps draw much faster, and pages that hold them use far less memory for the picture. Compiling dashboard text over large tables is faster too.
+- 06928fb: Copy query, and any view that brings a new query, adds to the project text instead of writing it again, so comments a person wrote there stay.
+- ab6c864: Date filters stay when a chart is saved while its file has only a header row, and a notebook keeps a title or value that equals a column name
+- 0b4dceb: Filters set in the Rows drawer now say they apply only there: on the cell and column menus, on the filter chip ("Only in Rows"), and in the column filter.
+- d90d7fa: In the field list, a right-click on a field's name now opens the same field menu as a chart axis, and Command-click (Ctrl-click elsewhere) inspects the field instead of unfolding its row.
+- f0b86f8: `onStateChange` now reports a chart filling in its own default, such as a line chart's series colors, with `cause: "layout"`, so a host can leave it out of undo history.
+
 ## 0.9.0
 
 ### Minor Changes
