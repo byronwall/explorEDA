@@ -7,6 +7,7 @@ import {
 } from "@/lib/valueParsing";
 import { Calculator } from "@/lib/calculations/engine/Calculator";
 import { parseExpression } from "@/lib/calculations/parser/semantics";
+import { sourceRowIdentities } from "@/components/project/sourceRowIdentity";
 import { isRecodeExpression } from "@/lib/calculations/recode";
 import type {
   AnalysisDiagnostic,
@@ -119,8 +120,6 @@ function unknownFields(
 export const matchKey = (key: AnalysisScalar) =>
   typeof key === "number" ? String(key) : key;
 const stable = (value: AnalysisScalar) => `${typeof value}:${String(value)}`;
-const rowKey = (sourceId: string, key: AnalysisScalar, index: number) =>
-  key == null ? `${sourceId}:row:${index}` : `${sourceId}:${stable(key)}`;
 
 function sourceFrame(
   step: SourceStep,
@@ -172,65 +171,23 @@ function sourceReferences(
   stepId?: string,
   diagnostics?: AnalysisDiagnostic[]
 ) {
-  // A file source can leave its key out; its rows are told apart by position.
-  if (!source.entityKey)
-    return table.map(
-      (_, index) =>
-        ({
-          sourceId: source.id,
-          rowKey: `${source.id}:row:${index}`,
-          entityKey: undefined,
-        }) satisfies AnalysisSourceReference
-    );
-  const counts = new Map<string, number>();
-  const keys = table.map((row) => row[source.entityKey]);
-  for (const key of keys) {
-    if (
-      key == null ||
-      !(
-        typeof key === "string" ||
-        typeof key === "number" ||
-        typeof key === "boolean"
-      )
-    )
-      continue;
-    const token = stable(key);
-    counts.set(token, (counts.get(token) ?? 0) + 1);
-  }
-  return keys.map((entityKey, index) => {
-    const valid =
-      entityKey != null &&
-      (typeof entityKey === "string" ||
-        typeof entityKey === "number" ||
-        typeof entityKey === "boolean");
-    const duplicate = valid && counts.get(stable(entityKey))! > 1;
-    if (!valid)
+  return sourceRowIdentities(source, table).map(({ ref, issue }, index) => {
+    if (issue) {
+      const value = table[index]![source.entityKey];
       diagnostics?.push({
-        code: "missing-key",
-        message: `Missing entity key ${source.entityKey}`,
+        code: issue,
+        message:
+          issue === "duplicate-key"
+            ? `Duplicate entity key ${String(value)}`
+            : `Missing entity key ${source.entityKey}`,
         stepId,
         sourceId: source.id,
-        rowKey: `${source.id}:row:${index}`,
+        rowKey: ref.rowKey,
         fieldId: source.entityKey,
+        ...(issue === "duplicate-key" ? { value } : {}),
       });
-    if (duplicate)
-      diagnostics?.push({
-        code: "duplicate-key",
-        message: `Duplicate entity key ${String(entityKey)}`,
-        stepId,
-        sourceId: source.id,
-        rowKey: `${source.id}:row:${index}`,
-        fieldId: source.entityKey,
-        value: entityKey,
-      });
-    return {
-      sourceId: source.id,
-      rowKey:
-        valid && !duplicate
-          ? rowKey(source.id, entityKey, index)
-          : `${source.id}:row:${index}`,
-      entityKey: valid && !duplicate ? entityKey : undefined,
-    } satisfies AnalysisSourceReference;
+    }
+    return ref;
   });
 }
 

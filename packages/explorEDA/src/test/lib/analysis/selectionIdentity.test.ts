@@ -11,6 +11,9 @@ import {
 } from "@/components/project/sourceRowIdentity";
 import { incompatibleSettingsFields } from "@/components/project/settingsCompatibility";
 import { applyFilter } from "@/hooks/applyFilter";
+import { compileDocument } from "@/lib/dsl/compile";
+import { readProjectFolder } from "@/lib/project/folder";
+import { memoryProjectFiles } from "@/lib/project/files";
 import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
 import { initializeData } from "@/providers/lib/dataLayerState";
 import type {
@@ -103,6 +106,84 @@ describe("project row keys for every filter owner", () => {
       new Map()
     );
     expect(round.workspaceFilters).toEqual(settings.workspaceFilters);
+  });
+});
+
+describe("a file with no key", () => {
+  // Two trips are alike in every column, so the file names no row.
+  const lines = ["Air,4", "Ground,30", "Ground,26", "Ground,30"];
+  const read = async (body: string[], header = "service,hours") => {
+    const { project, tables } = await readProjectFolder(
+      memoryProjectFiles({
+        "exploreda.eda": "project @p\n\nsource @trips path=trips.csv\n",
+        "trips.csv": `${[header, ...body].join("\n")}\n`,
+      })
+    );
+    const source = project.sources[0]!;
+    const { rows, diagnostics } = evaluateAnalysisQuery(
+      project,
+      tables,
+      "trips"
+    );
+    expect(diagnostics).toEqual([]);
+    expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+    return { source, table: tables.trips!, rows };
+  };
+  /** Hours of the rows a selection of `picked` finds in another read. */
+  const found = async (picked: number, body: string[], header?: string) => {
+    const before = await read(lines);
+    const { settings } = compileDocument("table @t", { rows: [{ a: 1 }] });
+    settings.charts[0]!.filters = [
+      { type: "value", field: "__ID", values: [picked] },
+    ];
+    const saved = encodeAnalysisRowKeys(
+      settings,
+      new Map(before.rows.map((row, index) => [index, row.key]))
+    );
+    const after = await read(body, header);
+    const decoded = decodeAnalysisRowKeys(
+      saved,
+      new Map(after.rows.map((row, index) => [row.key, index]))
+    );
+    const [filter] = decoded.charts[0]!.filters;
+    return {
+      hours: after.rows
+        .filter((_, index) => applyFilter(index, filter!))
+        .map((row) => row.values["trips.hours"]),
+      missing: unresolvedAnalysisRowKeys(decoded).length,
+    };
+  };
+
+  it("keeps a selection on its record through a new order", async () => {
+    expect(await found(2, [...lines].reverse())).toEqual({
+      hours: [26],
+      missing: 0,
+    });
+    expect(await found(3, ["Sea,90", ...lines])).toEqual({
+      hours: [30],
+      missing: 0,
+    });
+  });
+
+  it("reports a record that is gone or changed, and picks no other", async () => {
+    const none = { hours: [], missing: 1 };
+    expect(
+      await found(2, ["Air,4", "Ground,30", "Sea,9", "Ground,30"])
+    ).toEqual(none);
+    // One of the two like trips is left, so the second one is gone.
+    expect(await found(3, lines.slice(0, 3))).toEqual(none);
+  });
+
+  it("finds a source reference by content, not by row number", async () => {
+    const before = await read(lines);
+    const after = await read([...lines].reverse());
+    expect(
+      resolveSourceRow(
+        after.source,
+        after.table,
+        before.rows[2]!.sourceRows[0]!
+      ).row
+    ).toMatchObject({ row_number: 2, hours: 26 });
   });
 });
 

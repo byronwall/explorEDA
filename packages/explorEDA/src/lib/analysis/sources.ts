@@ -115,6 +115,7 @@ export function sourceFromRows(
       name,
       glyph: name.trim()[0]?.toUpperCase() ?? "S",
       entityKey: rowField,
+      rowNumberField: rowField,
       fields: [{ id: rowField, name: "Row number", type: "number" }, ...fields],
     },
     rows: rows.map((row, index) => ({ [rowField]: index + 1, ...row })),
