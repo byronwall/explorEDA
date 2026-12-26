@@ -761,7 +761,7 @@ export function ProjectWorkspace({
         addingDatabase={addingDatabase}
         onAddingDatabase={setAddingDatabase}
         initialConnection={initialPanel?.addDatabase || undefined}
-        problems={visibleProblems(folder, project)}
+        problems={visibleProblems(folder, project, notebooks)}
         suggestedLinks={proposals.length}
         usedBy={usedBy}
         onOpenSchema={

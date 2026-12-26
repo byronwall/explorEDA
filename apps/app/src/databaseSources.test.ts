@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memoryProjectFiles, readProjectFolder, snapshotPath } from "exploreda";
+import { liveNotebook } from "./explore";
 import { querySources, visibleProblems, waitingFor } from "./databaseSources";
 
 const project = `project @p
@@ -62,7 +63,35 @@ describe("database sources an analysis needs", () => {
     );
     expect(waitingFor(folder, folder.project, "lines")).toEqual(["customers"]);
     expect(folder.problems.length).toBeGreaterThan(0);
-    expect(visibleProblems(folder, folder.project)).toEqual([]);
+    expect(visibleProblems(folder, folder.project, new Map())).toEqual([]);
+  });
+
+  it("lists a notebook's problems as its text is now, not as loaded", async () => {
+    const text = "# Notes\n\n```eda\nmetric nothing(\n```\n";
+    const folder = await readProjectFolder(
+      memoryProjectFiles({
+        "notes.eda.md": text,
+        "exploreda.eda": "project @p\n\nsource @orders path=orders.csv\n",
+        "orders.csv": "id\n1\n",
+      })
+    );
+    const problems = (now: string) =>
+      visibleProblems(
+        folder,
+        folder.project,
+        new Map([
+          [
+            "notes.eda.md",
+            liveNotebook(folder.notebooks[0]!, now, {
+              folder,
+              project: folder.project,
+            }),
+          ],
+        ])
+      );
+    expect(problems(text)).toEqual(folder.problems);
+    expect(folder.problems.length).toBeGreaterThan(0);
+    expect(problems("# Notes\n")).toEqual([]);
   });
 });
 
