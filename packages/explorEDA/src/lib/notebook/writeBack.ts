@@ -49,7 +49,7 @@ function skippedKey(key: string) {
   return key === "at" || key.startsWith("select.");
 }
 
-interface ChartText {
+export interface ChartText {
   word: string;
   name?: string;
   positional: string[];
@@ -58,7 +58,11 @@ interface ChartText {
 }
 
 /** Tokens of a declaration, read as the parser reads them. */
-function readTokens(tokens: string[], lead: number): ChartText {
+function readTokens(
+  tokens: string[],
+  lead: number,
+  skipped = skippedKey
+): ChartText {
   const positional: string[] = [];
   const pairs = new Map<string, string>();
   let name: string | undefined;
@@ -69,7 +73,7 @@ function readTokens(tokens: string[], lead: number): ChartText {
     }
     const pair = splitPair(token);
     if (pair) {
-      if (!skippedKey(pair[0])) {
+      if (!skipped(pair[0])) {
         pairs.set(pair[0], pair[1]);
       }
     } else {
@@ -86,9 +90,9 @@ function readTokens(tokens: string[], lead: number): ChartText {
 }
 
 /** Real field names to the alias the notebook gives each. */
-type Aliases = Map<string, string>;
+export type Aliases = Map<string, string>;
 
-function aliasesOf(compiledText: string): Aliases {
+export function aliasesOf(compiledText: string): Aliases {
   const byField = new Map<string, string[]>();
   for (const declaration of parseDocument(compiledText).declarations) {
     const alias = declaration.alias;
@@ -159,7 +163,7 @@ function aliasToken(token: string, aliases: Aliases): string {
 }
 
 /** A line of tokens with fields renamed; its first `lead` words stay. */
-function aliasLine(line: string, aliases: Aliases, lead = 1): string {
+export function aliasLine(line: string, aliases: Aliases, lead = 1): string {
   const tokens = tokenize(line).tokens.map((token) => token.text);
   return [
     ...tokens.slice(0, lead),
@@ -168,7 +172,7 @@ function aliasLine(line: string, aliases: Aliases, lead = 1): string {
 }
 
 /** Export's form of a chart, in the notebook's own field names. */
-function aliasPart(part: DslChartPart, aliases: Aliases): DslChartPart {
+export function aliasPart(part: DslChartPart, aliases: Aliases): DslChartPart {
   if (!aliases.size) {
     return part;
   }
@@ -183,12 +187,15 @@ function aliasPart(part: DslChartPart, aliases: Aliases): DslChartPart {
 }
 
 /** A chart part's head and tokens, read as a declaration reads them. */
-function readPart(part: DslChartPart): ChartText {
+export function readPart(
+  part: DslChartPart,
+  skipped?: (key: string) => boolean
+): ChartText {
   const head = tokenize(part.head).tokens.map((token) => token.text);
   // `chart <type>` names its type in two words.
   const lead = head[0] === "chart" ? 2 : 1;
   return {
-    ...readTokens([...head, ...part.tokens], lead),
+    ...readTokens([...head, ...part.tokens], lead, skipped),
     children: part.children,
   };
 }
@@ -210,7 +217,7 @@ function declarationIdentity(declaration: DslDeclaration) {
   return `${declaration.keyword} @${declaration.name ?? ""} ${declaration.positional[0]?.value.raw ?? ""}`;
 }
 
-interface Edit {
+export interface Edit {
   line: number;
   /** 0-based start in the line. */
   start: number;
@@ -218,7 +225,7 @@ interface Edit {
   text: string;
 }
 
-function spanEdit(span: DslSpan, text: string): Edit {
+export function spanEdit(span: DslSpan, text: string): Edit {
   return {
     line: span.line,
     start: span.column - 1,
@@ -342,7 +349,7 @@ function declarationFor(
  * its child lines one by one. Undefined when the change has no token of its
  * own in the author's text.
  */
-function spliceEdits(
+export function spliceEdits(
   lines: string[],
   declaration: DslDeclaration,
   before: ChartText,

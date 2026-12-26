@@ -11,18 +11,24 @@ import type {
 } from "@/types/AnalysisProject";
 import { exportProjectText, exportSourceText } from "@/lib/dsl/project";
 import {
-  DSL_CHART_KEYWORDS,
   DSL_OTHER_KEYWORDS,
-  chartReference,
   implicitName,
   unquoted,
   viewDeclarations,
   viewHeaders,
   viewName,
 } from "@/lib/dsl/compile";
+import { parseLayout, placeLayout } from "@/lib/dsl/layout";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
+import { block } from "@/lib/dsl/print";
+import type { ChartLayout } from "@/types/ChartTypes";
+import { editAnalysisText, editSources, isChart } from "./editAnalysis";
 import { exportAnalysisText, type AnalysisTextView } from "./analysisText";
-import { analysisNameFromPath, type ProjectFolder } from "./folder";
+import {
+  analysisNameFromPath,
+  type FolderAnalysis,
+  type ProjectFolder,
+} from "./folder";
 
 function sameJson(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -102,40 +108,27 @@ export function analysisFileText(
   project: AnalysisProject,
   name: string = analysisNameFromPath(path)
 ): string {
-  const sources = Object.entries(folder.localSources)
-    .filter(([, file]) => file === path)
-    .flatMap(([sourceId]) => {
-      const source = project.sources.find((item) => item.id === sourceId);
-      return source
-        ? [
-            exportSourceText(
-              declaredSource(folder, source),
-              folder.paths[sourceId]
-            ),
-          ]
-        : [];
+  const written = (source: SourceDefinition | undefined) =>
+    source &&
+    exportSourceText(declaredSource(folder, source), folder.paths[source.id]);
+  const sources = Object.keys(folder.localSources)
+    .filter((id) => folder.localSources[id] === path)
+    .map((id) => {
+      const of = ({ sources }: AnalysisProject) =>
+        written(sources.find((item) => item.id === id));
+      return { id, before: of(folder.project), after: of(project) };
     });
-  const { text } = exportAnalysisText(views, {
-    project,
-    tables: folder.tables,
-    name,
-  });
+  const context = { project, tables: folder.tables, name };
   const read = folder.analyses.find((item) => item.path === path);
-  const kept = read
-    ? keepUnbuilt(
-        read.text,
-        read.result.skippedCharts.map((chart) => chart.line),
-        text
-      )
-    : text;
-  return [...sources, kept].join("\n");
-}
-
-function isChart(declaration: DslDeclaration) {
-  return (
-    Object.hasOwn(DSL_CHART_KEYWORDS, declaration.keyword) ||
-    declaration.keyword === "chart"
-  );
+  if (read && name === read.result.name) {
+    const edited = editAnalysisText(read.text, read.result, views, context);
+    const whole =
+      edited === undefined ? undefined : editSources(edited, sources);
+    if (whole !== undefined) return whole;
+  }
+  const { text } = exportAnalysisText(views, context);
+  const kept = read ? keepUnbuilt(read, text) : text;
+  return [...sources.flatMap(({ after }) => after ?? []), kept].join("\n");
 }
 
 /** The charts a text with views defines above them, by the name views use. */
@@ -159,14 +152,34 @@ function isUnknown(declaration: DslDeclaration) {
 }
 
 /**
- * Puts back the lines of charts and unknown lines that compile skipped, as
- * the file wrote them, since the views hold no trace of them. Each goes in
- * its own view, after the built charts that came before it there. A view that
- * showed a skipped shared chart still names it, with the settings it changed.
+ * Puts back the lines of charts and unknown lines that the reader skipped,
+ * since the views hold no trace of them. Each goes in its own view, after
+ * the built charts that came before it there. A shared chart goes into each
+ * view that skipped it, with that view's settings and place, since another
+ * view may have built it and written it.
  */
-function keepUnbuilt(original: string, skipped: number[], written: string) {
-  const source = parseDocument(original).declarations;
+function keepUnbuilt({ text, result }: FolderAnalysis, written: string) {
+  const original = text.split("\n");
+  const source = parseDocument(text).declarations;
   const shared = sharedCharts(source);
+  const lines = written.split("\n");
+  const target = parseDocument(written).declarations;
+  const targetShared = sharedCharts(target);
+  const targetViews = viewHeaders(target);
+  const targetNames = targetViews.map(viewName);
+  const linesOf = (item: DslDeclaration) =>
+    original.slice(item.span.line - 1, item.endLine);
+  // Lines to insert before each line index, in the order the file had them.
+  const inserts = new Map<number, string[]>();
+  const add = (at: number, block: string[], indent = "") => {
+    const strip = /^\s*/.exec(block[0]!)![0].length;
+    inserts.set(at, [
+      ...(inserts.get(at) ?? []),
+      ...block.map((line) =>
+        /^\s*$/.test(line.slice(0, strip)) ? indent + line.slice(strip) : line
+      ),
+    ]);
+  };
   /** The shared chart a view's own line names, such as `size title=…`. */
   const named = (item: DslDeclaration, charts: Map<string, DslDeclaration>) =>
     item.view !== undefined &&
@@ -174,117 +187,122 @@ function keepUnbuilt(original: string, skipped: number[], written: string) {
     !DSL_OTHER_KEYWORDS.includes(item.keyword)
       ? charts.get(unquoted(item.keyword))
       : undefined;
-  const isSkipped = (item: DslDeclaration) => skipped.includes(item.span.line);
-  // A block that a kept block holds goes with it, not twice.
-  let end = 0;
-  const unbuilt = source.filter((item) => {
-    const chart = named(item, shared);
-    const keep =
-      item.keyword !== "view" &&
-      item.span.line > end &&
-      (chart
-        ? isSkipped(chart)
-        : isChart(item)
-          ? isSkipped(item)
-          : isUnknown(item));
-    end = keep ? item.endLine : end;
-    return keep;
-  });
-  if (!unbuilt.length) {
-    return written;
-  }
-  const originalLines = original.split("\n");
-  const lines = written.split("\n");
-  const target = parseDocument(written).declarations;
-  const targetShared = sharedCharts(target);
-  const sourceViews = viewHeaders(source);
-  const targetViews = viewHeaders(target);
-  const targetNames = targetViews.map(viewName);
-  // Lines to insert before each line index, in the order the file had them.
-  const inserts = new Map<number, string[]>();
-  const add = (at: number, block: string[]) =>
-    inserts.set(at, [...(inserts.get(at) ?? []), ...block]);
   /** Whether a line shows a chart: its own, or a shared one it names. */
   const shows = (item: DslDeclaration, charts: Map<string, DslDeclaration>) =>
     isChart(item) || named(item, charts) !== undefined;
-  for (const item of unbuilt) {
-    const block = originalLines.slice(item.span.line - 1, item.endLine);
-    // A line outside the views of a file that has views is shared by
-    // every view: it stays above the first one.
-    if (item.view === undefined && sourceViews.length && targetViews.length) {
-      const first = targetViews[0]!.span.line - 1;
-      add(lines[first - 1] === "" ? first - 1 : first, block);
-      continue;
-    }
-    // Views are matched by name; a view deleted on purpose takes its lines.
-    const view =
-      item.view === undefined
-        ? 0
-        : targetNames.indexOf(viewName(sourceViews[item.view]!, item.view));
-    if (view < 0) {
-      continue;
-    }
-    const header = targetViews[view];
-    const inView = (other: DslDeclaration) => !header || other.view === view;
-    const before = source.filter(
-      (other) =>
-        other.view === item.view &&
-        other.span.line < item.span.line &&
-        shows(other, shared) &&
-        !unbuilt.includes(other)
-    ).length;
-    const charts = target.filter(
-      (other) => inView(other) && shows(other, targetShared)
-    );
-    const anchor = charts[Math.min(before, charts.length) - 1];
-    const next = anchor
-      ? undefined
-      : (charts[0] ??
-        target.find(
-          (other) =>
-            inView(other) && other.keyword !== "view" && other !== header
-        ));
-    // A 1-based line number is the 0-based index of the line after it.
-    const at = anchor
-      ? anchor.endLine
-      : next
-        ? next.span.line - 1
-        : header
-          ? header.endLine - 1
-          : lines.length;
-    const indent = header
-      ? `${/^\s*/.exec(lines[header.span.line - 1]!)![0]}  `
-      : "";
-    const strip = /^\s*/.exec(block[0]!)![0].length;
-    add(
-      at,
-      block.map((line) =>
-        /^\s*$/.test(line.slice(0, strip)) ? indent + line.slice(strip) : line
-      )
-    );
+  /** A block that a kept block holds goes with it, not twice. */
+  const outer = (items: DslDeclaration[]) => {
+    let end = 0;
+    return items.filter((item) => {
+      const keep = item.span.line > end;
+      end = keep ? item.endLine : end;
+      return keep;
+    });
+  };
+
+  const headers = viewHeaders(source);
+  // An unknown line above the views of a file is shared by every view.
+  const above = headers.length
+    ? outer(source.filter((item) => item.view === undefined && isUnknown(item)))
+    : [];
+  for (const item of above) {
+    const first = targetViews[0]!.span.line - 1;
+    add(lines[first - 1] === "" ? first - 1 : first, linesOf(item));
   }
-  // A view may show a skipped shared chart by its layout, or by naming no
-  // chart at all. The written layout has no such chart, so the view names it.
-  sourceViews.forEach((header, index) => {
-    const view = targetNames.indexOf(viewName(header, index));
-    const lines = viewDeclarations(source, index);
-    const names = [...shared].flatMap(([name, chart]) =>
-      isSkipped(chart) &&
-      lines.some((item) => item.span.line === chart.span.line) &&
-      !source.some(
-        (item) => item.view === index && named(item, shared) === chart
+
+  result.viewCharts.forEach(({ skippedCharts }, index) => {
+    const header = headers[index];
+    // Views are matched by name; a view deleted on purpose takes its lines.
+    const view = header ? targetNames.indexOf(viewName(header, index)) : 0;
+    if (view < 0) return;
+    const skipped = new Set(skippedCharts.map((chart) => chart.line));
+    const own = source.filter((item) => item.view === header?.view);
+    const isSkipped = (item: DslDeclaration) =>
+      skipped.has((named(item, shared) ?? item).span.line);
+    const lost = outer(
+      own.filter(
+        (item) =>
+          item.keyword !== "view" &&
+          (shows(item, shared) ? isSkipped(item) : isUnknown(item))
       )
-        ? [chartReference(name)]
-        : []
     );
-    if (view < 0 || !names.length) return;
-    const last = target
-      .filter((item) => item.view === view && shows(item, targetShared))
-      .at(-1);
-    add(
-      last?.endLine ?? targetViews[view]!.span.line,
-      names.map((name) => `  ${name}`)
+    const out = targetViews[view];
+    const inView = target.filter(
+      (item) => item.view === out?.view && item !== out
     );
+    const charts = inView.filter((item) => shows(item, targetShared));
+    const indent = out ? `${/^\s*/.exec(lines[out.span.line - 1]!)![0]}  ` : "";
+    /** The line index after the chart that `before` built ones precede. */
+    const indexAfter = (before: number) => {
+      const anchor = charts[Math.min(before, charts.length) - 1];
+      if (anchor) return anchor.endLine;
+      const next = charts[0] ?? inView[0];
+      return next ? next.span.line - 1 : out ? out.endLine - 1 : lines.length;
+    };
+
+    // Shared charts, as this view showed them: its layout says where.
+    const layout = own.filter((item) => item.keyword === "layout").at(-1);
+    const places = layout
+      ? placeLayout(
+          parseLayout(layout, []),
+          result.views[index]!.settings.gridSettings.columnCount,
+          (name) => name,
+          []
+        )
+      : new Map<string, ChartLayout>();
+    const wholeChart = (chart: DslDeclaration) => {
+      const place = places.get(chart.name ?? implicitName(chart) ?? "");
+      const pairs = chart.pairs.filter((pair) => !place || pair.key !== "at");
+      return block(
+        [
+          chart.keyword,
+          ...(chart.keyword === "chart" && chart.positional.length
+            ? [chart.positional[0]!.value.raw]
+            : []),
+          ...(chart.name === undefined ? [] : [`@${chart.name}`]),
+          ...chart.positional
+            .slice(chart.keyword === "chart" ? 1 : 0)
+            .map((item) => item.value.raw),
+        ].join(" "),
+        [
+          ...(place ? [`at=${place.x},${place.y},${place.w},${place.h}`] : []),
+          ...pairs.map((pair) => `${pair.key}=${pair.value.raw}`),
+        ],
+        chart.children.flatMap((child) =>
+          linesOf(child).map((line) => line.trim())
+        )
+      );
+    };
+    const whole = new Map(
+      (header ? viewDeclarations(source, index) : [])
+        .filter(
+          (item) =>
+            skipped.has(item.span.line) &&
+            [...shared.values()].some(
+              (chart) => chart.span.line === item.span.line
+            )
+        )
+        .map((item) => [item.span.line, item])
+    );
+    for (const item of lost) {
+      const chart = named(item, shared);
+      const before = own.filter(
+        (other) =>
+          other.span.line < item.span.line &&
+          shows(other, shared) &&
+          !isSkipped(other)
+      ).length;
+      const line = chart?.span.line ?? 0;
+      add(
+        indexAfter(before),
+        chart ? wholeChart(whole.get(line)!) : linesOf(item),
+        indent
+      );
+      whole.delete(line);
+    }
+    for (const chart of whole.values()) {
+      add(indexAfter(charts.length), wholeChart(chart), indent);
+    }
   });
   for (const at of [...inserts.keys()].sort((a, b) => b - a)) {
     lines.splice(at, 0, ...inserts.get(at)!);

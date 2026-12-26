@@ -19,7 +19,9 @@ import {
   exportViews,
   type DslChartResult,
   type DslDiagnostic,
+  type DslViewResult,
 } from "@/lib/dsl";
+import { viewParts } from "@/lib/dsl/views";
 import { viewHeaders, type DslCompileOptions } from "@/lib/dsl/compile";
 import { FIELD_TYPES } from "@/components/project/queryInput";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
@@ -28,6 +30,9 @@ import { encodeScalar } from "@/lib/dsl/paths";
 const BIND = "bind.";
 
 type QueryResult = Pick<DslCompileOptions, "rows" | "fields">;
+
+/** Each context's query results: one save reads and writes them many times. */
+const results = new WeakMap<object, Map<string, Required<QueryResult>>>();
 
 /**
  * A query's rows and the fields it declares, which a result with no rows
@@ -39,13 +44,17 @@ function queryResult(
   queryId: string,
   bindings: Record<string, AnalysisScalar> = {}
 ): Required<QueryResult> {
+  const known = results.get(context) ?? new Map();
+  results.set(context, known);
+  const key = JSON.stringify([queryId, bindings]);
+  if (known.has(key)) return known.get(key);
   const evaluation = evaluateAnalysisQuery(
     context.project,
     context.tables,
     queryId,
     bindings
   );
-  return {
+  const result = {
     rows: evaluation.rows.map((row) => row.data),
     fields: evaluation.fields.map((field) => ({
       name: field.id,
@@ -54,6 +63,8 @@ function queryResult(
         : {}),
     })),
   };
+  known.set(key, result);
+  return result;
 }
 
 const NO_RESULT: Required<QueryResult> = { rows: [], fields: [] };
@@ -71,6 +82,8 @@ export interface AnalysisTextResult {
   diagnostics: DslDiagnostic[];
   charts: DslChartResult[];
   skippedCharts: DslChartResult[];
+  /** The charts each view built and skipped, by the line that defines them. */
+  viewCharts: Array<Pick<DslViewResult, "charts" | "skippedCharts">>;
   complete: boolean;
 }
 
@@ -225,6 +238,10 @@ export function readAnalysisText(
     diagnostics,
     charts: result.charts,
     skippedCharts: result.skippedCharts,
+    viewCharts: result.views.map(({ charts, skippedCharts }) => ({
+      charts,
+      skippedCharts,
+    })),
     complete: diagnostics.length === 0,
   };
 }
@@ -236,6 +253,35 @@ function bindTokens(bindings: Record<string, AnalysisScalar> | undefined) {
       ([key, value]) =>
         `${BIND}${key}=${encodeScalar(value as string | number | boolean | null)}`
     );
+}
+
+/** What each view is written against: its own query's rows and fields. */
+function writeOptions(views: AnalysisTextView[], context: AnalysisTextContext) {
+  // Each view is written against its own query's rows: a sibling view's
+  // query may name the same data differently, or lack it.
+  const resultOf = (view: AnalysisTextView): QueryResult => {
+    try {
+      return queryResult(context, view.queryId, view.bindings);
+    } catch {
+      return NO_RESULT;
+    }
+  };
+  return [
+    views.map((view) => ({ name: view.name, settings: view.settings })),
+    { ...resultOf(views[0]!), name: context.name },
+    (index: number) => ({
+      ...resultOf(views[index]!),
+      source: views[index]!.queryId,
+    }),
+  ] as const;
+}
+
+/** The pieces `exportAnalysisText` writes each view from. */
+export function analysisParts(
+  views: AnalysisTextView[],
+  context: AnalysisTextContext
+) {
+  return viewParts(...writeOptions(views, context));
 }
 
 /**
@@ -251,28 +297,7 @@ export function exportAnalysisText(
   if (!first) {
     return { text: "", omitted: [] };
   }
-  // Each view is written against its own query's rows: a sibling view's
-  // query may name the same data differently, or lack it.
-  const results = new Map<string, QueryResult>();
-  const resultOf = (view: AnalysisTextView) => {
-    const key = JSON.stringify([view.queryId, view.bindings ?? {}]);
-    if (!results.has(key)) {
-      try {
-        results.set(key, queryResult(context, view.queryId, view.bindings));
-      } catch {
-        results.set(key, NO_RESULT);
-      }
-    }
-    return results.get(key)!;
-  };
-  const exported = exportViews(
-    views.map((view) => ({ name: view.name, settings: view.settings })),
-    { ...resultOf(first), name: context.name },
-    (index) => ({
-      ...resultOf(views[index]!),
-      source: views[index]!.queryId,
-    })
-  );
+  const exported = exportViews(...writeOptions(views, context));
   // The first view's query is the file's; other views name their own.
   const shared = first.queryId;
   let index = 0;

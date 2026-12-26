@@ -171,58 +171,197 @@ describe("writing a project folder", () => {
     expect(deleted).toContain("  line x=sales.nope title=Trend");
   });
 
-  it("keeps what each view says about shared charts, once", async () => {
-    const files = (text: string) =>
+  it("keeps skipped shared charts when it prints the whole text", async () => {
+    const files = (text: string, field = "other") =>
       memoryProjectFiles({
-        "exploreda.eda": "source @sales path=sales.csv\n",
-        "sales.csv": "region,cost\nEast,1\nWest,2\n",
+        "exploreda.eda": "project @shop\n\nsource @sales path=sales.csv\n",
+        "sales.csv": `region,${field}\nEast,1\nWest,2\n`,
         "sales.eda": text,
       });
     const text = `eda query=sales
 dashboard sales
 
 row @one sales.region
-row @gone sales.nope
-parallel @parallel sales.region,sales.nope
+bar @gone sales.cost title=Cost
 
 view First {
   one title="Built here"
   gone title="Skipped here"
   layout {
-    4: one gone parallel
+    4: one one gone
   }
 }
 
 view Second {
   layout {
-    4: one gone parallel
+    4: one gone one
   }
 }
 `;
     const folder = await readProjectFolder(files(text));
-    const save = (read: typeof folder) =>
+    // Another name for the file's views has no place in the text as it is.
+    const saved = analysisFileText(
+      folder,
+      "sales.eda",
+      folder.analyses[0]!.result.views,
+      folder.project,
+      "Regions"
+    );
+    expect(saved).toContain('dashboard "Regions"');
+    const again = await readProjectFolder(files(saved, "cost"));
+    expect(again.problems).toEqual([]);
+    expect(
+      again.analyses[0]!.result.views.map((view) =>
+        view.settings.charts.map((chart) => [
+          chart.title,
+          chart.layout.x,
+          chart.layout.w,
+        ])
+      )
+    ).toEqual([
+      [
+        ["Built here", 0, 8],
+        ["Skipped here", 8, 4],
+      ],
+      [
+        [expect.any(String), 0, 4],
+        ["Cost", 4, 4],
+      ],
+    ]);
+  });
+
+  it("writes a shared chart once when only some views can build it", async () => {
+    // cost_eu has no `margin`, so its view skips the shared chart.
+    const start = {
+      "exploreda.eda": `source @sales path=sales.csv
+source @costs path=costs.csv
+`,
+      "sales.csv": "region,margin\nEast,1\nWest,2\n",
+      "costs.csv": "region,cost\nEast,1\nWest,2\n",
+      "sales.eda": `# Reviewed in March
+eda query=sales
+region:cat=sales.region  # shown by its short name
+
+bar @margin sales.margin title=Margin # the one we argue about
+row region title="By region"
+
+view First {
+  margin
+  layout {
+    7: margin
+  }
+}
+
+view Second {
+  margin color.x=ignored
+}
+
+view Third query=costs {
+  layout {
+    5: margin margin .
+  }
+}
+`,
+    };
+    const folder = await readProjectFolder(memoryProjectFiles(start));
+    const { views } = folder.analyses[0]!.result;
+    const rename = (index: number, title: string) =>
       analysisFileText(
-        read,
+        folder,
         "sales.eda",
-        read.analyses[0]!.result.views,
-        read.project
+        views.map((view, at) =>
+          at === index
+            ? {
+                ...view,
+                settings: {
+                  ...view.settings,
+                  charts: view.settings.charts.map((chart) => ({
+                    ...chart,
+                    title,
+                  })),
+                },
+              }
+            : view
+        ),
+        folder.project
       );
-    const saved = save(folder);
-    expect(saved.match(/^ {2}one\b.*/gm)).toEqual([
-      '  one title="Built here"',
-      "  one",
+    const saved = rename(0, "Net margin");
+    expect(saved).toBe(
+      start["sales.eda"].replace(
+        "view First {\n  margin\n",
+        'view First {\n  margin title="Net margin"\n'
+      )
+    );
+    const again = await readProjectFolder(
+      memoryProjectFiles({ ...start, "sales.eda": saved })
+    );
+    expect(
+      again.analyses[0]!.result.views.map((view) =>
+        view.settings.charts.map((chart) => chart.title)
+      )
+    ).toEqual([["Net margin"], ["Margin"], []]);
+    // The same views save as the same text: an undo puts the file back.
+    expect(rename(0, "Margin")).toBe(start["sales.eda"]);
+  });
+
+  it("keeps the size of a skipped shared chart through a move", async () => {
+    const files = (header: string, text: string) =>
+      memoryProjectFiles({
+        "exploreda.eda": "source @sales path=sales.csv\n",
+        "sales.csv": `region,${header}\nEast,1\nWest,2\n`,
+        "sales.eda": text,
+      });
+    const text = `eda query=sales
+
+row @one sales.region
+bar @cost sales.cost
+
+view First {
+  layout {
+    4: one one cost
+    3: . . cost
+  }
+}
+
+view Second {
+  one
+}
+`;
+    const folder = await readProjectFolder(files("other", text));
+    const [first, second] = folder.analyses[0]!.result.views;
+    const place = async (layout: object) => {
+      const saved = analysisFileText(
+        folder,
+        "sales.eda",
+        [
+          {
+            ...first!,
+            settings: {
+              ...first!.settings,
+              charts: first!.settings.charts.map((chart) => ({
+                ...chart,
+                layout: { ...chart.layout, ...layout },
+              })),
+            },
+          },
+          second!,
+        ],
+        folder.project
+      );
+      const again = await readProjectFolder(files("cost", saved));
+      return again.analyses[0]!.result.views[0]!.settings.charts.map(
+        (chart) => [chart.id, chart.layout]
+      );
+    };
+    expect(await place({ h: 5 })).toEqual([
+      ["one", { x: 0, y: 0, w: 8, h: 5 }],
+      ["cost", { x: 8, y: 0, w: 4, h: 7 }],
     ]);
-    expect(saved.match(/^ {2}gone\b.*/gm)).toEqual([
-      '  gone title="Skipped here"',
-      "  gone",
+    // A chart now covers its place, so it goes below, at its size.
+    expect(await place({ w: 12 })).toEqual([
+      ["one", { x: 0, y: 0, w: 12, h: 4 }],
+      ["cost", { x: 0, y: 4, w: 4, h: 7 }],
     ]);
-    // A name that is also a chart keyword stays a reference.
-    expect(saved.match(/^ {2}"parallel"$/gm)).toHaveLength(2);
-    const again = await readProjectFolder(files(saved));
-    const skips = (read: typeof folder) =>
-      read.analyses[0]!.result.skippedCharts.map((chart) => chart.line);
-    expect(skips(again)).toHaveLength(skips(folder).length);
-    expect(save(again)).toBe(saved);
   });
 
   it("keeps every chart of an analysis whose data is missing", async () => {
@@ -271,8 +410,7 @@ row sales.region title="By region"
       folder.project,
       analysis.result.name
     );
-    expect(written.startsWith("source @sales path=sales.csv\n\n")).toBe(true);
-    expect(written).not.toContain("field ");
+    expect(written).toBe(text);
     const again = await readProjectFolder(
       memoryProjectFiles({
         "sales.csv": "order_id,region\nA1,West\n",
