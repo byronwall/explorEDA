@@ -13,6 +13,7 @@ import {
   labelFromId,
   newAnalysisText,
   PROJECT_FILE,
+  ProjectFileError,
   projectFileText,
   readProjectFolder,
   removeMoved,
@@ -22,7 +23,6 @@ import {
   type AnalysisView,
   type ConnectionDefinition,
   type DatabaseSource,
-  type ProjectFileError,
   type ProjectFiles,
   type ProjectFolder,
 } from "exploreda";
@@ -94,8 +94,10 @@ async function changeProjectText(
       if (!exists && hasCode(error, "missing")) return undefined;
       throw error;
     });
+    // Outside the try: a conflict that `change` throws refuses the change.
+    const next = await change(text);
     try {
-      await files.write(path, await change(text), textVersion(text));
+      await files.write(path, next, textVersion(text));
       return;
     } catch (error) {
       if (!hasCode(error, "conflict")) throw error;
@@ -228,34 +230,54 @@ export async function addDatabaseSources(
   );
 }
 
+/** The lines that declare a source, or undefined when the text has none. */
+function sourceLines(text: string, sourceId: string) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) =>
+    new RegExp(`^source @${sourceId}(\\s|$)`).test(line)
+  );
+  if (start < 0) return undefined;
+  let end = start;
+  if (lines[start]!.trimEnd().endsWith("{")) {
+    while (end < lines.length - 1 && lines[end]!.trim() !== "}") {
+      end += 1;
+    }
+  }
+  return { lines, start, end, text: lines.slice(start, end + 1).join("\n") };
+}
+
 /**
  * Removes a source from the project text, with the analysis adding it made
- * when that analysis is still untouched. Other analyses are kept.
+ * when that analysis is still untouched. Other analyses are kept. `shown` is
+ * the project text the page shows: when the source's lines are no longer
+ * the ones there, someone corrected them since, and nothing is removed.
  */
 export async function removeSource(
   files: ProjectFiles,
   folder: ProjectFolder,
-  sourceId: string
+  sourceId: string,
+  shown = folder.projectText
 ) {
-  if (!folder.projectPath) {
+  const path = folder.projectPath;
+  if (!path) {
     return;
   }
+  const seen = sourceLines(shown ?? "", sourceId)?.text;
   let found = false;
   await changeProjectText(files, folder, "visible", (text) => {
-    const lines = text!.split("\n");
-    const start = lines.findIndex((line) =>
-      new RegExp(`^source @${sourceId}(\\s|$)`).test(line)
-    );
-    found = start >= 0;
-    if (!found) {
+    const now = sourceLines(text!, sourceId);
+    found = now !== undefined;
+    if (!now) {
       return text!;
     }
-    let end = start;
-    if (lines[start]!.trimEnd().endsWith("{")) {
-      while (end < lines.length - 1 && lines[end]!.trim() !== "}") {
-        end += 1;
-      }
+    if (now.text !== seen) {
+      throw new ProjectFileError(
+        "conflict",
+        path,
+        `${path} changed on disk, so ${sourceId} wasn't removed.`
+      );
     }
+    const { lines, start, end } = now;
     // The blank line that set it apart goes with it.
     const first = start > 0 && !lines[start - 1]!.trim() ? start - 1 : start;
     lines.splice(first, end - first + 1);

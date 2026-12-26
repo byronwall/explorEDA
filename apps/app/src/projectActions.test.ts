@@ -373,6 +373,33 @@ describe("project actions", () => {
     });
   });
 
+  it("removes a source only while its lines are the ones the page shows", async () => {
+    const before =
+      "project @shop\n\nconnection @app driver=sqlite path=app.db\n\nsource @plays db=app table=p\n";
+    const files = memoryProjectFiles({ "exploreda.eda": before });
+    const folder = await readProjectFolder(files);
+    // An editor corrects the source after the page read the folder.
+    const corrected = before.replace("table=p", "table=plays limit=50");
+    files.editOutside("exploreda.eda", corrected);
+    await expect(removeSource(files, folder, "plays")).rejects.toThrow(
+      "exploreda.eda changed on disk, so plays wasn't removed."
+    );
+    expect(files.snapshot()).toEqual({ "exploreda.eda": corrected });
+
+    // A change to other lines doesn't stop it, and stays.
+    const others = `${before}\n# a note\n`;
+    files.editOutside("exploreda.eda", others);
+    await removeSource(files, folder, "plays");
+    expect(files.snapshot()["exploreda.eda"]).toBe(
+      others.replace("\nsource @plays db=app table=p\n", "")
+    );
+
+    // The page's own save since it read the folder is text it shows.
+    files.editOutside("exploreda.eda", corrected);
+    await removeSource(files, folder, "plays", corrected);
+    expect(files.snapshot()["exploreda.eda"]).not.toContain("@plays");
+  });
+
   it("adds several tables with one analysis, of the main table", async () => {
     const files = memoryProjectFiles({
       "exploreda.eda":

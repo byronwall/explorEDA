@@ -427,6 +427,15 @@ export function App({
     );
   }
   const { folder, info } = loaded;
+  /** Removes a source while its lines are the ones this page shows. */
+  const removeShown = (sourceId: string) =>
+    removeSource(
+      files,
+      folder,
+      sourceId,
+      // The page's own saves count as shown; the folder is as first read.
+      saver.knownText(folder.projectPath ?? "")
+    );
   /** Adds database sources, reads each, and opens `main`'s analysis. */
   const addSources = async (
     sources: { sourceId: string; database: DatabaseSource }[],
@@ -437,7 +446,7 @@ export function App({
     await saver.flush();
     if (replace) {
       for (const { sourceId } of sources) {
-        await removeSource(files, folder, sourceId);
+        await removeShown(sourceId);
       }
     }
     const path = await addDatabaseSources(files, folder, {
@@ -618,7 +627,7 @@ export function App({
           removeSource: (sourceId: string) =>
             act(
               async () => {
-                await removeSource(files, folder, sourceId);
+                await removeShown(sourceId);
                 readErrors.current.delete(sourceId);
                 return undefined;
               },

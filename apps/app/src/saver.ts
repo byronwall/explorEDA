@@ -29,8 +29,8 @@ export type SaveState =
  */
 export class FolderSaver {
   private readonly onDisk = new Map<string, string>();
-  /** The version of each file's own text, which a write names. */
-  private readonly versions = new Map<string, string>();
+  /** Each file's own text, whose version a write names. */
+  private readonly texts = new Map<string, string | undefined>();
   private readonly pending = new Map<
     string,
     { text: string; timer?: ReturnType<typeof setTimeout> }
@@ -69,7 +69,7 @@ export class FolderSaver {
    */
   known(path: string, text: string, disk: string | undefined) {
     this.onDisk.set(path, text);
-    this.versions.set(path, textVersion(disk));
+    this.texts.set(path, disk);
     this.stale.delete(path);
   }
 
@@ -145,7 +145,7 @@ export class FolderSaver {
     this.inFlight.delete(path);
     this.stale.add(path);
     this.onDisk.delete(path);
-    this.versions.delete(path);
+    this.texts.delete(path);
     if (this.failure?.path === path) {
       this.failure = undefined;
     }
@@ -163,9 +163,16 @@ export class FolderSaver {
     await this.files.remove(path, version);
   }
 
-  /** The version of the file's text as the page knows it, or of no file. */
+  /**
+   * The file's own text as the page last read or saved it. Undefined when
+   * there is no file, or when it changed outside since.
+   */
+  knownText(path: string) {
+    return this.texts.get(path);
+  }
+
   private knownVersion(path: string) {
-    return this.versions.get(path) ?? textVersion(undefined);
+    return textVersion(this.knownText(path));
   }
 
   /**
@@ -214,7 +221,7 @@ export class FolderSaver {
         return;
       }
       this.onDisk.set(path, text);
-      this.versions.set(path, textVersion(text));
+      this.texts.set(path, text);
       if (this.failure?.path === path) {
         this.failure = undefined;
       }
