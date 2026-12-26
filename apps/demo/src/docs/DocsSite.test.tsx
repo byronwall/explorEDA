@@ -125,6 +125,16 @@ describe("docs routes", () => {
     expect(first).toHaveAttribute("aria-selected", "true");
   });
 
+  it("returns focus to the menu button when Escape closes the page list", () => {
+    renderAt("/docs/bar");
+    const menu = screen.getByRole("button", { name: "Show every docs page" });
+    menu.focus();
+    fireEvent.click(menu);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Docs pages" })).toBeNull();
+    expect(menu).toHaveFocus();
+  });
+
   it("lists every page in the sidebar, marking the current one", () => {
     renderAt("/docs/bar");
     const nav = within(screen.getByRole("navigation", { name: "Docs pages" }));

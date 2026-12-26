@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { BookOpen, Menu, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -96,7 +97,16 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /** The sidebar as a sheet over the page, for screens without room for it. */
-function NavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+function NavDrawer({
+  open,
+  onClose,
+  onNavigate,
+}: {
+  open: boolean;
+  /** Closed without picking a page. */
+  onClose: () => void;
+  onNavigate: () => void;
+}) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) {
@@ -150,19 +160,19 @@ function NavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
           </ActionTooltip>
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <SidebarNav onNavigate={onClose} />
+          <SidebarNav onNavigate={onNavigate} />
         </div>
         <nav
           aria-label="Site"
           className="flex shrink-0 gap-1 border-t border-border px-3 py-2 sm:hidden"
         >
           <Button asChild variant="ghost" size="sm">
-            <Link to={EXAMPLES_PATH} onClick={onClose}>
+            <Link to={EXAMPLES_PATH} onClick={onNavigate}>
               Examples
             </Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/daily" onClick={onClose}>
+            <Link to="/daily" onClick={onNavigate}>
               Daily
             </Link>
           </Button>
@@ -297,6 +307,16 @@ export function DocsLayout({
   const [navOpen, setNavOpen] = useState(false);
   const [rail, setRail] = useState<HTMLElement | null>(null);
   const main = useRef<HTMLElement>(null);
+  // What opened the page list; closing it without picking a page goes back.
+  const opener = useRef<HTMLElement | null>(null);
+  const openNav = () => {
+    opener.current = document.activeElement as HTMLElement;
+    setNavOpen(true);
+  };
+  const dismissNav = useCallback(() => {
+    setNavOpen(false);
+    opener.current?.focus({ preventScroll: true });
+  }, []);
   const { pathname } = useLocation();
   useEffect(() => setNavOpen(false), [pathname]);
 
@@ -314,8 +334,12 @@ export function DocsLayout({
         >
           Skip to content
         </a>
-        <DocsHeader onOpenNav={() => setNavOpen(true)} />
-        <NavDrawer open={navOpen} onClose={() => setNavOpen(false)} />
+        <DocsHeader onOpenNav={openNav} />
+        <NavDrawer
+          open={navOpen}
+          onClose={dismissNav}
+          onNavigate={() => setNavOpen(false)}
+        />
         <div
           className={cn(
             "mx-auto max-w-[92rem] px-4 lg:grid lg:gap-10 lg:px-6",
