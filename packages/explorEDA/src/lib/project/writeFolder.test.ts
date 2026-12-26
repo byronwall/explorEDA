@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
+import type { SavedChartSettings } from "@/types/SavedDataTypes";
 import type { AnalysisTextView } from "./analysisText";
 import { memoryProjectFiles, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
@@ -343,6 +344,86 @@ view Second {
       expect(both).toContain(note);
     }
     expect(both).not.toContain("table @all ");
+
+    const saveCharts = (
+      queries: string[],
+      edit: (charts: SavedChartSettings[], view: number) => SavedChartSettings[]
+    ) =>
+      analysisFileText(
+        folder,
+        "mine.eda",
+        result.views.map((view, index) => ({
+          ...view,
+          queryId: queries[index]!,
+          settings: {
+            ...view.settings,
+            charts: edit(view.settings.charts, index),
+          },
+        })),
+        folder.project,
+        result.name
+      );
+    // An edit to the copy, before the file is opened again.
+    const sorted = saveCharts(["orders", "order-lines"], (charts, view) =>
+      view
+        ? charts.map(
+            (chart) => ({ ...chart, sortBy: "orders.amount" }) as never
+          )
+        : charts
+    );
+    expect(sorted).toBe(
+      save([1]).replace(
+        "    pageSize=7\n",
+        "    pageSize=7 sortBy=orders.amount\n"
+      )
+    );
+    // One view has its own copy, and the other drops the table.
+    const dropped = saveCharts(["orders", "order-lines"], (charts, view) =>
+      view ? charts : []
+    );
+    expect(dropped).toContain("every order");
+    expect(dropped).not.toContain("table @all ");
+  });
+
+  it("changes a shared chart's axis field on the view's own line", async () => {
+    const text = [
+      "eda query=item-lines",
+      "# Ask first.",
+      "scatter @dots x=items.quantity y=items.revenue {",
+      '  rule y=35 "Goal"',
+      "}",
+      "view One {",
+      "  layout {",
+      "    4: dots",
+      "  }",
+      "}",
+      "view Two {",
+      "  layout {",
+      "    4: dots",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const folder = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), "mine.eda": text })
+    );
+    const { result } = folder.analyses.find(
+      (item) => item.path === "mine.eda"
+    )!;
+    const [one, two] = result.views;
+    const charts = one!.settings.charts.map(
+      (chart) => ({ ...chart, xField: "product.price" }) as never
+    );
+    const saved = analysisFileText(
+      folder,
+      "mine.eda",
+      [{ ...one!, settings: { ...one!.settings, charts } }, two!],
+      folder.project,
+      result.name
+    );
+    expect(saved).toBe(
+      text.replace("view One {\n", "view One {\n  dots x=product.price\n")
+    );
   });
 
   it("keeps the other views when a view's query changes and changes back", async () => {

@@ -318,6 +318,11 @@ class TextEdit {
     private readonly views: AnalysisTextView[],
     private readonly from: Parts,
     private readonly to: Parts,
+    /**
+     * Charts as an earlier try's text says them under a changed query. That
+     * text already held the edits.
+     */
+    private readonly reread: ReadonlyMap<string, DslChartPart>,
     private readonly plan: Plan,
     /**
      * Charts whose position must be written, as `view id`, since the text
@@ -371,12 +376,7 @@ class TextEdit {
     for (const item of this.shared.values()) {
       const { line } = item.span;
       const users = this.usersOf(line);
-      if (
-        users.length &&
-        users.every(
-          (view) => this.gone[view]!.has(line) || this.copies[view]!.has(line)
-        )
-      ) {
+      if (users.length && this.unused(line)) {
         this.out.drop(item);
       }
     }
@@ -704,9 +704,11 @@ class TextEdit {
 
   /** Shared charts whose fields one view changed while others show them. */
   private copiesIn(index: number) {
+    // A view's own line can give the head's settings, such as x=, but not
+    // its fields.
     const headOf = (parts: Parts, id: string) => {
       const part = parts.parts[index]!.charts.find((item) => item.id === id);
-      return part && named(part.head, undefined);
+      return part && headText(part);
     };
     const taken = new Set(this.shared.keys());
     for (const item of this.ownOf(index)) {
@@ -720,8 +722,11 @@ class TextEdit {
         (chart) => chart.line === line
       )?.id;
       if (id === undefined || this.usersOf(line).length < 2) continue;
-      const [was, now] = [headOf(this.from, id), headOf(this.to, id)];
-      if (was === undefined || now === undefined || was === now) continue;
+      const now = headOf(this.to, id);
+      const was = headOf(this.from, id);
+      if (was === undefined || now === undefined) continue;
+      const said = this.reread.get(`${index} ${id}`);
+      if (was === now && (!said || headText(said) === now)) continue;
       const base = name.replace(/[^\w-]+/g, "-");
       let count = 2;
       while (taken.has(`${base}-${count}`)) count++;
@@ -729,6 +734,13 @@ class TextEdit {
       copies.set(line, `${base}-${count}`);
     }
     return copies;
+  }
+
+  /** Whether every view removed a shared chart or has its own copy. */
+  private unused(line: number) {
+    return this.usersOf(line).every(
+      (view) => this.gone[view]!.has(line) || this.copies[view]!.has(line)
+    );
   }
 
   private viewLine(index: number, name: string) {
@@ -804,6 +816,10 @@ class TextEdit {
         ])
       );
     const [were, are] = [partsOf(this.from), partsOf(this.to)];
+    const saidOf = (id: string) => {
+      const part = this.reread.get(`${index} ${id}`);
+      return part && aliasPart(part, this.aliases);
+    };
     // New charts follow the ones the view has, in their order.
     const last = this.ownOf(index)
       .filter((item) => this.showsChart(index, item))
@@ -826,7 +842,11 @@ class TextEdit {
       // A chart that can't be written now keeps the text it has.
       const [before, after] =
         old && part
-          ? [readPart(old, isAt), readPart(part, isAt)]
+          ? withReread(
+              readPart(old, isAt),
+              readPart(part, isAt),
+              saidOf(id) && readPart(saidOf(id)!, isAt)
+            )
           : [NO_TEXT, NO_TEXT].map((text) => ({ ...text, pairs: new Map() }));
       const was = this.atOf(index, id);
       if (was !== undefined) before!.pairs.set("at", was);
@@ -1083,10 +1103,28 @@ class TextEdit {
             (gone.has(span.line) || !references.has(span.line)))
       )
     ) {
-      // A view that names no shared chart shows them all; an empty layout
-      // keeps them out.
+      // A view that names no shared chart shows them all; a layout with the
+      // view's own charts keeps them out.
       const last = own.at(-1)?.endLine ?? this.headers[index]!.span.line;
-      this.addToView(index, last, ["layout {", "}"]);
+      const { charts, gridSettings } = this.views[index]!.settings;
+      const built = new Set(
+        this.read.viewCharts[index]!.charts.map((chart) => chart.id!)
+      );
+      const cells = charts.flatMap(({ id, layout: place }) => {
+        const name = this.nameAfter(index, id, built);
+        return name === undefined ||
+          this.pinned.has(`${index} ${id}`) ||
+          !built.has(id) ||
+          this.atOf(index, id) !== undefined
+          ? []
+          : [{ name, layout: place }];
+      });
+      const rows = layoutLines(cells, gridSettings.columnCount) ?? [];
+      this.addToView(index, last, [
+        "layout {",
+        ...rows.map((row) => `  ${row}`),
+        "}",
+      ]);
     }
     const place = (reference?: DslDeclaration) =>
       reference?.endLine ??
@@ -1100,12 +1138,9 @@ class TextEdit {
       };
       const reference = references.get(span.line);
       if (copy) {
-        // A shared line that every view copied goes, but not its comments.
-        const last = this.usersOf(span.line).every((view) =>
-          this.copies[view]!.has(span.line)
-        );
+        // A shared line that no view shows now goes, but not its comments.
         const notes = [
-          ...(last ? this.out.comments(item) : []),
+          ...(this.unused(span.line) ? this.out.comments(item) : []),
           ...(reference ? this.out.comments(reference) : []),
         ];
         if (reference) this.out.drop(reference);
@@ -1144,6 +1179,43 @@ function overlaps(a: ChartLayout, b: ChartLayout) {
   return (
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   );
+}
+
+/** A chart's word and fields, without its settings. */
+function headText(part: DslChartPart) {
+  const { word, positional } = readPart(part);
+  return [word, ...positional].join(" ");
+}
+
+/**
+ * A chart's text before and after the edit, where `said` is how an earlier
+ * try's text reads under a changed query. What either reading says
+ * otherwise than `after` is a change.
+ */
+function withReread(before: ChartText, after: ChartText, said?: ChartText) {
+  if (!said) return [before, after];
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a) === JSON.stringify(b);
+  const pairs = new Map(before.pairs);
+  for (const key of new Set([...said.pairs.keys(), ...after.pairs.keys()])) {
+    if (before.pairs.get(key) !== after.pairs.get(key)) continue;
+    const value = said.pairs.get(key);
+    if (value === undefined) pairs.delete(key);
+    else pairs.set(key, value);
+  }
+  return [
+    {
+      ...before,
+      pairs,
+      positional: same(before.positional, after.positional)
+        ? said.positional
+        : before.positional,
+      children: same(before.children, after.children)
+        ? said.children
+        : before.children,
+    },
+    after,
+  ];
 }
 
 function sameText(a: ChartText, b: ChartText) {
@@ -1318,16 +1390,9 @@ export function editAnalysisText(
           text,
           read,
           views,
-          {
-            ...from,
-            parts: from.parts.map((part, index) => ({
-              ...part,
-              charts: part.charts.map(
-                (chart) => reread.get(`${index} ${chart.id}`) ?? chart
-              ),
-            })),
-          },
+          from,
           to,
+          reread,
           plan,
           pinned
         ).print();
@@ -1355,7 +1420,23 @@ export function editAnalysisText(
         // A chart the first read skipped can build once a query changes.
         const charts = view.settings.charts.flatMap((chart) => {
           const id = ids.get(chart.id);
-          return id === undefined ? [] : [{ ...chart, id }];
+          if (id === undefined) return [];
+          const { annotations } = chart;
+          // An annotation's generated ID starts with its chart's.
+          const own = `${chart.id}-`;
+          return [
+            {
+              ...chart,
+              id,
+              ...(annotations && {
+                annotations: annotations.map((item) =>
+                  item.id.startsWith(own)
+                    ? { ...item, id: `${id}-${item.id.slice(own.length)}` }
+                    : item
+                ),
+              }),
+            },
+          ];
         });
         return { ...view, settings: { ...view.settings, charts } };
       });
