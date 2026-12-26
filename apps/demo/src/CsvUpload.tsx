@@ -97,45 +97,38 @@ export function CsvUpload({
   return (
     <>
       <div
-        {...getRootProps({
-          role: "button",
-          tabIndex: 0,
-          "aria-label": `Import ${tableFormatList()} data`,
-        })}
+        {...getRootProps({ role: "button", tabIndex: 0 })}
         data-file-dropzone=""
         className="cursor-pointer rounded-lg border-2 border-dashed border-input p-5 text-center outline-none transition-colors hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <input
-          {...getInputProps({
-            "aria-label": `Choose a ${tableFormatList()} file`,
-          })}
-        />
         <Upload className="h-5 w-5 mx-auto mb-2 text-muted-foreground" />
         {isDragActive ? (
           <p>Drop the file here…</p>
         ) : (
           <p>Drop a {tableFormatList()} file here, or click to choose one</p>
         )}
-        {error && (
-          <div role="alert" className="mt-3 text-sm text-destructive">
-            <p>{error}</p>
-            {failedFile && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void onDrop([failedFile]);
-                }}
-              >
-                Try again
-              </Button>
-            )}
-          </div>
-        )}
       </div>
+      <input
+        {...getInputProps({
+          "aria-label": `Choose a ${tableFormatList()} file`,
+        })}
+      />
+      {error && (
+        <div role="alert" className="mt-3 text-center text-sm text-destructive">
+          <p>{error}</p>
+          {failedFile && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={() => void onDrop([failedFile])}
+            >
+              Try again
+            </Button>
+          )}
+        </div>
+      )}
       {sheets.prompt && <div className="mt-3">{sheets.prompt}</div>}
     </>
   );
