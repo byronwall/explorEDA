@@ -2,7 +2,11 @@
  * Which database sources an analysis needs, and which of them haven't been
  * read yet, so the app can ask for a read instead of drawing empty charts.
  */
-import type { AnalysisProject, ProjectFolder } from "exploreda";
+import type {
+  AnalysisProject,
+  NotebookReadResult,
+  ProjectFolder,
+} from "exploreda";
 
 /** Every source a query reads: its own, and those its lookups reach. */
 export function querySources(project: AnalysisProject, queryId: string) {
@@ -43,15 +47,23 @@ export function waitingFor(
 
 /**
  * Problems worth showing: those caused only by data that hasn't been read
- * yet are left out, since the sources list already says so.
+ * yet are left out, since the sources list already says so. A notebook's
+ * problems are those of `notebooks`, its text as edited in the page.
  */
 export function visibleProblems(
   folder: ProjectFolder,
-  project: AnalysisProject
+  project: AnalysisProject,
+  notebooks: ReadonlyMap<string, Pick<NotebookReadResult, "diagnostics">>
 ) {
+  const problems = [
+    ...folder.problems.filter((problem) => !notebooks.has(problem.path)),
+    ...[...notebooks].flatMap(([path, { diagnostics }]) =>
+      diagnostics.map((problem) => ({ ...problem, path }))
+    ),
+  ];
   const unread = new Set(unreadSources(folder));
   if (!unread.size) {
-    return folder.problems;
+    return problems;
   }
   const waiting = new Set(
     folder.analyses
@@ -62,7 +74,7 @@ export function visibleProblems(
       )
       .map((analysis) => analysis.path)
   );
-  return folder.problems.filter(
+  return problems.filter(
     (problem) =>
       !waiting.has(problem.path) &&
       !(problem.subject && unread.has(problem.subject))

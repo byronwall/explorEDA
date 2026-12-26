@@ -35,6 +35,30 @@ describe("httpProjectFiles", () => {
   });
 });
 
+describe("watch", () => {
+  it("tells of a gap once the stream is back, and not on the first open", () => {
+    const streams: EventTarget[] = [];
+    vi.stubGlobal(
+      "EventSource",
+      class extends EventTarget {
+        constructor() {
+          super();
+          streams.push(this);
+        }
+        close() {}
+      }
+    );
+    const onGap = vi.fn();
+    httpProjectFiles("key").watch!(() => {}, onGap);
+    streams[0]!.dispatchEvent(new Event("open"));
+    streams[0]!.dispatchEvent(new Event("error"));
+    streams[0]!.dispatchEvent(new Event("error"));
+    expect(onGap).not.toHaveBeenCalled();
+    streams[0]!.dispatchEvent(new Event("open"));
+    expect(onGap).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("teamProjectFiles", () => {
   it("reads under the project's path and names this page on a save", async () => {
     const fetch = vi.fn(async () => new Response("{}"));

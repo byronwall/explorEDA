@@ -349,6 +349,7 @@ export function ProjectWorkspace({
   // is written only when an edit changes that text.
   useEffect(() => {
     const initial = { project: folder.project, views: folderViews(folder) };
+    saver.startOver();
     for (const analysis of folder.analyses) {
       saver.known(
         analysis.path,
@@ -761,7 +762,7 @@ export function ProjectWorkspace({
         addingDatabase={addingDatabase}
         onAddingDatabase={setAddingDatabase}
         initialConnection={initialPanel?.addDatabase || undefined}
-        problems={visibleProblems(folder, project)}
+        problems={visibleProblems(folder, project, notebooks)}
         suggestedLinks={proposals.length}
         usedBy={usedBy}
         onOpenSchema={

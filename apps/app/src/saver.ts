@@ -20,7 +20,8 @@ export type SaveState =
  *
  * Writes run one at a time, in the order files were queued, so a project
  * file queued before an analysis that reads it is on disk first. A write
- * that fails keeps its text, and the next flush tries it again.
+ * that fails keeps its text, and the next flush tries it again. An undo back
+ * to what the file holds leaves nothing to save, so it ends the failure too.
  *
  * Another program's edit to a file wins over the page's. Each write names
  * the text the page last knew the file to hold, and the file adapter
@@ -53,7 +54,14 @@ export class FolderSaver {
   private reads = 0;
   private chain: Promise<void> = Promise.resolve();
   private writing = 0;
-  private failure?: { path: string; message: string };
+  /**
+   * Files whose last write failed, with the text it sent. A lost connection
+   * fails a write that may still have reached the file.
+   */
+  private readonly failures = new Map<
+    string,
+    { text: string; message: string }
+  >();
 
   constructor(
     private readonly files: ProjectFiles,
@@ -61,6 +69,16 @@ export class FolderSaver {
     private readonly delay = 1000,
     private readonly readOnly = false
   ) {}
+
+  /**
+   * Forgets the files known so far, as the page starts over from a new
+   * read. `known` then names the files it shows, so one that the page
+   * renamed or removed isn't taken for an outside change.
+   */
+  startOver() {
+    this.onDisk.clear();
+    this.texts.clear();
+  }
 
   /**
    * Records what a file holds: `text` in the form a save would write it,
@@ -117,7 +135,8 @@ export class FolderSaver {
     const latest = this.inFlight.has(path)
       ? this.inFlight.get(path)!.text
       : this.onDisk.get(path);
-    if (latest === text) {
+    // After a failed write, the write itself finds out what the file holds.
+    if (latest === text && !this.failures.has(path)) {
       this.settle();
       return;
     }
@@ -146,9 +165,7 @@ export class FolderSaver {
     this.stale.add(path);
     this.onDisk.delete(path);
     this.texts.delete(path);
-    if (this.failure?.path === path) {
-      this.failure = undefined;
-    }
+    this.failures.delete(path);
     this.settle();
   }
 
@@ -184,10 +201,8 @@ export class FolderSaver {
     do {
       this.start([...this.pending.keys()]);
       await this.chain;
-      if (this.failure) {
-        throw new SaveFailed(
-          `Couldn't save ${this.failure.path}: ${this.failure.message}`
-        );
+      for (const [path, { message }] of this.failures) {
+        throw new SaveFailed(`Couldn't save ${path}: ${message}`);
       }
     } while (this.pending.size || this.writing);
   }
@@ -212,19 +227,38 @@ export class FolderSaver {
     const latest = () => this.inFlight.get(path)?.id === id;
     // Cancelled since it was queued: the file belongs to whoever changed it.
     const dropped = () => id <= (this.dropped.get(path) ?? 0);
+    // What the file may hold beside the text the page knows.
+    let sent = this.failures.get(path)?.text;
     try {
       if (dropped()) {
         return;
       }
+      if (this.failures.has(path)) {
+        const now = await this.readText(path);
+        if (dropped()) {
+          return;
+        }
+        if (now !== undefined && now === sent) {
+          // The failed write did reach the file.
+          this.onDisk.set(path, now);
+          this.texts.set(path, now);
+        }
+        if (
+          text === this.onDisk.get(path) &&
+          textVersion(now) === this.knownVersion(path)
+        ) {
+          this.failures.delete(path);
+          return;
+        }
+      }
+      sent = text;
       await this.files.write(path, text, this.knownVersion(path));
       if (dropped()) {
         return;
       }
       this.onDisk.set(path, text);
       this.texts.set(path, text);
-      if (this.failure?.path === path) {
-        this.failure = undefined;
-      }
+      this.failures.delete(path);
     } catch (error) {
       if (dropped()) {
         return;
@@ -235,7 +269,7 @@ export class FolderSaver {
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
-      this.failure = { path, message };
+      this.failures.set(path, { text: sent ?? text, message });
       // A newer edit to the file replaces this text; otherwise keep it.
       if (!this.pending.has(path) && latest()) {
         this.pending.set(path, { text });
@@ -247,9 +281,56 @@ export class FolderSaver {
     }
   }
 
+  /** A file's own text now, or undefined when there is no file. */
+  private async readText(path: string) {
+    try {
+      return await this.files.read(path);
+    } catch (error) {
+      if ((error as Partial<ProjectFileError>).code === "missing") {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The files whose text is no longer what the page last read or saved, as
+   * after a time without word of outside changes. It takes its turn with the
+   * writes, so the page's own save is never one. A file that can't be read
+   * now is left out.
+   */
+  changedOutside(): Promise<string[]> {
+    const check = this.chain.then(async () => {
+      const changed: string[] = [];
+      await Promise.all(
+        [...this.texts].map(async ([path, known]) => {
+          try {
+            const now = await this.readText(path);
+            const failed = this.failures.get(path);
+            // A save whose answer was lost is the page's own.
+            if (failed && now === failed.text) return;
+            if (textVersion(now) !== textVersion(known)) changed.push(path);
+          } catch {
+            // The next write or reload says why.
+          }
+        })
+      );
+      return changed;
+    });
+    this.chain = check.then(() => {});
+    return check;
+  }
+
+  /** Whether the page saves this file, and knows its text as it is now. */
+  knows(path: string) {
+    return this.texts.has(path);
+  }
+
   private settle() {
-    if (this.failure) {
-      this.onState({ status: "failed", ...this.failure });
+    const [failure] = this.failures;
+    if (failure) {
+      const [path, { message }] = failure;
+      this.onState({ status: "failed", path, message });
     } else if (!this.pending.size && !this.writing) {
       this.onState({ status: "saved" });
     }

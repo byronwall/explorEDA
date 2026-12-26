@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { highlightDsl } from "@/lib/dsl";
+import { onReportOpenEdits } from "@/lib/openEdits";
 
 /** How long typing pauses before the notebook takes the new text. */
 const SETTLE_MS = 300;
@@ -97,16 +98,21 @@ export function NotebookSourceEditor({
     }
   }, [value]);
 
-  // A draft still waiting is handed on when the editor closes.
-  useEffect(
-    () => () => {
-      if (pending.current !== undefined) {
-        clearTimeout(pending.current);
-        latest.current.onChange(latest.current.draft);
-      }
-    },
-    []
-  );
+  // A draft still waiting is handed on when the host asks for open edits,
+  // and when the editor closes.
+  useEffect(() => {
+    const handOn = () => {
+      if (pending.current === undefined) return;
+      clearTimeout(pending.current);
+      pending.current = undefined;
+      latest.current.onChange(latest.current.draft);
+    };
+    const stop = onReportOpenEdits(handOn);
+    return () => {
+      stop();
+      handOn();
+    };
+  }, []);
 
   const change = (next: string) => {
     setDraft(next);

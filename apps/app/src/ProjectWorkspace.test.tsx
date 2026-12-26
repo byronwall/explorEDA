@@ -40,11 +40,13 @@ function openApp(
   /** Waited on before each listing of the folder, to hold a reload. */
   beforeList?: () => Promise<void> | undefined,
   /** Waited on after a file is read, to hold its text back. */
-  afterRead?: (path: string) => Promise<void> | undefined
+  afterRead?: (path: string) => Promise<void> | undefined,
+  { refuse, watch }: { refuse?: () => boolean; watch?: AppFiles["watch"] } = {}
 ) {
-  const memory = memoryProjectFiles(initial);
+  const memory = memoryProjectFiles(initial, { refuse });
   const files: AppFiles = {
     ...memory,
+    ...(watch ? { watch } : {}),
     list: async () => {
       await beforeList?.();
       return memory.list();
@@ -156,6 +158,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   held = undefined;
 });
 
@@ -254,6 +257,181 @@ row customer.region title="By region" at=0,10,12,5
     await screen.findByText(/changed on disk/);
     await screen.findByText("Orders by area");
     expect(memory.snapshot()["orders.eda"]).toContain("Orders by area");
+  });
+
+  it("saves an axis limit still being typed when another file's change is read", async () => {
+    const memory = openApp(shopFiles());
+    await screen.findByText("Order size");
+    const band = await waitFor(() => {
+      const found = [...document.querySelectorAll("[data-chart-id]")]
+        .find((chart) => chart.textContent?.includes("Order size"))
+        ?.querySelector('[data-axis-edit="x"]');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    fireEvent.doubleClick(band);
+    fireEvent.change(await screen.findByLabelText("X minimum"), {
+      target: { value: "50" },
+    });
+    memory.editOutside(
+      "products.eda",
+      `${memory.snapshot()["products.eda"]}# a note\n`
+    );
+    await screen.findByText(/changed on disk/);
+    expect(memory.snapshot()["orders.eda"]).toMatch(/Order size.*50/s);
+  });
+
+  it("keeps a notebook's open edits when another file's change is read", async () => {
+    // A notebook draws its charts once it has a width, which jsdom lacks.
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(900);
+    const memory = openApp({
+      ...shopFiles(),
+      "notes.eda.md":
+        "# Notes\n\n```eda query=order-lines\nhist @size orders.amount title=Size\n```\n",
+    });
+    fireEvent.click(await button(/^notes/i));
+    const domain = () =>
+      document
+        .querySelector('[data-axis-edit="x"]')
+        ?.getAttribute("data-domain");
+    await waitFor(() => expect(domain()).toBeTruthy());
+    fireEvent.doubleClick(document.querySelector('[data-axis-edit="x"]')!);
+    fireEvent.change(await screen.findByLabelText("X minimum"), {
+      target: { value: "50" },
+    });
+    // The person looks at the chart for a while, with the editor open.
+    const now = performance.now.bind(performance);
+    const later = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => now() + 60_000);
+    const change = () =>
+      memory.editOutside(
+        "products.eda",
+        `${memory.snapshot()["products.eda"]}# a note\n`
+      );
+    change();
+    await screen.findByText(/changed on disk/);
+    await waitFor(() => expect(domain()).toMatch(/^50,/));
+    later.mockRestore();
+    expect(memory.snapshot()["notes.eda.md"]).toContain("x.min=50");
+
+    // Text typed less than a moment ago, which the editor still holds.
+    fireEvent.click(await button("Edit text"));
+    const text = await waitFor(() => {
+      const found = document.querySelector("textarea");
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    fireEvent.change(text, { target: { value: "# Typed" } });
+    change();
+    await screen.findByRole("heading", { name: "Typed" });
+    expect(memory.snapshot()["notes.eda.md"]).toContain("# Typed");
+  });
+
+  it("says that a file changed while an edit can't save, and reloads once it can", async () => {
+    let refuse = true;
+    const memory = openApp(shopFiles(), undefined, undefined, {
+      refuse: () => refuse,
+    });
+    await waitFor(() => expect(chartCount()).toBe(7));
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await screen.findByText(/Couldn't save/, undefined, { timeout: 3000 });
+    memory.editOutside(
+      "products.eda",
+      `${memory.snapshot()["products.eda"]}# a note\n`
+    );
+    await screen.findByText(
+      /^products.eda changed on disk\. The project reloads once/
+    );
+    expect(chartCount()).toBe(8);
+    // An action that can't run now says so, and still names the file.
+    fireEvent.click(await button("New analysis"));
+    fireEvent.change(await screen.findByPlaceholderText("Revenue by region"), {
+      target: { value: "Fresh" },
+    });
+    fireEvent.click(await button("Create"));
+    await screen.findByText(
+      /the folder wasn't read again\. products.eda changed on disk\./
+    );
+
+    refuse = false;
+    fireEvent.click(await button("Duplicate Orders by channel"));
+    await screen.findByText(
+      "products.eda changed on disk, so the project reloaded.",
+      undefined,
+      { timeout: 3000 }
+    );
+    await waitFor(() => expect(chartCount()).toBe(9));
+  });
+
+  it("finds what changed while no change was reported", async () => {
+    let gap = () => {};
+    const memory = openApp(shopFiles(), undefined, undefined, {
+      watch: (_onChange, onGap) => {
+        gap = onGap!;
+        return () => {};
+      },
+    });
+    await waitFor(() => expect(chartCount()).toBe(7));
+    // The page's own rename and save are no outside change, so its Undo
+    // steps stay.
+    const menu = await button("More for Orders");
+    fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    const name = await screen.findByLabelText("New name for Orders");
+    fireEvent.change(name, { target: { value: "Receipts" } });
+    fireEvent.submit(name.closest("form")!);
+    await screen.findByText(/^Renamed orders.eda/);
+    const renamed = memory.snapshot()["receipts.eda"];
+    fireEvent.click(await button("Duplicate Orders by region"));
+    await waitFor(
+      () => expect(memory.snapshot()["receipts.eda"]).not.toBe(renamed),
+      { timeout: 3000 }
+    );
+    gap();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/changed on disk/)).toBeNull();
+    expect((await button("Undo")).disabled).toBe(false);
+
+    memory.editOutside(
+      "data/orders.csv",
+      shopFiles()["data/orders.csv"]!.split("\n").slice(0, 5).join("\n")
+    );
+    memory.editOutside("notes.eda.md", "# Notes\n");
+    gap();
+    await screen.findByText(
+      "data/orders.csv and 1 other file changed on disk, so the project reloaded."
+    );
+    expect(chartCount()).toBe(8);
+  });
+
+  it("checks a gap in the reports after the page has opened", async () => {
+    let gap = () => {};
+    let open: (() => void) | undefined;
+    const memory = openApp(
+      shopFiles(),
+      undefined,
+      // The first read of this file holds its text back.
+      (path) =>
+        path === "orders.eda" && !open
+          ? new Promise<void>((resolve) => (open = resolve))
+          : undefined,
+      {
+        watch: (_onChange, onGap) => {
+          gap = onGap!;
+          return () => {};
+        },
+      }
+    );
+    await waitFor(() => expect(open).toBeTruthy());
+    memory.editOutside(
+      "orders.eda",
+      shopFiles()["orders.eda"]!.replace("Orders by region", "Outside")
+    );
+    gap();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    open!();
+    await screen.findByText("Outside");
   });
 
   it("reads the folder again after a read that failed, and says so when it can't", async () => {
