@@ -1,6 +1,6 @@
 /* eslint-disable no-console -- a command-line tool prints its results */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import {
   compileViews,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/dsl";
 import type { GeometryAsset } from "@/lib/geometryAssets";
 import type { datum } from "@/types/ChartTypes";
+import { textVersion } from "@/lib/project/files";
 import { parseCsv } from "@/lib/project/tables";
 import {
   readProjectFolder,
@@ -316,7 +317,11 @@ function main(args: string[]): number | Promise<number> {
       ? formatNotebook(text)
       : formatDsl(text);
     if (rest.includes("--write")) {
-      writeFileSync(file, formatted);
+      // Not over a save made since the read. A link keeps its file.
+      const target = realpathSync(file);
+      return nodeProjectFiles(dirname(target))
+        .write(basename(target), formatted, textVersion(text))
+        .then(() => 0);
     } else {
       process.stdout.write(formatted);
     }

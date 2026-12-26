@@ -221,6 +221,37 @@ describe("MCP tools", () => {
     expect(files.snapshot()["sales/orders.eda"]).toBeUndefined();
   });
 
+  it("keeps an edit another program saves during a rename or a delete", async () => {
+    const files = shop();
+    const { text, version } = await readEda(files, { path: "orders.eda" });
+    const edited = `${text}# saved meanwhile\n`;
+    /** The files, with `path` saved by another program just before it goes. */
+    const racing = (path: string): typeof files => ({
+      ...files,
+      remove: async (item, ...rest) => {
+        if (files.snapshot()[path] === text) files.editOutside(path, edited);
+        return files.remove(item, ...rest);
+      },
+    });
+    const renamed = await renameEda(racing("orders.eda"), {
+      from: "orders.eda",
+      to: "moved.eda",
+      version,
+    });
+    expect(files.snapshot()["orders.eda"]).toBeUndefined();
+    expect(files.snapshot()["moved.eda"]).toBe(edited);
+    // The agent hasn't read that edit, so its next write must not pass.
+    await expect(
+      writeEda(files, { path: "moved.eda", text, version: renamed.version })
+    ).rejects.toThrow(/changed since you read it/);
+
+    files.editOutside("gone.eda", text);
+    await expect(
+      deleteEda(racing("gone.eda"), { path: "gone.eda", version })
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(files.snapshot()["gone.eda"]).toBe(edited);
+  });
+
   it("describes each view's rows and charts", async () => {
     const { analyses } = await describeFiles(shop(), { path: "orders.eda" });
     expect(analyses[0]!.views[0]).toMatchObject({

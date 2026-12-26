@@ -100,6 +100,21 @@ export function directoryProjectFiles(
     }
   };
 
+  /** The file's text now, or undefined when there is none. */
+  const currentText = async (path: string) => {
+    try {
+      return await (await (await fileHandle(path)).getFile()).text();
+    } catch (error) {
+      if (
+        isMissing(error) ||
+        (error instanceof ProjectFileError && error.code === "missing")
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  };
+
   const list = async () => {
     const found: Array<{ path: string; handle: FileHandleLike }> = [];
     const walk = async (folder: DirectoryHandleLike, prefix: string) => {
@@ -134,20 +149,7 @@ export function directoryProjectFiles(
     async write(path, text, ifVersion) {
       const names = parts(path, true);
       await inTurn(async () => {
-        if (ifVersion !== undefined) {
-          const current = await fileHandle(path)
-            .then(async (handle) => (await handle.getFile()).text())
-            .catch((error: unknown) => {
-              if (
-                error instanceof ProjectFileError &&
-                error.code === "missing"
-              ) {
-                return undefined;
-              }
-              throw error;
-            });
-          checkVersion(path, current, text, ifVersion);
-        }
+        checkVersion(path, await currentText(path), text, ifVersion);
         const folder = await folderOf(names.slice(0, -1), true);
         const handle = await folder.getFileHandle(names.at(-1)!, {
           create: true,
@@ -159,17 +161,20 @@ export function directoryProjectFiles(
         seen.set(names.join("/"), (await handle.getFile()).lastModified);
       });
     },
-    async remove(path) {
+    async remove(path, ifVersion) {
       const names = parts(path, true);
-      try {
-        const folder = await folderOf(names.slice(0, -1), false);
-        await folder.removeEntry(names.at(-1)!);
-      } catch (error) {
-        if (!isMissing(error)) {
-          throw error;
+      await inTurn(async () => {
+        checkVersion(path, await currentText(path), undefined, ifVersion);
+        try {
+          const folder = await folderOf(names.slice(0, -1), false);
+          await folder.removeEntry(names.at(-1)!);
+        } catch (error) {
+          if (!isMissing(error)) {
+            throw error;
+          }
         }
-      }
-      seen.delete(names.join("/"));
+        seen.delete(names.join("/"));
+      });
     },
     watch(onChange) {
       let stopped = false;

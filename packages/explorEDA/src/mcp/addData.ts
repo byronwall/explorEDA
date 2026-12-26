@@ -350,7 +350,7 @@ export async function addData(
       );
     };
     if (!adopt && !(await isUsed().catch(() => true))) {
-      await files.remove(path).catch(() => undefined);
+      await files.remove(path, textVersion(text)).catch(() => undefined);
     }
     throw error;
   }

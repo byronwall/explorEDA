@@ -3,6 +3,10 @@
  * between parts. The server reads them from disk, the demo through the
  * browser's folder access, and tests from memory. An absolute path names a
  * file outside the project, which can be read but never written.
+ *
+ * No write or removal is blind: each names the version of the text its
+ * caller read (see `textVersion`), so it never destroys text the caller
+ * hasn't seen. `checkVersion` holds the rule for every adapter.
  */
 export interface ProjectFiles {
   /** Every file in the folder, skipping `.git` and `node_modules`. */
@@ -10,13 +14,14 @@ export interface ProjectFiles {
   /** Throws a `ProjectFileError` with code `missing` when there is none. */
   read(path: string): Promise<string>;
   /**
-   * With `ifVersion`, the write happens only while the file still holds the
-   * text that version names (see `textVersion`), or already holds `text`.
-   * Otherwise another program changed the file, and the write throws a
-   * `ProjectFileError` with code `conflict` and leaves the file alone.
+   * Writes only while the file still holds the text `ifVersion` names, or
+   * already holds `text`. Otherwise another program changed the file, and
+   * the write throws a `ProjectFileError` with code `conflict` and leaves
+   * the file alone. `textVersion(undefined)` only makes a new file.
    */
-  write(path: string, text: string, ifVersion?: string): Promise<void>;
-  remove(path: string): Promise<void>;
+  write(path: string, text: string, ifVersion: string): Promise<void>;
+  /** As `write`: only while the file holds that text, or is already gone. */
+  remove(path: string, ifVersion: string): Promise<void>;
   /** Calls back with the paths that changed outside this adapter's writes. */
   watch?(onChange: (paths: string[]) => void): () => void;
 }
@@ -68,26 +73,55 @@ export function textVersion(text: string | undefined): string {
   return `${text.length}.${(high >>> 0).toString(36)}.${(low >>> 0).toString(36)}`;
 }
 
+/** Another program changed the file; `text` is undefined for a removal. */
+export function conflictError(path: string, text: string | undefined) {
+  return new ProjectFileError(
+    "conflict",
+    path,
+    `${path} changed on disk, so it wasn't ${text === undefined ? "removed" : "saved over"}.`
+  );
+}
+
 /**
  * Throws a `conflict` when `current`, the text a file holds now, is neither
- * the text `ifVersion` names nor the text about to be written.
+ * the text `ifVersion` names nor `text`, which the file is about to hold:
+ * undefined when it is about to be removed.
  */
 export function checkVersion(
   path: string,
   current: string | undefined,
-  text: string,
-  ifVersion: string | undefined
+  text: string | undefined,
+  ifVersion: string
 ) {
-  if (ifVersion === undefined) {
-    return;
-  }
   const version = textVersion(current);
   if (version !== ifVersion && version !== textVersion(text)) {
-    throw new ProjectFileError(
-      "conflict",
-      path,
-      `${path} changed on disk, so it wasn't saved over.`
-    );
+    throw conflictError(path, text);
+  }
+}
+
+/**
+ * Ends a move: `to` was made from `text`, the text `from` held, and `from`
+ * goes only while it still holds that. When another program saved `from`
+ * since, `to` gets that save first. `moved` is what `to` holds for a text.
+ */
+export async function removeMoved(
+  files: ProjectFiles,
+  from: string,
+  to: string,
+  text: string,
+  moved: (text: string) => string = (same) => same
+) {
+  for (let copied = text; ; ) {
+    try {
+      await files.remove(from, textVersion(copied));
+      return;
+    } catch (error) {
+      // By code, not class: an adapter can be in another bundle.
+      if ((error as Partial<ProjectFileError>).code !== "conflict") throw error;
+    }
+    const now = await files.read(from);
+    await files.write(to, moved(now), textVersion(moved(copied)));
+    copied = now;
   }
 }
 
@@ -201,8 +235,10 @@ export function memoryProjectFiles(
       checkVersion(path, files.get(key), text, ifVersion);
       files.set(key, text);
     },
-    async remove(path) {
-      files.delete(writable(path));
+    async remove(path, ifVersion) {
+      const key = writable(path);
+      checkVersion(path, files.get(key), undefined, ifVersion);
+      files.delete(key);
     },
     watch(onChange) {
       watchers.add(onChange);

@@ -154,7 +154,7 @@ describe("folder opened in the browser", () => {
     const seen: string[][] = [];
     const stop = files.watch!((paths) => seen.push(paths));
     await vi.advanceTimersByTimeAsync(10);
-    await files.write("mine.eda", "row b\n");
+    await files.write("mine.eda", "row b\n", textVersion(undefined));
     root.touch("orders.eda", "row c\n");
     await vi.advanceTimersByTimeAsync(150);
     stop();

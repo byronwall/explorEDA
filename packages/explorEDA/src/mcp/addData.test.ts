@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { memoryProjectFiles } from "@/lib/project/files";
+import { memoryProjectFiles, textVersion } from "@/lib/project/files";
 import { addData } from "./addData";
 import { project, readEda, writeEda } from "./tools";
 
@@ -110,8 +110,12 @@ describe("add_data", () => {
       const files = memoryProjectFiles({ "exploreda.eda": text });
       const move = async (path: string) => {
         if (path !== "exploreda.eda" || !files.snapshot()[path]) return;
-        await files.remove(path);
-        await files.write(".exploreda/project.eda", text);
+        await files.remove(path, textVersion(text));
+        await files.write(
+          ".exploreda/project.eda",
+          text,
+          textVersion(undefined)
+        );
       };
       const moving: typeof files = {
         ...files,
@@ -141,9 +145,10 @@ describe("add_data", () => {
           raced = true;
           await files.write(
             ".exploreda/project.eda",
-            "project @shop\n\nsource @first path=new.csv\n"
+            "project @shop\n\nsource @first path=new.csv\n",
+            textVersion(undefined)
           );
-          await files.remove("exploreda.eda");
+          await files.remove("exploreda.eda", textVersion("project @shop\n"));
         }
         return files.write(path, next, version);
       },
@@ -164,10 +169,15 @@ describe("add_data", () => {
           return files.write(path, next, version);
         }
         raced = true;
-        await files.write(path, "project @shop\n");
+        const other = "project @shop\n";
+        await files.write(path, other, textVersion(undefined));
         await files.write(path, next, version).finally(async () => {
-          await files.remove(path);
-          await files.write(".exploreda/project.eda", "project @shop\n");
+          await files.remove(path, textVersion(other));
+          await files.write(
+            ".exploreda/project.eda",
+            other,
+            textVersion(undefined)
+          );
         });
       },
     };

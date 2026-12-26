@@ -11,6 +11,7 @@ export {
   memoryProjectFiles,
   normalizeProjectPath,
   ProjectFileError,
+  removeMoved,
   textVersion,
   SKIPPED_FOLDERS,
   type MemoryProjectFiles,

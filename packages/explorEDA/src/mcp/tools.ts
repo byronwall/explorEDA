@@ -24,6 +24,7 @@ import {
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
+  removeMoved,
   textVersion,
   type ProjectFiles,
 } from "@/lib/project/files";
@@ -346,7 +347,9 @@ export async function renameEda(
     );
   }
   await files.write(to, text, textVersion(undefined));
-  await files.remove(from);
+  await removeMoved(files, from, to, text);
+  // The version of what the agent read: when another program's save came
+  // along, the agent's next write must read that first.
   return { renamed: from, to, version: versionOf(text) };
 }
 
@@ -367,7 +370,7 @@ export async function deleteEda(
     throw new ToolError(`${path} doesn't exist.`);
   }
   guard(path, text, input.version, "delete");
-  await files.remove(path);
+  await files.remove(path, textVersion(text));
   return { deleted: path };
 }
 
@@ -935,7 +938,8 @@ export async function submitFeedback(
       "",
       input.proposedFix.trim(),
       "",
-    ].join("\n")
+    ].join("\n"),
+    textVersion(undefined)
   );
   return { saved: path };
 }
