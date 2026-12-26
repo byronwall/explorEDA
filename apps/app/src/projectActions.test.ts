@@ -252,6 +252,39 @@ describe("project actions", () => {
     }
   });
 
+  it("never writes over a query file that holds other text", async () => {
+    const seed = {
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    };
+    const files = memoryProjectFiles(seed);
+    const folder = await readProjectFolder(files);
+    // An editor saves the file after the page read the folder.
+    files.editOutside("queries/plays.sql", "SELECT theirs\n");
+    await addDatabaseSources(files, folder, {
+      sources: [
+        {
+          sourceId: "plays",
+          database: {
+            connection: "app",
+            sql: "SELECT mine",
+            sqlFile: "queries/plays.sql",
+          },
+        },
+      ],
+      main: "plays",
+      projectName: "shop",
+      layout: "visible",
+    });
+    expect(files.snapshot()["queries/plays.sql"]).toBe("SELECT theirs\n");
+    // The source reads the query it was added with, not the other text.
+    const next = await readProjectFolder(files);
+    expect(next.databases.plays).toMatchObject({
+      sql: "SELECT mine\n",
+      sqlFile: "queries/plays-2.sql",
+    });
+  });
+
   it("removes an unread database source and its untouched analysis", async () => {
     const project =
       "project @shop\n\nconnection @app driver=sqlite path=app.db\n";
