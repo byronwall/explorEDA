@@ -734,7 +734,9 @@ export function compileDocument(
           );
         } else if (
           actual !== expected &&
-          (conversion || !isUntypedField(native, rows, options.fields))
+          (conversion ||
+            rows.length > 0 ||
+            !isUntypedField(native, rows, options.fields))
         ) {
           report(
             "warning",

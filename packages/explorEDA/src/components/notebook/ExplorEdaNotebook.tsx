@@ -279,6 +279,10 @@ export function useNotebookResult(
   }, [text, data, fields, name, lastValid, groups, group]);
 }
 
+/** The names a provider knows while its data has no rows. */
+const useFieldNames = (fields?: readonly DslField[]) =>
+  useMemo(() => fields?.map((field) => field.name), [fields]);
+
 /** Which blocks a compile covers: those of `group`, out of `groups`. */
 export interface NotebookScope {
   groups: readonly string[];
@@ -509,7 +513,12 @@ function QueryScope({
     onTextChange,
   });
   return (
-    <DataLayerProvider data={rows} localSelections {...edits.provider}>
+    <DataLayerProvider
+      data={rows}
+      fieldNames={useFieldNames(fields)}
+      localSelections
+      {...edits.provider}
+    >
       <QueryScopeBridge
         group={group}
         result={result}
@@ -658,6 +667,7 @@ export function ExplorEdaNotebook({
   return (
     <DataLayerProvider
       data={data}
+      fieldNames={useFieldNames(fields)}
       fieldTypes={fieldTypes}
       localSelections
       {...edits.provider}
