@@ -463,8 +463,16 @@ export function PivotTable({
   return (
     <div
       className="w-full min-h-0 overflow-auto"
-      style={{ height }}
-      tabIndex={0}
+      style={{
+        height,
+        // A cell the arrow keys reach scrolls out from under the sticky
+        // headings, total row, and row labels.
+        scrollPaddingTop: headerRowCount * 36,
+        scrollPaddingBottom: 30,
+        scrollPaddingLeft: settings.rowFields.length * labelWidth,
+      }}
+      // The cells are the tab stop. This keeps focus on a click beside them.
+      tabIndex={-1}
       onClick={(event) => {
         if (settings.filters?.length && isClearClick(event))
           updateChart(settings.id, { filters: [] });

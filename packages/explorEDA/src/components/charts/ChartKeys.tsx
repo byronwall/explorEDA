@@ -12,8 +12,21 @@ const InsideChart = createContext(false);
 /** Set on a mark this component took out of the tab order. */
 const OFF = "data-chart-stop";
 /** Marks and axis parts that are tab stops, or were until this took them out. */
-const STOPS = `svg [role="button"][tabindex="0"], svg [role="button"][${OFF}]`;
-const AXES = ".chart-guide, .eda-axis-hidden";
+const DRAWN = [
+  `svg [role="button"]`,
+  "svg rect[data-cell]",
+  ".eda-missingness-row",
+];
+/** Table marks and headings are plain buttons, with no tabindex until now. */
+const STOPS = [
+  ...DRAWN.flatMap((mark) => [`${mark}[tabindex="0"]`, `${mark}[${OFF}]`]),
+  ".eda-pivot-cell",
+  ".eda-pivot-filter",
+  ".eda-missingness-field > button",
+].join();
+/** A table's headings and field names act as its axes. */
+const AXES =
+  ".chart-guide, .eda-axis-hidden, .eda-pivot-filter, .eda-missingness-field";
 const GRID = ".chart-guide-hit";
 
 const STEPS: Record<string, number> = {
@@ -45,6 +58,22 @@ function stopGroups(root: Element) {
     }
   }
   return [marks, [...axes, ...grid]];
+}
+
+/**
+ * Where a mark sits across a grid, so Up and Down can stay in its column: a
+ * table cell counted from the end of its row, which a spanning row heading
+ * does not move, or a drawn matrix cell's left edge.
+ */
+function column(element: Element) {
+  const cell = element.closest("td");
+  if (cell) {
+    const row = cell.parentElement as HTMLTableRowElement;
+    return row.cells.length - cell.cellIndex;
+  }
+  return element.matches("rect[data-cell]")
+    ? element.getAttribute("x")
+    : undefined;
 }
 
 /** Leaves `current`, or else the first element, as the group's one tab stop. */
@@ -113,9 +142,15 @@ export function ChartKeys({ children }: { children: ReactNode }) {
       return;
     }
     event.preventDefault();
-    const from = group.indexOf(event.target as Element);
-    const to = Math.max(0, Math.min(group.length - 1, from + step));
-    (group[to] as SVGElement).focus();
+    const target = event.target as Element;
+    const at = column(target);
+    const line =
+      at !== undefined && /^Arrow(Up|Down)$/.test(event.key)
+        ? group.filter((item) => column(item) === at)
+        : group;
+    const from = line.indexOf(target);
+    const to = Math.max(0, Math.min(line.length - 1, from + step));
+    (line[to] as SVGElement).focus();
   };
 
   return (
