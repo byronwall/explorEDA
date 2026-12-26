@@ -24,6 +24,7 @@ function plan(
     liveIds?: number[];
     extra?: object;
     aggregate?: ReturnType<typeof calculateGroupedAggregate>;
+    domainAggregate?: ReturnType<typeof calculateGroupedAggregate>;
   } = {}
 ) {
   const fieldData = Object.fromEntries(values.map((value, id) => [id, value]));
@@ -37,9 +38,11 @@ function plan(
       liveIds: options.liveIds ?? values.map((_, id) => id),
       fieldData,
       aggregate: options.aggregate,
+      domainAggregate: options.domainAggregate,
     },
     getColor: (value) => (value === "Z" ? "red" : "blue"),
     getFieldLabel: (name) => name,
+    showTotals: options.domainAggregate !== undefined,
   });
 }
 
@@ -125,6 +128,43 @@ describe("planBarChart", () => {
     });
     expect(shares.bars).toEqual([]);
     expect(shares.notice).toMatch(/^Refunds is negative/);
+  });
+
+  it("draws the all-rows marks of a grouped share as shares", () => {
+    const summary = (amounts: Record<string, number>) =>
+      calculateGroupedAggregate(
+        Object.entries(amounts).map(([group, amount], __ID) => ({
+          __ID,
+          group,
+          amount,
+        })),
+        {
+          id: "sales",
+          name: "Sales",
+          groupField: "group",
+          measureField: "amount",
+          aggregation: "sum",
+        }
+      );
+    const shares = plan("amount", [], {
+      aggregate: summary({ East: 20, West: 60 }),
+      domainAggregate: summary({ East: 100, West: 60, North: 40 }),
+      extra: { aggregateId: "sales", share: true },
+    });
+    // East falls from 50% of all rows to 25%; North is filtered out.
+    expect(
+      shares.bars.map((bar) => [bar.label, bar.value, bar.total?.value])
+    ).toEqual([
+      ["East", 0.25, 0.5],
+      ["West", 0.75, undefined],
+    ]);
+    expect(shares.bars[0]!.total!.valueText).toBe("50.0%");
+    expect(shares.emptySlots.map((slot) => [slot.label, slot.value])).toEqual([
+      ["North", 0.2],
+    ]);
+    for (const mark of [shares.bars[0]!.total!, shares.emptySlots[0]!]) {
+      expect(mark.y).toBeGreaterThanOrEqual(0);
+    }
   });
 
   it("marks selected groups of a grouped result and fades the rest", () => {
