@@ -18,7 +18,7 @@ import {
   readProjectFolder,
 } from "@/lib/project/folder";
 import { compileProjectText } from "@/lib/dsl/project";
-import { isDataFile, parseTable } from "@/lib/project/tables";
+import { isDataFile, readTable } from "@/lib/project/tables";
 import {
   fields,
   LINKS_NEXT,
@@ -56,6 +56,8 @@ export interface AddDataResult {
   source: string;
   projectPath: string;
   rows: number;
+  /** What the reader changed, such as extra values it left out of rows. */
+  notes?: string[];
   fields: FieldsResult["queries"][number]["fields"];
   /** Links between this source and the others that the data suggests. */
   suggestedLinks?: SuggestedLink[];
@@ -151,17 +153,17 @@ async function fetchText(address: string, timeoutMs = FETCH_TIMEOUT_MS) {
   );
 }
 
-/** The file's rows, or a ToolError saying why it isn't CSV or JSON rows. */
-function rowsOf(path: string, text: string, from: string) {
+/** The file as a table, or a ToolError saying why it isn't CSV or JSON rows. */
+function tableOf(path: string, text: string, from: string) {
   if (/^\s*<(!doctype|html)/i.test(text)) {
     throw new ToolError(
       `${from} is a web page, not CSV or JSON.`,
       "Send the data file itself."
     );
   }
-  let rows;
+  let table;
   try {
-    rows = parseTable(path, text);
+    table = readTable(path, text);
   } catch (error) {
     throw new ToolError(
       `${from} isn't ${path.endsWith(".json") ? "a JSON array of rows" : "CSV"}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`,
@@ -170,13 +172,13 @@ function rowsOf(path: string, text: string, from: string) {
         : "Send comma-separated text with a header row, or name the file .json for JSON."
     );
   }
-  if (!rows.length) {
+  if (!table.rows.length) {
     throw new ToolError(
       `${from === "rows" ? "The rows you sent have" : `${from} has`} no data rows.`,
       "Send a header row and at least one row below it."
     );
   }
-  return rows;
+  return table;
 }
 
 /**
@@ -265,7 +267,7 @@ export async function addData(
     text = fetched.text;
     note = `# ${path} fetched from ${fetched.from} on ${(options.now ?? new Date()).toISOString().slice(0, 10)}`;
   }
-  const rows = rowsOf(
+  const { rows, notes } = tableOf(
     path,
     text,
     adopt ? path : (input.from ?? input.url ?? "rows")
@@ -362,6 +364,7 @@ export async function addData(
     source,
     projectPath,
     rows: rows.length,
+    ...(notes.length ? { notes } : {}),
     fields: described.queries[0]?.fields ?? [],
     ...(links.length ? { suggestedLinks: links } : {}),
     howToUse: `Chart it in an analysis that starts with eda query=${source}; its fields are named ${source}.<field>.${links.length ? ` ${LINKS_NEXT}` : ""}`,

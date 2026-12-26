@@ -111,7 +111,7 @@ const TOOLS = [
     name: "add_data",
     title: "Add data",
     description:
-      "Starts a project from data, or adds more: copies a local CSV or JSON file in (from), writes rows you send (rows), or fetches a CSV or JSON address (url). With only path, it adds a source for a data file already in the folder. Adds the source to the project text and returns its fields, and suggestedLinks: relate lines to the other sources whose keys its values match. Refuses files over 100 MB, web pages, and replacing a file.",
+      "Starts a project from data, or adds more: copies a local CSV or JSON file in (from), writes rows you send (rows), or fetches a CSV or JSON address (url). With only path, it adds a source for a data file already in the folder. Adds the source to the project text and returns its fields, notes on what the reader changed (such as extra values it left out), and suggestedLinks: relate lines to the other sources whose keys its values match. Refuses files over 100 MB, web pages, and replacing a file.",
     inputSchema: {
       type: "object",
       properties: {

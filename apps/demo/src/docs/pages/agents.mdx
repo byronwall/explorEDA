@@ -118,6 +118,8 @@ When the agent adds a table that shares a key with one already in the project, s
 
 `add_data` never replaces a file. It refuses a file over 100 MB, a web page, an address that redirects more than five times, and an address that doesn't answer in 30 seconds. A refused call writes nothing.
 
+When a CSV row has more values than the header has names, `add_data` leaves the extra values out and says which rows in `notes`. It also names there each header it changed.
+
 ## An example session
 
 A real session, from an empty folder with `exploreda` open on it. The request: start from the shop's orders CSV, then build a dashboard of revenue by channel, orders per month, and the spread of order amounts.
