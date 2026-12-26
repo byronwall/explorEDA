@@ -273,27 +273,24 @@ describe("project actions", () => {
     };
   }
 
-  it("carries an edit saved during a rename to the new file", async () => {
+  it("renames nothing when another program saves the file meanwhile", async () => {
     const files = memoryProjectFiles({
       "sales.csv": SALES,
       "exploreda.eda": "project @shop\n\nsource @sales path=sales.csv\n",
       "sales.eda": 'eda query=sales\ndashboard "Sales"\n',
     });
+    // As an editor saves: it empties the file, then writes the new text.
     const racing = beforeRemove(files, "sales.eda", () =>
-      files.editOutside(
-        "sales.eda",
-        'eda query=sales\ndashboard "Sales"\nhist sales.revenue\n'
-      )
+      files.editOutside("sales.eda", "")
     );
-    const next = await renameAnalysis(racing, await readProjectFolder(files), {
-      path: "sales.eda",
-      name: "West",
-    });
-    expect(next).toBe("west.eda");
-    expect(files.snapshot()["west.eda"]).toBe(
-      'eda query=sales\ndashboard "West"\nhist sales.revenue\n'
-    );
-    expect(files.snapshot()["sales.eda"]).toBeUndefined();
+    const before = files.snapshot();
+    await expect(
+      renameAnalysis(racing, await readProjectFolder(files), {
+        path: "sales.eda",
+        name: "West",
+      })
+    ).rejects.toThrow("sales.eda changed on disk, so it wasn't renamed.");
+    expect(files.snapshot()).toEqual({ ...before, "sales.eda": "" });
   });
 
   it("keeps an analysis someone starts to edit while its source is removed", async () => {

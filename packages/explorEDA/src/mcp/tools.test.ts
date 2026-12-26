@@ -233,23 +233,28 @@ describe("MCP tools", () => {
         return files.remove(item, ...rest);
       },
     });
-    const renamed = await renameEda(racing("orders.eda"), {
-      from: "orders.eda",
-      to: "moved.eda",
-      version,
-    });
-    expect(files.snapshot()["orders.eda"]).toBeUndefined();
-    expect(files.snapshot()["moved.eda"]).toBe(edited);
-    // The agent hasn't read that edit, so its next write must not pass.
     await expect(
-      writeEda(files, { path: "moved.eda", text, version: renamed.version })
-    ).rejects.toThrow(/changed since you read it/);
+      renameEda(racing("orders.eda"), {
+        from: "orders.eda",
+        to: "moved.eda",
+        version,
+      })
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(files.snapshot()["orders.eda"]).toBe(edited);
+    expect(files.snapshot()["moved.eda"]).toBeUndefined();
 
     files.editOutside("gone.eda", text);
     await expect(
       deleteEda(racing("gone.eda"), { path: "gone.eda", version })
     ).rejects.toMatchObject({ code: "conflict" });
     expect(files.snapshot()["gone.eda"]).toBe(edited);
+
+    // An edit of a file that moved doesn't make the old one again.
+    files.editOutside("gone.eda", undefined);
+    await expect(
+      writeEda(files, { path: "gone.eda", text, version })
+    ).rejects.toThrow(/moved or removed since you read it/);
+    expect(files.snapshot()["gone.eda"]).toBeUndefined();
   });
 
   it("describes each view's rows and charts", async () => {

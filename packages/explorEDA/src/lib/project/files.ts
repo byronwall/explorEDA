@@ -100,28 +100,29 @@ export function checkVersion(
 }
 
 /**
- * Ends a move: `to` was made from `text`, the text `from` held, and `from`
- * goes only while it still holds that. When another program saved `from`
- * since, `to` gets that save first. `moved` is what `to` holds for a text.
+ * Ends a move: `to` was made from `from`, whose text is the one read then.
+ * `from` goes only while it still holds that. When another program saved it
+ * since, the copy goes instead and the move is a `conflict`. The save isn't
+ * copied over: an editor may be halfway through it, and the rest would then
+ * go into a removed file.
  */
 export async function removeMoved(
   files: ProjectFiles,
-  from: string,
-  to: string,
-  text: string,
-  moved: (text: string) => string = (same) => same
+  from: { path: string; text: string },
+  to: { path: string; text: string }
 ) {
-  for (let copied = text; ; ) {
-    try {
-      await files.remove(from, textVersion(copied));
-      return;
-    } catch (error) {
-      // By code, not class: an adapter can be in another bundle.
-      if ((error as Partial<ProjectFileError>).code !== "conflict") throw error;
-    }
-    const now = await files.read(from);
-    await files.write(to, moved(now), textVersion(moved(copied)));
-    copied = now;
+  try {
+    await files.remove(from.path, textVersion(from.text));
+  } catch (error) {
+    // By code, not class: an adapter can be in another bundle.
+    if ((error as Partial<ProjectFileError>).code !== "conflict") throw error;
+    // A copy someone already edits stays.
+    await files.remove(to.path, textVersion(to.text)).catch(() => {});
+    throw new ProjectFileError(
+      "conflict",
+      from.path,
+      `${from.path} changed on disk, so it wasn't renamed.`
+    );
   }
 }
 

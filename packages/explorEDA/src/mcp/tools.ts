@@ -310,6 +310,11 @@ export async function writeEda(
   const current = await readIfThere(files, path);
   if (current !== undefined) {
     guard(path, current, input.version);
+  } else if (input.version) {
+    throw new ToolError(
+      `${path} was moved or removed since you read it.`,
+      "Call project to see the folder as it is now. To make the file again, send no version."
+    );
   }
   const result = await check(files, { path, text: input.text }, options);
   await files.write(path, input.text, textVersion(current));
@@ -347,9 +352,7 @@ export async function renameEda(
     );
   }
   await files.write(to, text, textVersion(undefined));
-  await removeMoved(files, from, to, text);
-  // The version of what the agent read: when another program's save came
-  // along, the agent's next write must read that first.
+  await removeMoved(files, { path: from, text }, { path: to, text });
   return { renamed: from, to, version: versionOf(text) };
 }
 

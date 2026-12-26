@@ -375,12 +375,9 @@ export async function renameAnalysis(
 ) {
   const others = takenPaths(folder).filter((item) => item !== path);
   const text = await files.read(path);
-  const title = `dashboard ${JSON.stringify(name)}`;
-  const withTitle = (from: string) =>
-    /^dashboard .*$/m.test(from)
-      ? from.replace(/^dashboard .*$/m, () => title)
-      : `${title}\n${from}`;
-  const titled = withTitle(text);
+  const titled = /^dashboard .*$/m.test(text)
+    ? text.replace(/^dashboard .*$/m, `dashboard ${JSON.stringify(name)}`)
+    : `dashboard ${JSON.stringify(name)}\n${text}`;
   // A name that keeps the file's path changes its text only.
   if (analysisPathFor(name, others) === path) {
     await files.write(path, titled, textVersion(text));
@@ -389,6 +386,6 @@ export async function renameAnalysis(
   // The file's own path stays taken, so a second try can't pick it and
   // then be removed below.
   const next = await writeNew(files, takenPaths(folder), name, () => titled);
-  await removeMoved(files, path, next, text, withTitle);
+  await removeMoved(files, { path, text }, { path: next, text: titled });
   return next;
 }
