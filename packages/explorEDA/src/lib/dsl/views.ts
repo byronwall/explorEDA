@@ -10,6 +10,7 @@ import {
 import {
   exportParts,
   sharedBlocks,
+  skippedChart,
   type DslChartPart,
   type DslExportOptions,
   type DslExportParts,
@@ -146,21 +147,17 @@ export function compileViews(
   };
 }
 
-/**
- * Writes a set of views as one text that rebuilds all of them. Shared
- * definitions come first, once; then each view's own lines sit in its
- * `view "Name" { }` body.
- */
-export function exportViews(
+/** Each view's own lines, and the definitions every view shares. */
+export function viewParts(
   views: DslView[],
   options: DslViewsExportOptions,
   /** Options for one view, such as rows from that view's own query. */
   optionsFor?: (view: number) => DslViewExportOptions
-): { text: string; omitted: string[] } {
-  const first = views[0];
-  if (!first) {
-    return { text: "", omitted: [] };
-  }
+): {
+  parts: DslExportParts[];
+  definitions: DslSharedPart[];
+  omitted: string[];
+} {
   const omitted: string[] = [];
   // The first view of each source gives that source's shared definitions.
   const leaders = new Map<string | undefined, number>();
@@ -205,6 +202,25 @@ export function exportViews(
       }
     }
   }
+  return { parts, definitions: [...definitions.values()], omitted };
+}
+
+/**
+ * Writes a set of views as one text that rebuilds all of them. Shared
+ * definitions come first, once; then each view's own lines sit in its
+ * `view "Name" { }` body.
+ */
+export function exportViews(
+  views: DslView[],
+  options: DslViewsExportOptions,
+  /** Options for one view, such as rows from that view's own query. */
+  optionsFor?: (view: number) => DslViewExportOptions
+): { text: string; omitted: string[] } {
+  const first = views[0];
+  if (!first) {
+    return { text: "", omitted: [] };
+  }
+  const { parts, definitions, omitted } = viewParts(views, options, optionsFor);
 
   // A grid every view shares is written once; a view's own grid overrides it.
   const gridOf = (part: DslExportParts) =>
@@ -267,7 +283,7 @@ export function exportViews(
 
   const blocks = [
     [`dashboard ${JSON.stringify(name)}`, ...sharedGrid],
-    ...sharedBlocks([...definitions.values()]),
+    ...sharedBlocks(definitions),
     library,
     ...parts.map((part, index) => [
       `view ${encodeScalar(views[index]!.name)} {`,
@@ -291,8 +307,25 @@ export function exportViews(
       "}",
     ]),
   ].filter((block) => block.length);
+  const text = `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`;
+  const read = compileViews(
+    text,
+    { ...options, geometryAssets: first.settings.geometryAssets },
+    (index) => ({
+      ...(optionsFor?.(index) ?? options),
+      geometryAssets: views[index]!.settings.geometryAssets,
+    })
+  );
   return {
-    text: `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`,
-    omitted,
+    text,
+    omitted: [
+      ...omitted,
+      ...read.views.flatMap((view, index) =>
+        view.skippedCharts.map(
+          (chart) =>
+            `${views[index]!.name}: ${skippedChart(chart, read.diagnostics)}`
+        )
+      ),
+    ],
   };
 }
