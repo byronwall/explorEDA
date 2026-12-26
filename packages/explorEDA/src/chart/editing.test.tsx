@@ -573,6 +573,132 @@ describe("editing a standalone chart", () => {
   );
 
   it.each([
+    ["bin width", "Bin width", ["5"], bins(5, 20, { lower: 10, upper: 30 })],
+    [
+      "limit",
+      "Lower specification limit",
+      ["15"],
+      bins(10, 10, { lower: 15, upper: 30 }),
+    ],
+  ] as [string, string, string[], Bins][])(
+    "keeps a %s being typed when the host renames the chart and sends the same settings in another key order",
+    async (_, label, texts, kept) => {
+      const start = bins(10, 10, { lower: 10, upper: 30 });
+      const next = {
+        ...start,
+        title: "Renamed",
+        histogram: {
+          spec: { upper: 30, lower: 10 },
+          binning: {
+            lastIndex: 10,
+            firstIndex: 0,
+            origin: 0,
+            width: 10,
+            mode: "width",
+          },
+        },
+      } as ChartConfig;
+      expect(await typeThenHost(start, label, texts, next)).toEqual([
+        kept.histogram,
+      ]);
+    }
+  );
+
+  it("works out a typed bin width over the range the host just set", async () => {
+    const onChange = vi.fn();
+    const props = { data: SAMPLE_ROWS, onConfigChange: onChange };
+    const { rerender } = render(
+      <ChartSettings config={bins(10, 10)} {...props} />
+    );
+    const field = () => screen.getByRole("textbox", { name: "Bin width" });
+    const type = (value: string) =>
+      act(() => void fireEvent.change(field(), { target: { value } }));
+    act(() => field().focus());
+    type("5");
+    rerender(<ChartSettings config={bins(10, 20)} {...props} />);
+    await settle();
+    type("4");
+    type("40");
+    act(() => field().blur());
+    await settle();
+    // The host's range is 0 to 200; the one before it was 0 to 100.
+    expect(onChange.mock.calls.map(([config]) => config)).toMatchObject([
+      bins(40, 5),
+    ]);
+  });
+
+  it("reports one edit for a title typed in the Labels tab", async () => {
+    const onChange = vi.fn();
+    render(<Host onChange={onChange} />);
+    const tab = screen.getByRole("tab", { name: "Labels" });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    for (const [label, key] of [
+      ["Chart title", "title"],
+      ["Subtitle", "subtitle"],
+      ["Source note", "note"],
+      ["X axis & units", "xAxisLabel"],
+      ["Y axis & units", "yAxisLabel"],
+    ] as const) {
+      onChange.mockClear();
+      const field = await screen.findByLabelText(label);
+      act(() => field.focus());
+      for (const value of ["S", "Sa", "Sales"])
+        act(() => void fireEvent.change(field, { target: { value } }));
+      expect(onChange).not.toHaveBeenCalled();
+      act(() => field.blur());
+      await settle();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0]![0]).toMatchObject({ [key]: "Sales" });
+    }
+  });
+
+  it("leaves text typed for one chart out of the chart the host shows next", async () => {
+    const onChange = vi.fn();
+    const props = { data: SAMPLE_ROWS, onConfigChange: onChange };
+    const { rerender } = render(<ChartSettings config={BAR} {...props} />);
+    const tab = screen.getByRole("tab", { name: "Labels" });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    const field = await screen.findByLabelText("Subtitle");
+    act(() => field.focus());
+    act(() => void fireEvent.change(field, { target: { value: "Mine" } }));
+    const next = { ...BAR, field: "Product" } as ChartConfig;
+    rerender(<ChartSettings config={next} {...props} />);
+    await settle();
+    expect(screen.getByLabelText("Subtitle")).toHaveValue("");
+    act(() => screen.getByLabelText("Subtitle").focus());
+    act(() => screen.getByLabelText("Subtitle").blur());
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps a title the host sets as it closes the chart's open editor", async () => {
+    const onChange = vi.fn();
+    const chart = (title: string, settingsButton: boolean) => (
+      <Chart
+        data={SAMPLE_ROWS}
+        config={{ ...HISTOGRAM, title } as ChartConfig}
+        onConfigChange={onChange}
+        settingsButton={settingsButton}
+        width={400}
+        height={240}
+      />
+    );
+    const { rerender } = render(chart("Old", true));
+    const width = await openGear();
+    act(() => width.focus());
+    act(() => void fireEvent.change(width, { target: { value: "2" } }));
+    rerender(chart("Replacement", false));
+    await settle();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["range", "Bin width", "5", bins(10, 20)],
     ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
     ["width", "Last edge", "111", bins(25, 4)],
@@ -635,6 +761,62 @@ describe("editing a standalone chart", () => {
     press("switch");
     await saved();
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a 3D camera move across a resize, and before the next press or key", async () => {
+    const onChange = vi.fn();
+    type Camera = { cameraPosition: { z: number } };
+    const scatter = {
+      type: "3d-scatter",
+      xField: "Price",
+      yField: "Rating",
+      zField: "Units",
+      cameraPosition: { x: 10, y: 10, z: 10 },
+      cameraTarget: { x: 0, y: 0, z: 0 },
+    } as ChartConfig & Camera;
+    const chart = (width: number, config: ChartConfig = scatter) => (
+      <Chart
+        data={SAMPLE_ROWS}
+        config={config}
+        onConfigChange={onChange}
+        width={width}
+        height={240}
+      />
+    );
+    const { container, rerender } = render(chart(400));
+    await settle();
+    const zoom = () => {
+      const canvas = container.querySelector("canvas")!;
+      Object.defineProperty(canvas, "clientHeight", {
+        value: 240,
+        configurable: true,
+      });
+      act(() => void fireEvent.wheel(canvas, { deltaY: 100 }));
+      return canvas;
+    };
+    const last = () => onChange.mock.calls.at(-1)![0] as ChartConfig & Camera;
+
+    // The rebuilt scene stands where the move left it, so two moves add up.
+    zoom();
+    rerender(chart(300));
+    fireEvent.pointerLeave(zoom());
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const twice = last();
+    rerender(chart(300, twice));
+    await settle();
+    zoom();
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    const steps = [scatter, twice, last()].map((c) => c.cameraPosition.z);
+    expect(steps[1]! / steps[0]!).toBeCloseTo((steps[2]! / steps[1]!) ** 2);
+    rerender(chart(300, last()));
+    await settle();
+
+    // A preset the host sets along with a new size wins over the move.
+    zoom();
+    rerender(chart(400, scatter));
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 
   it("reports nothing when the host turns editing on for a note", async () => {
