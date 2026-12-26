@@ -13,6 +13,7 @@ import {
   SERVER_FILE,
   SKIPPED_FOLDERS,
   checkVersion,
+  conflictError,
   type ProjectFiles,
 } from "../lib/project/files";
 
@@ -79,12 +80,7 @@ async function commitIfUnchanged(
   ifVersion: string,
   onCommit: () => void
 ) {
-  const conflict = () =>
-    new ProjectFileError(
-      "conflict",
-      projectPath,
-      `${projectPath} changed on disk, so it wasn't saved over.`
-    );
+  const conflict = () => conflictError(projectPath, text);
   const before = await fs.lstat(target).catch(orMissing);
   if (!before) {
     checkVersion(projectPath, undefined, text, ifVersion);
@@ -184,6 +180,58 @@ function swapFile(
   }
 }
 
+/**
+ * Removes the file at `target` only while it holds the text `ifVersion`
+ * names. The file is moved aside and read there, so the text that is checked
+ * is the text that goes, and a file another program puts at the name
+ * meanwhile stays. Text the caller didn't read goes back, unless a newer
+ * file took its name. As with a save, a program that keeps the file open and
+ * writes into it later writes into the removed file.
+ */
+async function removeIfUnchanged(
+  projectPath: string,
+  target: string,
+  ifVersion: string,
+  onRemove: () => void
+) {
+  // A changed file is refused here without its name ever going missing.
+  const current = await fs.readFile(target, "utf8").catch(orMissing);
+  checkVersion(projectPath, current, undefined, ifVersion);
+  onRemove();
+  const aside = `${target}.${process.pid}.${Date.now()}.aside.tmp`;
+  try {
+    fsSync.renameSync(target, aside);
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return;
+    throw error;
+  }
+  try {
+    const moved = fsSync.readFileSync(aside, "utf8");
+    checkVersion(projectPath, moved, undefined, ifVersion);
+  } catch (error) {
+    putBack(aside, target);
+    throw error;
+  }
+  fsSync.rmSync(aside);
+}
+
+/** Gives a file moved aside its name again, unless a newer file has it. */
+function putBack(aside: string, target: string) {
+  try {
+    fsSync.linkSync(aside, target);
+  } catch (error) {
+    if (errorCode(error) !== "EEXIST") {
+      // No hard links here, as on FAT. A copy also fails on a taken name.
+      try {
+        fsSync.copyFileSync(aside, target, fsSync.constants.COPYFILE_EXCL);
+      } catch (failed) {
+        if (errorCode(failed) !== "EEXIST") throw failed;
+      }
+    }
+  }
+  fsSync.rmSync(aside);
+}
+
 export function nodeProjectFiles(folder: string): NodeProjectFiles {
   const root = path.resolve(folder);
   /** Text this adapter wrote, by path, so its own writes aren't reported. */
@@ -280,28 +328,27 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
         const mine = () =>
           written.set(normalizeProjectPath(projectPath)!, hash(text));
         try {
-          if (ifVersion === undefined) {
-            mine();
-            await fs.rename(temporary, target);
-          } else {
-            await commitIfUnchanged(
-              projectPath,
-              temporary,
-              target,
-              text,
-              ifVersion,
-              mine
-            );
-          }
+          await commitIfUnchanged(
+            projectPath,
+            temporary,
+            target,
+            text,
+            ifVersion,
+            mine
+          );
         } finally {
           await fs.rm(temporary, { force: true });
         }
       });
     },
-    remove(projectPath) {
+    remove(projectPath, ifVersion) {
       return inTurn(async () => {
-        written.set(normalizeProjectPath(projectPath)!, "");
-        await fs.rm(await writable(projectPath), { force: true });
+        await removeIfUnchanged(
+          projectPath,
+          await writable(projectPath),
+          ifVersion,
+          () => written.set(normalizeProjectPath(projectPath)!, "")
+        );
       });
     },
     watch(onChange) {
@@ -338,7 +385,10 @@ export function nodeProjectFiles(folder: string): NodeProjectFiles {
           if (
             parts.some((part) => SKIPPED_FOLDERS.has(part)) ||
             projectPath === SERVER_FILE ||
-            projectPath.endsWith(".tmp")
+            projectPath.endsWith(".tmp") ||
+            // macOS names the folder itself when a file is linked into it.
+            (projectPath === path.basename(root) &&
+              !fsSync.existsSync(path.join(root, projectPath)))
           ) {
             return;
           }

@@ -40,12 +40,26 @@ describe("teamProjectFiles", () => {
     const fetch = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     const files = teamProjectFiles("shop", "page-1");
-    await files.write("a.eda", "eda\n");
+    await files.write("a.eda", "eda\n", "v1");
     expect(fetch).toHaveBeenCalledWith("/api/projects/shop/file?path=a.eda", {
       method: "PUT",
       body: "eda\n",
-      headers: { "x-exploreda-client": "page-1" },
+      headers: {
+        "x-exploreda-client": "page-1",
+        "x-exploreda-if-version": "v1",
+      },
     });
+    await files.remove("a.eda", "v2");
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/projects/shop/file?path=a.eda",
+      {
+        method: "DELETE",
+        headers: {
+          "x-exploreda-client": "page-1",
+          "x-exploreda-if-version": "v2",
+        },
+      }
+    );
   });
 
   it("keeps the theme in this browser", async () => {

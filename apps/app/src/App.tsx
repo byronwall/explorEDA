@@ -660,8 +660,7 @@ export function App({
     deleteAnalysis: (path) =>
       act(
         async () => {
-          saver.cancel(path);
-          await files.remove(path);
+          await saver.remove(path);
           return undefined;
         },
         () => `Deleted ${path}.`

@@ -20,9 +20,17 @@ export function projectFilesContract(
 
   it("reads what it writes, making folders as needed", async () => {
     const files = await create({});
-    await files.write("analyses/sales.eda", "hist revenue\n");
+    await files.write(
+      "analyses/sales.eda",
+      "hist revenue\n",
+      textVersion(undefined)
+    );
     expect(await files.read("analyses/sales.eda")).toBe("hist revenue\n");
-    await files.write("analyses/sales.eda", "row region\n");
+    await files.write(
+      "analyses/sales.eda",
+      "row region\n",
+      textVersion("hist revenue\n")
+    );
     expect(await files.read("analyses\\sales.eda")).toBe("row region\n");
   });
 
@@ -40,7 +48,9 @@ export function projectFilesContract(
       "/tmp/escape.eda",
       "a/../../b.eda",
     ]) {
-      await expect(files.write(target, "x")).rejects.toMatchObject({
+      await expect(
+        files.write(target, "x", textVersion(undefined))
+      ).rejects.toMatchObject({
         code: "refused",
       });
     }
@@ -64,9 +74,17 @@ export function projectFilesContract(
     expect(await files.list()).toEqual(["a.eda", "new.eda"]);
   });
 
-  it("removes files", async () => {
+  it("removes a file only while it holds the text of the version given", async () => {
     const files = await create({ "old.eda": "x" });
-    await files.remove("old.eda");
+    for (const other of [textVersion("read before"), textVersion(undefined)]) {
+      await expect(files.remove("old.eda", other)).rejects.toMatchObject({
+        code: "conflict",
+      });
+    }
+    expect(await files.read("old.eda")).toBe("x");
+    await files.remove("old.eda", textVersion("x"));
     expect(await files.list()).toEqual([]);
+    // A file that is already gone is not a conflict.
+    await files.remove("old.eda", textVersion("x"));
   });
 }

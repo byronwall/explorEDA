@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import { evaluateAnalysisQuery } from "@/lib/analysis/evaluateProject";
 import { exportAnalysisText, readAnalysisText } from "./analysisText";
-import { memoryProjectFiles, normalizeProjectPath } from "./files";
+import { memoryProjectFiles, normalizeProjectPath, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
 import { parseCsv } from "./tables";
 import { readTableText } from "@/lib/readers/readTable";
@@ -396,10 +396,14 @@ describe("project files", () => {
 
   it("refuses writes outside the folder", async () => {
     const files = memoryProjectFiles();
-    await expect(files.write("../escape.eda", "x")).rejects.toMatchObject({
+    await expect(
+      files.write("../escape.eda", "x", textVersion(undefined))
+    ).rejects.toMatchObject({
       code: "refused",
     });
-    await expect(files.write("/tmp/escape.eda", "x")).rejects.toMatchObject({
+    await expect(
+      files.write("/tmp/escape.eda", "x", textVersion(undefined))
+    ).rejects.toMatchObject({
       code: "refused",
     });
   });

@@ -153,6 +153,22 @@ export class FolderSaver {
   }
 
   /**
+   * Removes a file with its unsaved change, only while it still holds the
+   * text the page last knew. A file the page doesn't know as it is now, as
+   * one that changed outside, is refused.
+   */
+  async remove(path: string) {
+    const version = this.knownVersion(path);
+    this.cancel(path);
+    await this.files.remove(path, version);
+  }
+
+  /** The version of the file's text as the page knows it, or of no file. */
+  private knownVersion(path: string) {
+    return this.versions.get(path) ?? textVersion(undefined);
+  }
+
+  /**
    * Writes every waiting change now, after any write already under way,
    * with the changes made while it writes. Rejects when a file couldn't be
    * written; its change stays waiting.
@@ -193,7 +209,7 @@ export class FolderSaver {
       if (dropped()) {
         return;
       }
-      await this.files.write(path, text, this.versions.get(path));
+      await this.files.write(path, text, this.knownVersion(path));
       if (dropped()) {
         return;
       }

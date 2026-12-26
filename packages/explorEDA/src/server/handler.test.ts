@@ -92,7 +92,6 @@ describe("local server", () => {
     expect(readFileSync(path.join(root, "race.eda"), "utf8")).toBe(
       first!.status === 200 ? "two\n" : "three\n"
     );
-    await get("/api/file?path=race.eda", auth, "DELETE");
   });
 
   it("refuses API requests without the key", async () => {
@@ -156,9 +155,24 @@ describe("local server", () => {
         )
       ).status
     ).toBe(200);
-    expect((await get("/api/file?path=sales.eda", auth, "DELETE")).status).toBe(
-      200
-    );
+    // So does a removal. One that names no text has read none.
+    for (const headers of [
+      auth,
+      { ...auth, "x-exploreda-if-version": textVersion("hist revenue\n") },
+    ]) {
+      expect(
+        (await get("/api/file?path=sales.eda", headers, "DELETE")).status
+      ).toBe(409);
+    }
+    expect(
+      (
+        await get(
+          "/api/file?path=sales.eda",
+          { ...auth, "x-exploreda-if-version": textVersion("mine\n") },
+          "DELETE"
+        )
+      ).status
+    ).toBe(200);
     expect(
       (
         await get(

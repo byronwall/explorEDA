@@ -193,6 +193,49 @@ describe("node project files", () => {
     expect(await files.list()).toEqual(["a.eda", "b.eda"]);
   });
 
+  it("keeps another program's save that lands just before the file is removed", async () => {
+    // Into the same file, and as a new file renamed over it.
+    for (const save of [
+      (root: string) => writeFileSync(path.join(root, "a.eda"), "outside\n"),
+      renameOverNow,
+    ]) {
+      for (const hardLinks of [true, false]) {
+        const root = seedFolder({ "a.eda": "one\n" });
+        const files = nodeProjectFiles(root);
+        if (!hardLinks) {
+          vi.spyOn(fsSync, "linkSync").mockImplementation(() => {
+            throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+          });
+        }
+        beforeCommit(() => save(root));
+        await expect(
+          files.remove("a.eda", textVersion("one\n"))
+        ).rejects.toMatchObject({ code: "conflict" });
+        vi.restoreAllMocks();
+        expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe(
+          "outside\n"
+        );
+        expect(await files.list()).toEqual(["a.eda"]);
+      }
+    }
+  });
+
+  it("keeps a new file that takes the name while the old one is removed", async () => {
+    const root = seedFolder({ "a.eda": "one\n" });
+    const files = nodeProjectFiles(root);
+    const read = fsSync.readFileSync;
+    vi.spyOn(fsSync, "readFileSync").mockImplementation(((
+      ...args: Parameters<typeof read>
+    ) => {
+      writeFileSync(path.join(root, "a.eda"), "outside\n");
+      return read(...args);
+    }) as typeof read);
+    await files.remove("a.eda", textVersion("one\n"));
+    vi.restoreAllMocks();
+    expect(readFileSync(path.join(root, "a.eda"), "utf8")).toBe("outside\n");
+    expect(await files.list()).toEqual(["a.eda"]);
+  });
+
   it("reads a file outside the folder by absolute path", async () => {
     const outside = seedFolder({ "shared.csv": "id\n1\n" });
     const files = nodeProjectFiles(seedFolder({}));
@@ -204,7 +247,9 @@ describe("node project files", () => {
     const root = seedFolder({});
     symlinkSync(outside, path.join(root, "linked"), "dir");
     const files = nodeProjectFiles(root);
-    await expect(files.write("linked/escape.eda", "x")).rejects.toMatchObject({
+    await expect(
+      files.write("linked/escape.eda", "x", textVersion(undefined))
+    ).rejects.toMatchObject({
       code: "refused",
     });
   });
@@ -212,7 +257,7 @@ describe("node project files", () => {
   it("leaves no temporary file behind after a write", async () => {
     const root = seedFolder({});
     const files = nodeProjectFiles(root);
-    await files.write("a.eda", "x");
+    await files.write("a.eda", "x", textVersion(undefined));
     expect(await files.list()).toEqual(["a.eda"]);
   });
 
@@ -222,7 +267,7 @@ describe("node project files", () => {
     const seen: string[] = [];
     const stop = files.watch!((paths) => seen.push(...paths));
     await new Promise((resolve) => setTimeout(resolve, 100));
-    await files.write("mine.eda", "row b\n");
+    await files.write("mine.eda", "row b\n", textVersion(undefined));
     writeFileSync(path.join(root, ".orders.eda.swp"), "row c\n");
     renameSync(
       path.join(root, ".orders.eda.swp"),

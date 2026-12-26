@@ -37,11 +37,11 @@ describe("FolderSaver", () => {
     const saver = new FolderSaver(
       {
         ...files,
-        write: async (path, text) => {
+        write: async (path, text, version) => {
           if (text === "two\n") {
             await new Promise<void>((resolve) => (release = resolve));
           }
-          await write(path, text);
+          await write(path, text, version);
         },
       },
       () => {},
@@ -66,9 +66,9 @@ describe("FolderSaver", () => {
     const saver = new FolderSaver(
       {
         ...files,
-        write: async (path, text) => {
+        write: async (path, text, version) => {
           if (text === "B") await new Promise<void>((r) => gates.push(r));
-          await write(path, text);
+          await write(path, text, version);
         },
       },
       () => {},
@@ -227,6 +227,26 @@ describe("FolderSaver", () => {
     saver.queue("a.eda", "mine again");
     await saver.flush();
     expect(files.snapshot()["a.eda"]).toBe("outside");
+  });
+
+  it("removes a file only while it holds the text the page knows", async () => {
+    const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
+    const saver = new FolderSaver(files, () => {}, 0);
+    saver.known("a.eda", "A0", "A0");
+    saver.known("b.eda", "B0", "B0");
+    // Another program's save, which the watcher hasn't reported yet, or has.
+    files.editOutside("a.eda", "outside");
+    await expect(saver.remove("a.eda")).rejects.toMatchObject({
+      code: "conflict",
+    });
+    await expect(saver.remove("a.eda")).rejects.toMatchObject({
+      code: "conflict",
+    });
+    // The page's own save is no conflict.
+    saver.queue("b.eda", "B1");
+    await saver.flush();
+    await saver.remove("b.eda");
+    expect(files.snapshot()).toEqual({ "a.eda": "outside" });
   });
 
   it("reports a refused save with its file", async () => {

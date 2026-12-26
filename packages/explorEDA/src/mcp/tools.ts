@@ -24,6 +24,7 @@ import {
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
+  removeMoved,
   textVersion,
   type ProjectFiles,
 } from "@/lib/project/files";
@@ -309,6 +310,11 @@ export async function writeEda(
   const current = await readIfThere(files, path);
   if (current !== undefined) {
     guard(path, current, input.version);
+  } else if (input.version) {
+    throw new ToolError(
+      `${path} was moved or removed since you read it.`,
+      "Call project to see the folder as it is now. To make the file again, send no version."
+    );
   }
   const result = await check(files, { path, text: input.text }, options);
   await files.write(path, input.text, textVersion(current));
@@ -346,7 +352,7 @@ export async function renameEda(
     );
   }
   await files.write(to, text, textVersion(undefined));
-  await files.remove(from);
+  await removeMoved(files, { path: from, text }, { path: to, text });
   return { renamed: from, to, version: versionOf(text) };
 }
 
@@ -367,7 +373,7 @@ export async function deleteEda(
     throw new ToolError(`${path} doesn't exist.`);
   }
   guard(path, text, input.version, "delete");
-  await files.remove(path);
+  await files.remove(path, textVersion(text));
   return { deleted: path };
 }
 
@@ -935,7 +941,8 @@ export async function submitFeedback(
       "",
       input.proposedFix.trim(),
       "",
-    ].join("\n")
+    ].join("\n"),
+    textVersion(undefined)
   );
   return { saved: path };
 }

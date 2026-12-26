@@ -14,6 +14,7 @@ import {
   PROJECT_FILE,
   projectFileText,
   readProjectFolder,
+  removeMoved,
   sourceIdForFile,
   textVersion,
   type AnalysisProject,
@@ -34,19 +35,19 @@ const takenPaths = (folder: ProjectFolder) => [
 ];
 
 /**
- * Writes a new analysis under the next free name for `name` and returns its
- * path. The folder list can be old, so the write only makes a file: when
- * another program made one under that name first, the next name is tried.
+ * Writes a new file under the first free name `pathFor` gives and returns
+ * its path. The folder list can be old, so the write only makes a file: when
+ * another program made one under that name first, the next name is tried. A
+ * file that already holds the same text is used as it is.
  */
-async function writeNew(
+async function writeFree(
   files: ProjectFiles,
-  taken: string[],
-  name: string,
+  pathFor: (tried: string[]) => string,
   text: (path: string) => string
 ) {
-  const tried = [...taken];
+  const tried: string[] = [];
   for (;;) {
-    const path = analysisPathFor(name, tried);
+    const path = pathFor(tried);
     try {
       await files.write(path, text(path), textVersion(undefined));
       return path;
@@ -56,6 +57,19 @@ async function writeNew(
     }
   }
 }
+
+/** Writes a new analysis under the next free name for `name`. */
+const writeNew = (
+  files: ProjectFiles,
+  taken: string[],
+  name: string,
+  text: (path: string) => string
+) =>
+  writeFree(
+    files,
+    (tried) => analysisPathFor(name, [...taken, ...tried]),
+    text
+  );
 
 /**
  * Changes the project text. `change` gets the text as it is now, undefined
@@ -179,25 +193,35 @@ export async function addDatabaseSources(
     layout: "visible" | "hidden";
   }
 ) {
-  await changeProjectText(files, folder, layout, (text) => {
+  await changeProjectText(files, folder, layout, async (text) => {
     let next = text;
     for (const { sourceId, database } of sources) {
+      // Before its query's file is made: another tab may have the ID.
       mustBeFree(next, "source", sourceId);
+      const { sql, sqlFile } = database;
       next = addDatabaseSourceText(next, {
         projectId: projectName,
         sourceId,
-        database,
+        database:
+          sql && sqlFile
+            ? {
+                ...database,
+                // A file there with other text is someone's, or an old
+                // query's. The source names the file that holds its own.
+                sqlFile: await writeFree(
+                  files,
+                  (tried) =>
+                    tried.length
+                      ? sqlFile.replace(/\.sql$/, `-${tried.length + 1}.sql`)
+                      : sqlFile,
+                  () => `${sql}\n`
+                ),
+              }
+            : database,
       });
     }
     return next!;
   });
-  // After the IDs are this page's: a file named for a source another tab
-  // added isn't this one's to write.
-  for (const { database } of sources) {
-    if (database.sqlFile && database.sql) {
-      await files.write(database.sqlFile, `${database.sql}\n`);
-    }
-  }
   return writeNew(files, takenPaths(folder), main, (analysis) =>
     newAnalysisText(main, analysis, labelFromId(main), { starter: true })
   );
@@ -247,7 +271,12 @@ export async function removeSource(
       { starter: true }
     );
     if ((await files.read(analysis.path)) === starter) {
-      await files.remove(analysis.path);
+      await files
+        .remove(analysis.path, textVersion(starter))
+        .catch((error: unknown) => {
+          // Someone just started to edit it, so it stays.
+          if (!hasCode(error, "conflict")) throw error;
+        });
     }
   }
 }
@@ -347,7 +376,7 @@ export async function renameAnalysis(
   const others = takenPaths(folder).filter((item) => item !== path);
   const text = await files.read(path);
   const titled = /^dashboard .*$/m.test(text)
-    ? text.replace(/^dashboard .*$/m, `dashboard ${JSON.stringify(name)}`)
+    ? text.replace(/^dashboard .*$/m, () => `dashboard ${JSON.stringify(name)}`)
     : `dashboard ${JSON.stringify(name)}\n${text}`;
   // A name that keeps the file's path changes its text only.
   if (analysisPathFor(name, others) === path) {
@@ -357,6 +386,6 @@ export async function renameAnalysis(
   // The file's own path stays taken, so a second try can't pick it and
   // then be removed below.
   const next = await writeNew(files, takenPaths(folder), name, () => titled);
-  await files.remove(path);
+  await removeMoved(files, { path, text }, { path: next, text: titled });
   return next;
 }

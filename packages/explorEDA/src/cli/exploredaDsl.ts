@@ -11,6 +11,7 @@ import {
 } from "@/lib/dsl";
 import type { GeometryAsset } from "@/lib/geometryAssets";
 import type { datum } from "@/types/ChartTypes";
+import { checkVersion, textVersion } from "@/lib/project/files";
 import { parseCsv } from "@/lib/project/tables";
 import {
   readProjectFolder,
@@ -316,6 +317,14 @@ function main(args: string[]): number | Promise<number> {
       ? formatNotebook(text)
       : formatDsl(text);
     if (rest.includes("--write")) {
+      // Not over a save made since the read.
+      try {
+        const now = readFileSync(file, "utf8");
+        checkVersion(file, now, formatted, textVersion(text));
+      } catch (error) {
+        console.error((error as Error).message);
+        return 1;
+      }
       writeFileSync(file, formatted);
     } else {
       process.stdout.write(formatted);

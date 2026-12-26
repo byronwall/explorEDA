@@ -10,7 +10,7 @@ import {
   sourceIdForFile,
   sourceIdForTable,
 } from "./createFolder";
-import { memoryProjectFiles } from "./files";
+import { memoryProjectFiles, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
 
 beforeAll(() => {
@@ -61,9 +61,14 @@ describe("creating project files", () => {
         projectId: "shop",
         sourceId: "sales",
         path: "data/sales.csv",
-      })
+      }),
+      textVersion(undefined)
     );
-    await files.write("sales.eda", newAnalysisText("sales", "sales.eda"));
+    await files.write(
+      "sales.eda",
+      newAnalysisText("sales", "sales.eda"),
+      textVersion(undefined)
+    );
     const after = await readProjectFolder(files);
     expect(after.problems).toEqual([]);
     expect(after.implicitQueries).toEqual(["sales"]);

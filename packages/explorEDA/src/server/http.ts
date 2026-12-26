@@ -5,7 +5,11 @@
 import { createReadStream, promises as fs } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { ProjectFileError, type ProjectFiles } from "../lib/project/files";
+import {
+  ProjectFileError,
+  textVersion,
+  type ProjectFiles,
+} from "../lib/project/files";
 import { SourceReadError } from "./sources/types";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -112,8 +116,9 @@ export function sendError(res: ServerResponse, error: unknown) {
 }
 
 /**
- * On a save, the version of the text the page last read from the file (see
- * `textVersion`). The save is refused when the file holds something else.
+ * On a save or a removal, the version of the text the page last read from
+ * the file (see `textVersion`). It is refused when the file holds something
+ * else. A request without it has read nothing, so it can only make a file.
  */
 export const IF_VERSION_HEADER = "x-exploreda-if-version";
 
@@ -159,17 +164,14 @@ export async function fileRoutes(
     });
     return true;
   }
+  const ifVersion =
+    [req.headers[IF_VERSION_HEADER]].flat()[0] ?? textVersion(undefined);
   if (req.method === "PUT") {
-    const ifVersion = req.headers[IF_VERSION_HEADER];
-    await files.write(
-      filePath,
-      await readBody(req),
-      Array.isArray(ifVersion) ? ifVersion[0] : ifVersion
-    );
+    await files.write(filePath, await readBody(req), ifVersion);
     onWrite?.([filePath]);
     send(res, 200, { saved: filePath });
   } else {
-    await files.remove(filePath);
+    await files.remove(filePath, ifVersion);
     onWrite?.([filePath]);
     send(res, 200, { removed: filePath });
   }

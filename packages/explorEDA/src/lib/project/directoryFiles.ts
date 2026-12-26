@@ -7,6 +7,7 @@
  */
 import {
   checkVersion,
+  conflictError,
   isAbsolutePath,
   normalizeProjectPath,
   ProjectFileError,
@@ -38,6 +39,7 @@ export interface FileHandleLike {
   createWritable(): Promise<{
     write(data: string): Promise<void>;
     close(): Promise<void>;
+    abort(): Promise<void>;
   }>;
 }
 
@@ -100,6 +102,21 @@ export function directoryProjectFiles(
     }
   };
 
+  /** The file's text now, or undefined when there is none. */
+  const currentText = async (path: string) => {
+    try {
+      return await (await (await fileHandle(path)).getFile()).text();
+    } catch (error) {
+      if (
+        isMissing(error) ||
+        (error instanceof ProjectFileError && error.code === "missing")
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  };
+
   const list = async () => {
     const found: Array<{ path: string; handle: FileHandleLike }> = [];
     const walk = async (folder: DirectoryHandleLike, prefix: string) => {
@@ -134,42 +151,43 @@ export function directoryProjectFiles(
     async write(path, text, ifVersion) {
       const names = parts(path, true);
       await inTurn(async () => {
-        if (ifVersion !== undefined) {
-          const current = await fileHandle(path)
-            .then(async (handle) => (await handle.getFile()).text())
-            .catch((error: unknown) => {
-              if (
-                error instanceof ProjectFileError &&
-                error.code === "missing"
-              ) {
-                return undefined;
-              }
-              throw error;
-            });
-          checkVersion(path, current, text, ifVersion);
-        }
+        const checked = await currentText(path);
+        checkVersion(path, checked, text, ifVersion);
         const folder = await folderOf(names.slice(0, -1), true);
-        const handle = await folder.getFileHandle(names.at(-1)!, {
-          create: true,
-        });
+        const handle = await folder
+          .getFileHandle(names.at(-1)!, { create: checked === undefined })
+          .catch((error: unknown) => {
+            // Removed since the check, so it isn't made again.
+            throw isMissing(error) ? conflictError(path, text) : error;
+          });
         // The browser writes to a copy and swaps it in on close.
         const writable = await handle.createWritable();
         await writable.write(text);
+        // The browser can't replace a file only if it is unchanged. Looking
+        // again here leaves another program's save at risk only while the
+        // file is closed, not for the whole write. A new file is empty now.
+        if (((await currentText(path)) ?? "") !== (checked ?? "")) {
+          await writable.abort();
+          throw conflictError(path, text);
+        }
         await writable.close();
         seen.set(names.join("/"), (await handle.getFile()).lastModified);
       });
     },
-    async remove(path) {
+    async remove(path, ifVersion) {
       const names = parts(path, true);
-      try {
-        const folder = await folderOf(names.slice(0, -1), false);
-        await folder.removeEntry(names.at(-1)!);
-      } catch (error) {
-        if (!isMissing(error)) {
-          throw error;
+      await inTurn(async () => {
+        checkVersion(path, await currentText(path), undefined, ifVersion);
+        try {
+          const folder = await folderOf(names.slice(0, -1), false);
+          await folder.removeEntry(names.at(-1)!);
+        } catch (error) {
+          if (!isMissing(error)) {
+            throw error;
+          }
         }
-      }
-      seen.delete(names.join("/"));
+        seen.delete(names.join("/"));
+      });
     },
     watch(onChange) {
       let stopped = false;

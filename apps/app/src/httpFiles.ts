@@ -162,14 +162,13 @@ function createHttpFiles({ api, headers, events, config }: HttpFilesOptions) {
       await call(`${api}/file?path=${encodeURIComponent(path)}`, path, {
         method: "PUT",
         body: text,
-        ...(ifVersion === undefined
-          ? {}
-          : { headers: { [IF_VERSION_HEADER]: ifVersion } }),
+        headers: { [IF_VERSION_HEADER]: ifVersion },
       });
     },
-    async remove(path) {
+    async remove(path, ifVersion) {
       await call(`${api}/file?path=${encodeURIComponent(path)}`, path, {
         method: "DELETE",
+        headers: { [IF_VERSION_HEADER]: ifVersion },
       });
     },
     watch(onChange) {

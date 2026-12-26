@@ -66,6 +66,7 @@ function fakeDirectory(name = "root"): DirectoryHandleLike & {
               text = pending;
               lastModified = clock++;
             },
+            abort: async () => {},
           };
         },
       };
@@ -145,6 +146,51 @@ describe("folder opened in the browser", () => {
     expect(await directoryProjectFiles(root).read("new.eda")).toBe("one\n");
   });
 
+  it("keeps another program's save that lands while the page writes", async () => {
+    // Another program saves, makes or removes the file mid-write.
+    for (const [before, during] of [
+      ["one\n", "outside\n"],
+      [undefined, "outside\n"],
+      ["one\n", undefined],
+    ] as const) {
+      const root = fakeDirectory();
+      if (before) root.touch("a.eda", before);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const get = root.getFileHandle;
+      const racing: DirectoryHandleLike = {
+        ...root,
+        getFileHandle: async (name, options) => {
+          const handle = await get(name, options);
+          return {
+            ...handle,
+            createWritable: async () => {
+              const writable = await handle.createWritable();
+              return {
+                ...writable,
+                write: async (text) => {
+                  await writable.write(text);
+                  if (during) root.touch(name, during);
+                  else await root.removeEntry(name);
+                  await new Promise((resolve) => setTimeout(resolve, 0));
+                },
+              };
+            },
+          };
+        },
+      };
+      await expect(
+        directoryProjectFiles(racing).write(
+          "a.eda",
+          "mine\n",
+          textVersion(before)
+        )
+      ).rejects.toMatchObject({ code: "conflict" });
+      const files = directoryProjectFiles(root);
+      expect(await files.list()).toEqual(during ? ["a.eda"] : []);
+      if (during) expect(await files.read("a.eda")).toBe(during);
+    }
+  });
+
   it("reports files another program changed, but not its own writes", async () => {
     vi.useFakeTimers();
     const root = fakeDirectory();
@@ -154,7 +200,7 @@ describe("folder opened in the browser", () => {
     const seen: string[][] = [];
     const stop = files.watch!((paths) => seen.push(paths));
     await vi.advanceTimersByTimeAsync(10);
-    await files.write("mine.eda", "row b\n");
+    await files.write("mine.eda", "row b\n", textVersion(undefined));
     root.touch("orders.eda", "row c\n");
     await vi.advanceTimersByTimeAsync(150);
     stop();

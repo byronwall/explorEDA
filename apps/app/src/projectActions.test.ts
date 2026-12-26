@@ -2,7 +2,9 @@ import {
   memoryProjectFiles,
   projectFileText,
   readProjectFolder,
+  textVersion,
   type AnalysisProject,
+  type MemoryProjectFiles,
 } from "exploreda";
 import { describe, expect, it } from "vitest";
 import {
@@ -182,7 +184,7 @@ describe("project actions", () => {
       await readProjectFolder(files),
       {
         path: created,
-        name: "West vs East",
+        name: "West vs $$ East",
       }
     );
     expect(renamed).toBe("west-vs-east.eda");
@@ -190,7 +192,7 @@ describe("project actions", () => {
     const folder = await readProjectFolder(files);
     expect(
       folder.analyses.find((analysis) => analysis.path === renamed)!.result.name
-    ).toBe("West vs East");
+    ).toBe("West vs $$ East");
   });
 
   it("never replaces a file made under the next free name since the folder was read", async () => {
@@ -250,6 +252,103 @@ describe("project actions", () => {
     for (const path of ["sales-2.eda", "mix.eda", "west.eda", "sales.eda"]) {
       expect(files.snapshot()[path]).toBe(theirs);
     }
+  });
+
+  /** Runs `outside` once, just before `path` is removed. */
+  function beforeRemove(
+    files: MemoryProjectFiles,
+    path: string,
+    outside: () => void
+  ): MemoryProjectFiles {
+    let done = false;
+    return {
+      ...files,
+      remove: async (item, ...rest) => {
+        if (item === path && !done) {
+          done = true;
+          outside();
+        }
+        return files.remove(item, ...rest);
+      },
+    };
+  }
+
+  it("renames nothing when another program saves the file meanwhile", async () => {
+    const files = memoryProjectFiles({
+      "sales.csv": SALES,
+      "exploreda.eda": "project @shop\n\nsource @sales path=sales.csv\n",
+      "sales.eda": 'eda query=sales\ndashboard "Sales"\n',
+    });
+    // As an editor saves: it empties the file, then writes the new text.
+    const racing = beforeRemove(files, "sales.eda", () =>
+      files.editOutside("sales.eda", "")
+    );
+    const before = files.snapshot();
+    await expect(
+      renameAnalysis(racing, await readProjectFolder(files), {
+        path: "sales.eda",
+        name: "West",
+      })
+    ).rejects.toThrow("sales.eda changed on disk, so it wasn't renamed.");
+    expect(files.snapshot()).toEqual({ ...before, "sales.eda": "" });
+  });
+
+  it("keeps an analysis someone starts to edit while its source is removed", async () => {
+    const files = memoryProjectFiles({
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    });
+    const path = await addDatabaseSources(
+      files,
+      await readProjectFolder(files),
+      {
+        sources: [
+          { sourceId: "plays", database: { connection: "app", table: "p" } },
+        ],
+        main: "plays",
+        projectName: "shop",
+        layout: "visible",
+      }
+    );
+    const theirs = "eda query=plays\n# mine now\n";
+    const racing = beforeRemove(files, path, () =>
+      files.editOutside(path, theirs)
+    );
+    await removeSource(racing, await readProjectFolder(files), "plays");
+    expect(files.snapshot()[path]).toBe(theirs);
+  });
+
+  it("never writes over a query file that holds other text", async () => {
+    const seed = {
+      "exploreda.eda":
+        "project @shop\n\nconnection @app driver=sqlite path=app.db\n",
+    };
+    const files = memoryProjectFiles(seed);
+    const folder = await readProjectFolder(files);
+    // An editor saves the file after the page read the folder.
+    files.editOutside("queries/plays.sql", "SELECT theirs\n");
+    await addDatabaseSources(files, folder, {
+      sources: [
+        {
+          sourceId: "plays",
+          database: {
+            connection: "app",
+            sql: "SELECT mine",
+            sqlFile: "queries/plays.sql",
+          },
+        },
+      ],
+      main: "plays",
+      projectName: "shop",
+      layout: "visible",
+    });
+    expect(files.snapshot()["queries/plays.sql"]).toBe("SELECT theirs\n");
+    // The source reads the query it was added with, not the other text.
+    const next = await readProjectFolder(files);
+    expect(next.databases.plays).toMatchObject({
+      sql: "SELECT mine\n",
+      sqlFile: "queries/plays-2.sql",
+    });
   });
 
   it("removes an unread database source and its untouched analysis", async () => {
@@ -355,7 +454,7 @@ describe("project actions", () => {
       expect(text).toMatch(
         /\nquery @sales glyph=\S+ \{\n {2}source sales\n {2}lookup item via=sales-item on=sales\.item_sk\n\}/
       );
-      await files.write("exploreda.eda", text);
+      await files.write("exploreda.eda", text, textVersion(folder.projectText));
       const next = await readProjectFolder(files);
       expect(next.problems).toEqual([]);
       // The analysis that read the table now has Item's fields.

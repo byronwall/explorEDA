@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
-import { memoryProjectFiles } from "./files";
+import { memoryProjectFiles, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
 import { analysisFileText, projectFileText } from "./writeFolder";
 
@@ -327,7 +327,11 @@ row sales.region title="By region"
           },
         ],
       };
-      await files.write(projectPath, projectFileText(folder, project));
+      await files.write(
+        projectPath,
+        projectFileText(folder, project),
+        textVersion(folder.projectText)
+      );
       const analysis = folder.analyses[0]!;
       await files.write(
         analysis.path,
@@ -337,7 +341,8 @@ row sales.region title="By region"
           analysis.result.views,
           project,
           analysis.result.name
-        )
+        ),
+        textVersion(analysis.text)
       );
 
       const again = await readProjectFolder(files);
