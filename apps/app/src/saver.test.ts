@@ -309,14 +309,25 @@ describe("FolderSaver", () => {
     saver.queue("b.eda", "B0");
     await saver.flush();
     expect(states.at(-1)).toEqual({ status: "saved" });
+
+    // Nor after another program's text takes the edit's place.
+    saver.queue("a.eda", "A2");
+    await expect(saver.flush()).rejects.toThrow("a.eda");
+    saver.cancel("a.eda");
+    expect(states.at(-1)).toEqual({ status: "saved" });
   });
 
   it("knows its own save when the answer to it was lost", async () => {
     const files = memoryProjectFiles({ "a.eda": "A0", "b.eda": "B0" });
     let lose = true;
+    let offline = false;
     const saver = new FolderSaver(
       {
         ...files,
+        read: async (path) => {
+          if (offline) throw new TypeError("Failed to fetch");
+          return files.read(path);
+        },
         write: async (...args) => {
           await files.write(...args);
           if (lose) throw new TypeError("Failed to fetch");
@@ -342,6 +353,9 @@ describe("FolderSaver", () => {
     files.editOutside("a.eda", "outside");
     files.editOutside("b.eda", undefined);
     expect(await saver.changedOutside()).toEqual(["a.eda", "b.eda"]);
+    // A file that can't be read isn't a removed one.
+    offline = true;
+    expect(await saver.changedOutside()).toEqual([]);
   });
 
   it("never writes when it is read-only", async () => {
