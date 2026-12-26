@@ -49,3 +49,39 @@ it("gives the marks one tab stop, which arrow keys move", async () => {
   await act(async () => {});
   expect(stops()).toEqual(["Tick", "A", "Callout"]);
 });
+
+it("gives a table's cells and headings one stop each, kept by column", () => {
+  render(
+    <ChartKeys>
+      <table>
+        <tbody>
+          {["North", "South"].map((row) => (
+            <tr key={row}>
+              <th>
+                <button className="eda-pivot-filter">{row}</button>
+              </th>
+              <td>
+                <button className="eda-pivot-cell">{row} 1</button>
+              </td>
+              <td>
+                <button className="eda-pivot-cell">{row} 2</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ChartKeys>
+  );
+  expect(
+    screen
+      .getAllByRole("button")
+      .filter((item) => item.tabIndex === 0)
+      .map((item) => item.textContent)
+  ).toEqual(["North", "North 1"]);
+
+  act(() => screen.getByRole("button", { name: "North 2" }).focus());
+  press("ArrowDown");
+  expect(screen.getByRole("button", { name: "South 2" })).toHaveFocus();
+  press("ArrowLeft");
+  expect(screen.getByRole("button", { name: "South 1" })).toHaveFocus();
+});

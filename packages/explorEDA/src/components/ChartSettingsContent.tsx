@@ -117,7 +117,7 @@ export function ChartSettingsContent({ settings }: ChartSettingsContentProps) {
   return (
     <div className="eda-settings">
       <div className="eda-settings-head">
-        <h4>Chart settings</h4>
+        <h3>Chart settings</h3>
         <Button
           variant="ghost"
           size="sm"

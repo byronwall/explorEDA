@@ -72,7 +72,7 @@ export function ChartPlacementLayer({
     if (!layer) return;
     // Rows between the sticky toolbar and the bottom of the window.
     const bounds = layer.getBoundingClientRect();
-    const toolbar = document.querySelector("header.eda-workspace-toolbar");
+    const toolbar = document.querySelector(".eda-workspace-toolbar");
     const visibleTop = Math.max(
       bounds.top,
       toolbar?.getBoundingClientRect().bottom ?? 0

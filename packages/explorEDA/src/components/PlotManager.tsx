@@ -217,7 +217,7 @@ export function PlotManager({
   const toolbarEditRef = useRef<HTMLFieldSetElement>(null);
   const toolbarConfigRef = useRef<HTMLFieldSetElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
-  const chartAreaRef = useRef<HTMLElement>(null);
+  const chartAreaRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     toolbarEditRef.current?.toggleAttribute("inert", readOnly);
     toolbarConfigRef.current?.toggleAttribute("inert", readOnly);
@@ -652,7 +652,7 @@ export function PlotManager({
         className="eda-workspace-controls"
         {...panelSpaceAttributes}
       >
-        <header
+        <div
           className="eda-workspace-toolbar"
           data-has-start={toolbarStart ? "" : undefined}
         >
@@ -910,7 +910,7 @@ export function PlotManager({
               {toolbarEnd}
             </div>
           )}
-        </header>
+        </div>
         {openPanel && (
           <WorkspaceSidePanel
             key={openPanel.id}
@@ -1032,7 +1032,8 @@ export function PlotManager({
         {announcement}
       </div>
 
-      <main className="eda-chart-area" ref={chartAreaRef}>
+      {/* The host page owns its main landmark, and can hold many workspaces. */}
+      <div className="eda-chart-area" ref={chartAreaRef}>
         <h2 className="sr-only">Charts</h2>
         {charts.length === 0 && !showStart
           ? null
@@ -1097,7 +1098,7 @@ export function PlotManager({
                 })}
               </ChartGridLayout>
             )}
-      </main>
+      </div>
 
       {/* The status bar keeps the row count and filter scope in view at the
           bottom of the workspace while the charts scroll. */}

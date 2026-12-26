@@ -72,10 +72,10 @@ export function SchemaLayersMenu({
           size="sm"
           className="eda-schema-text-button"
           tooltip="Show or hide lines, relationships, and unused tables"
-          aria-label="Layers"
+          aria-label={`Layers ${shown} shown`}
         >
           <Layers aria-hidden="true" />
-          <span className="eda-schema-button-label">Layers</span>
+          <span className="eda-schema-button-label">Layers</span>{" "}
           <span className="eda-schema-layer-count">{shown}</span>
         </Button>
       </PopoverTrigger>

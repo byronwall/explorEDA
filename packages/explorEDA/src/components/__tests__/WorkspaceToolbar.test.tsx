@@ -99,7 +99,12 @@ describe("workspace toolbar", () => {
     expect(within(status).getByRole("status")).toHaveTextContent(
       "Showing 2 of 2 rows"
     );
-    expect(follows(screen.getByRole("main"), status)).toBe(true);
+    expect(
+      follows(
+        screen.getByRole("heading", { name: "Charts" }).parentElement!,
+        status
+      )
+    ).toBe(true);
   });
 
   it("keeps Rows reachable in read-only previews and keeps its edits local", async () => {

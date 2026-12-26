@@ -1376,14 +1376,15 @@ function SchemaRowItem({
           ? typeIcons[row.dataType]
           : undefined;
   const type = row.dataType ? typeLabels[row.dataType] : undefined;
+  // What the row shows leads its name, so a voice command can say it.
   const facts = [
+    row.detail,
     row.kind === "step"
       ? "step"
       : row.kind === "use" || row.kind === "table"
         ? undefined
         : type,
     row.kind === "table" ? (row.open ? "open" : "folded") : undefined,
-    row.detail,
     row.key ? "key" : undefined,
     row.calculation ? `calculated: ${row.calculation.expression}` : undefined,
     row.status === "missing" ? "missing from its query" : undefined,
@@ -1415,7 +1416,7 @@ function SchemaRowItem({
           <Icon />
         ) : null}
       </span>
-      <span className="eda-schema-label">{row.label}</span>
+      <span className="eda-schema-label">{row.label}</span>{" "}
       {row.detail && (
         <span className="eda-schema-row-detail">{row.detail}</span>
       )}

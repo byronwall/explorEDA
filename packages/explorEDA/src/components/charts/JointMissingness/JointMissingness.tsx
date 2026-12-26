@@ -283,8 +283,8 @@ export function JointMissingness({
     return (
       <span
         style={{
-          background: `color-mix(in srgb, ${themeColors.mark} ${Math.round(Math.min(1, share * 1.6) * 100)}%, transparent)`,
-          color: share > 0.35 ? "white" : undefined,
+          // A wash the theme's text still reads on, in light and dark.
+          background: `color-mix(in srgb, ${themeColors.mark} ${Math.round(Math.min(1, share * 1.6) * 55)}%, transparent)`,
         }}
       >
         {sharePercent(count, total)}
