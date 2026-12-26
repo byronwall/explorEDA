@@ -9,6 +9,7 @@ import { FacetSettingsTab } from "./settings/FacetSettingsTab";
 import { LabelsSettingsTab } from "./settings/LabelsSettingsTab";
 import { MainSettingsTab } from "./settings/MainSettingsTab";
 import { AnnotationsSettingsTab } from "./settings/annotations/AnnotationsSettingsTab";
+import { getChartTitle } from "./charts/chartAccessibility";
 import { chartDrawsAnnotations } from "@/lib/annotations/types";
 import { dateBound } from "@/lib/valueParsing";
 import { TabContainer } from "./settings/TabContainer";
@@ -185,6 +186,9 @@ export function ChartSettingsContent({ settings }: ChartSettingsContentProps) {
           ),
           labels: (
             <LabelsSettingsTab
+              // The title its type and fields give it names the chart. Text
+              // typed for one chart ends when the host shows another here.
+              key={getChartTitle({ ...localSettings, title: "" })}
               settings={localSettings}
               onSettingChange={handleSettingChange}
             />

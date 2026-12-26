@@ -287,6 +287,30 @@ export function ThreeDScatterChart({
   const placeOverlayRef = useRef(placeOverlay);
   placeOverlayRef.current = placeOverlay;
 
+  /** Saves a move that still waits for the camera to rest. */
+  const saveMove = useCallback(() => {
+    if (!timeoutRef.current || !cameraStateRef.current) return;
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+    savedCameraRef.current = cameraStateRef.current;
+    updateChart(settings.id, {
+      cameraPosition: cameraStateRef.current.position,
+      cameraTarget: cameraStateRef.current.target,
+    });
+  }, [settings.id, updateChart]);
+
+  // A key ends a move, as the pointer leaving does: Undo or Delete comes
+  // next, and its step must hold the move. A chart the host takes away
+  // drops its waiting move, so it never writes over what replaced it.
+  useEffect(() => {
+    window.addEventListener("keydown", saveMove, true);
+    return () => {
+      window.removeEventListener("keydown", saveMove, true);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    };
+  }, [saveMove]);
+
   // Initialize Three.js scene
   useEffect(() => {
     const container = canvasHostRef.current;
@@ -299,8 +323,13 @@ export function ThreeDScatterChart({
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-    camera.position.copy(settings.cameraPosition);
-    camera.lookAt(settings.cameraTarget);
+    // A scene built again at a new size stays at a move that hasn't saved.
+    const start = (timeoutRef.current && cameraStateRef.current) || {
+      position: settings.cameraPosition,
+      target: settings.cameraTarget,
+    };
+    camera.position.copy(start.position);
+    camera.lookAt(start.target);
     // A tall chart narrows the view, so zoom out until the cube fits across.
     camera.zoom = Math.min(1, width / height);
     camera.updateProjectionMatrix();
@@ -326,7 +355,7 @@ export function ThreeDScatterChart({
     });
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(settings.cameraTarget);
+    controls.target.copy(start.target);
     controls.enableDamping = false;
     controlsRef.current = controls;
     // Save only the camera a person moves. `update()` for a saved camera,
@@ -352,16 +381,7 @@ export function ThreeDScatterChart({
         clearTimeout(timeoutRef.current);
       }
 
-      timeoutRef.current = setTimeout(() => {
-        if (cameraStateRef.current) {
-          savedCameraRef.current = cameraStateRef.current;
-          updateChart(settings.id, {
-            cameraPosition: cameraStateRef.current.position,
-            cameraTarget: cameraStateRef.current.target,
-          });
-        }
-        timeoutRef.current = null;
-      }, 1000);
+      timeoutRef.current = setTimeout(saveMove, 1000);
 
       showBackFaces(scene, camera);
       renderer.render(scene, camera);
@@ -389,10 +409,6 @@ export function ThreeDScatterChart({
       // Our own forceContextLoss below must not show the message.
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
       releaseReader();
       controls.dispose();
       renderer.dispose();
@@ -402,7 +418,7 @@ export function ThreeDScatterChart({
     };
     // Camera vectors are applied by the separate sync effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, height, settings.id, updateChart]);
+  }, [width, height, saveMove]);
 
   // Apply saved camera changes without rebuilding the scene.
   useEffect(() => {
@@ -509,7 +525,11 @@ export function ThreeDScatterChart({
         }
         setHovered(pickPoint(event.clientX, event.clientY));
       }}
-      onPointerLeave={() => setHovered(null)}
+      onPointerLeave={() => {
+        setHovered(null);
+        // A press on Remove comes next, and its undo step needs this move.
+        saveMove();
+      }}
       onPointerDown={() => setHovered(null)}
     >
       <div

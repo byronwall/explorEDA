@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { tickStep } from "d3-array";
 import {
   useHeldTyping,
@@ -33,14 +33,12 @@ function NumberField({
   label,
   value,
   onCommit,
-  onFocus,
   onBlur,
   valid = (number) => Number.isFinite(number),
 }: {
   label: string;
   value: number;
   onCommit: (value: number) => void;
-  onFocus?: () => void;
   onBlur?: () => void;
   valid?: (value: number) => boolean;
 }) {
@@ -61,7 +59,6 @@ function NumberField({
       onFocus={() => {
         setFocused(true);
         typing.onFocus();
-        onFocus?.();
       }}
       onBlur={() => {
         setFocused(false);
@@ -85,6 +82,15 @@ function startingWidth(values: number[], count: number) {
   return step > 0 && Number.isFinite(step) ? step : 1;
 }
 
+/**
+ * A grid or a pair of limits as text, to tell whether two are the same. The
+ * keys have one order, so a host may send them in any.
+ */
+const gridText = (grid: WidthBinning | undefined) =>
+  JSON.stringify(grid, ["mode", "width", "origin", "firstIndex", "lastIndex"]);
+const limitsText = (limits: SpecLimits) =>
+  JSON.stringify(limits, ["lower", "upper"]);
+
 /** The Bins section of a histogram's settings: auto count or a saved grid. */
 export function HistogramSettingsSection({
   settings,
@@ -102,34 +108,26 @@ export function HistogramSettingsSection({
     setHistogram({ ...settings.histogram, binning: next });
   // Typing keeps the whole grid it made, so a host that sets any part of the
   // grid itself wins, and no field works out its edges on another grid.
-  const { type, end } = useTypedValue(JSON.stringify(width), (grid) =>
+  const { typed, type, end } = useTypedValue(gridText(width), (grid) =>
     setBinning(JSON.parse(grid!) as WidthBinning)
   );
-  const typeBinning = (next: WidthBinning) => type(JSON.stringify(next));
+  const typeBinning = (next: WidthBinning) => type(gridText(next));
   const fit = (next: Pick<WidthBinning, "width" | "origin">) =>
     setBinning({
       mode: "width",
       ...next,
       ...fitIndices(source, next.width, next.origin),
     });
-  // The range a width or origin edit keeps, read when the field takes focus,
-  // so each keystroke rebins the same values instead of the last keystroke's.
-  const range = useRef<{ first: number; last: number } | undefined>(undefined);
-  const keepRange = () => {
-    if (width)
-      range.current = {
-        first: edgeAt(width.origin, width.width, width.firstIndex),
-        last: edgeAt(width.origin, width.width, width.lastIndex),
-      };
-  };
-  const dropRange = () => {
-    end();
-    range.current = undefined;
-  };
   const regrid = (next: Pick<WidthBinning, "width" | "origin">) => {
     if (!width) return;
-    if (!range.current) keepRange();
-    const { first, last } = range.current!;
+    // A width or origin edit keeps the range of the grid it started on, so
+    // each keystroke rebins the same values instead of the last keystroke's.
+    // A grid the host sets ends the typing, and the next keystroke starts there.
+    const from = typed?.before
+      ? (JSON.parse(typed.before) as WidthBinning)
+      : width;
+    const first = edgeAt(from.origin, from.width, from.firstIndex);
+    const last = edgeAt(from.origin, from.width, from.lastIndex);
     typeBinning({
       mode: "width",
       ...next,
@@ -199,8 +197,7 @@ export function HistogramSettingsSection({
               label="Bin width"
               value={width.width}
               valid={(value) => !widthProblem(value, width.origin)}
-              onFocus={keepRange}
-              onBlur={dropRange}
+              onBlur={end}
               onCommit={(value) =>
                 regrid({ width: value, origin: width.origin })
               }
@@ -209,8 +206,7 @@ export function HistogramSettingsSection({
             <NumberField
               label="Bin origin"
               value={width.origin}
-              onFocus={keepRange}
-              onBlur={dropRange}
+              onBlur={end}
               onCommit={(value) =>
                 regrid({ width: width.width, origin: value })
               }
@@ -351,7 +347,7 @@ export function SpecSettingsSection({
     });
   };
   // Both limits together: a host that sets either one wins.
-  const { type, end } = useTypedValue(JSON.stringify(spec), (limits) =>
+  const { type, end } = useTypedValue(limitsText(spec), (limits) =>
     set(JSON.parse(limits) as SpecLimits)
   );
   return (
@@ -370,7 +366,7 @@ export function SpecSettingsSection({
                   spec.upper === undefined ||
                   lower <= spec.upper
                 }
-                onCommit={(lower) => type(JSON.stringify({ ...spec, lower }))}
+                onCommit={(lower) => type(limitsText({ ...spec, lower }))}
                 onBlur={end}
               />
             </span>
@@ -386,7 +382,7 @@ export function SpecSettingsSection({
                   spec.lower === undefined ||
                   upper >= spec.lower
                 }
-                onCommit={(upper) => type(JSON.stringify({ ...spec, upper }))}
+                onCommit={(upper) => type(limitsText({ ...spec, upper }))}
                 onBlur={end}
               />
             </span>

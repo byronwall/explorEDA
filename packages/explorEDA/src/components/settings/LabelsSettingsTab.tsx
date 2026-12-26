@@ -5,6 +5,7 @@ import {
   readThemeTypography,
 } from "../charts/chartTypography";
 import { Button } from "../ui/button";
+import { HeldInput } from "./annotations/annotationInputs";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ActionTooltip } from "../ui/tooltip";
@@ -74,28 +75,26 @@ export function LabelsSettingsTab({
     <div className="space-y-2.5">
       <div className="eda-setting-grid">
         <Label htmlFor="chart-title">Chart title</Label>
-        <Input
+        <HeldInput
           id="chart-title"
           value={settings.title || ""}
-          onChange={(e) => onSettingChange("title", e.target.value)}
+          onChange={(value) => onSettingChange("title", value)}
           placeholder="Enter chart title"
         />
 
         <Label htmlFor="chart-subtitle">Subtitle</Label>
-        <Input
+        <HeldInput
           id="chart-subtitle"
           value={settings.subtitle ?? ""}
-          onChange={(e) =>
-            onSettingChange("subtitle", e.target.value || undefined)
-          }
+          onChange={(value) => onSettingChange("subtitle", value || undefined)}
           placeholder="What the chart shows, for whom"
         />
 
         <Label htmlFor="chart-note">Source note</Label>
-        <Input
+        <HeldInput
           id="chart-note"
           value={settings.note ?? ""}
-          onChange={(e) => onSettingChange("note", e.target.value || undefined)}
+          onChange={(value) => onSettingChange("note", value || undefined)}
           placeholder="Source: …"
         />
 
@@ -165,18 +164,18 @@ export function LabelsSettingsTab({
         ) && (
           <>
             <Label htmlFor="chart-x-label">X axis & units</Label>
-            <Input
+            <HeldInput
               id="chart-x-label"
               value={settings.xAxisLabel || ""}
-              onChange={(e) => onSettingChange("xAxisLabel", e.target.value)}
+              onChange={(value) => onSettingChange("xAxisLabel", value)}
               placeholder="Enter X axis label"
             />
 
             <Label htmlFor="chart-y-label">Y axis & units</Label>
-            <Input
+            <HeldInput
               id="chart-y-label"
               value={settings.yAxisLabel || ""}
-              onChange={(e) => onSettingChange("yAxisLabel", e.target.value)}
+              onChange={(value) => onSettingChange("yAxisLabel", value)}
               placeholder="Enter Y axis label"
             />
             <p className="col-start-2 text-xs text-muted-foreground">

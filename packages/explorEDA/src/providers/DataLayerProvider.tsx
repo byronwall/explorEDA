@@ -60,7 +60,13 @@ import {
   SavedDataStructure,
   SavedRow,
 } from "@/types/SavedDataStructure";
-import { createContext, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { onLocatorReady } from "@/lib/boundaries/locate";
 import "@/lib/boundaries/regionFunction";
 import { createStore, useStore } from "zustand";
@@ -1714,6 +1720,11 @@ export function DataLayerProvider<T extends DatumObject>({
   if (!storeRef.current) {
     storeRef.current = createDataLayerStore<T>(props);
   }
+  // The host's newest settings, which the effect below then puts in the store.
+  const incomingRef = useRef(nextSavedData);
+  useLayoutEffect(() => {
+    incomingRef.current = nextSavedData;
+  }, [nextSavedData]);
 
   useEffect(() => {
     const store = storeRef.current!;
@@ -1802,6 +1813,9 @@ export function DataLayerProvider<T extends DatumObject>({
     onAppliedRef.current?.(applied);
 
     const report = (state: DataLayerState<T>, closing = false) => {
+      // An editor the host closed while it set new settings ends its edit
+      // before they arrive. The old ones must not go back over them.
+      if (incomingRef.current !== propsRef.current.savedData) return;
       const savedData = state.saveToStructure();
       const nextFingerprint = getSavedStateFingerprint(savedData);
       // Note who made each change as it lands, also during a held edit:
