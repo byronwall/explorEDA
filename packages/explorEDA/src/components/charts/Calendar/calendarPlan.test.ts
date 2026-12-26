@@ -207,6 +207,24 @@ describe("planCalendar", () => {
     ]);
   });
 
+  it("leaves unmarked a day whose rows a time bound cuts out", () => {
+    const selected = plan({
+      year: 2024,
+      filters: [
+        {
+          type: "date-range",
+          field: "date",
+          min: "2024-01-01T13:00",
+          max: "2024-03",
+        },
+      ],
+    });
+    // Jan 1 has rows at 00:00 and 12:00 only. Jan 2 has no rows to ask.
+    expect(day(selected, "2024-01-01").selected).toBe(false);
+    expect(day(selected, "2024-01-02").selected).toBe(true);
+    expect(day(selected, "2024-02-29").selected).toBe(true);
+  });
+
   it("reads a selection typed as months as its first and last days", () => {
     const filters = [
       {

@@ -6,7 +6,7 @@ import {
 } from "@/lib/valueParsing";
 import { categoryIncludes } from "@/lib/categories";
 import { inSpecRegion, type SpecLimits } from "@/lib/specification";
-import { datum, Filter } from "@/types/FilterTypes";
+import { datum, DateRangeFilter, Filter } from "@/types/FilterTypes";
 
 /**
  * Whether a value passes a filter. A spec-status filter reads the limits of
@@ -86,4 +86,32 @@ export function applyFilter(
   }
 
   return false;
+}
+
+/**
+ * Which date buckets, such as days or weeks, a date filter selects: those
+ * with a row the filter keeps. A bucket with no rows has none to ask, so the
+ * filter is asked about its first moment from the filter's start.
+ */
+export function selectedBuckets(
+  filter: DateRangeFilter,
+  ids: readonly number[],
+  data: Record<number, datum>,
+  bucketOf: (value: datum) => number | undefined
+): (start: number, end: number) => boolean {
+  const held = new Set<number>();
+  const passing = new Set<number>();
+  for (const id of ids) {
+    const start = bucketOf(data[id]);
+    if (start === undefined) continue;
+    held.add(start);
+    if (!passing.has(start) && applyFilter(data[id], filter))
+      passing.add(start);
+  }
+  const min = filter.min === undefined ? -Infinity : dateBound(filter.min);
+  return (start, end) => {
+    if (held.has(start)) return passing.has(start);
+    const first = Math.max(start, min);
+    return first < end && applyFilter(first, filter);
+  };
 }

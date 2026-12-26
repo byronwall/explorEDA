@@ -3,6 +3,7 @@ import { DAY_MS, rollupByDay, utcDay } from "@/lib/dailyRollup";
 import type { datum } from "@/types/ChartTypes";
 import type { DateRangeFilter } from "@/types/FilterTypes";
 import { dateBound } from "@/lib/valueParsing";
+import { selectedBuckets } from "@/hooks/applyFilter";
 import { heatFill, heatText, planHeatScale } from "../heatScale";
 import type { CalendarSettings } from "./definition";
 
@@ -275,11 +276,18 @@ export function planCalendar({
     (item): item is DateRangeFilter =>
       item.type === "date-range" && item.field === settings.field
   );
+  // A day is selected when the row filter keeps a row of it.
+  const selected =
+    filter &&
+    selectedBuckets(
+      filter,
+      snapshot.allIds,
+      snapshot.dateData,
+      (value) => utcDay(value)?.start
+    );
   // The row filter's own bounds: "2024-06" reaches the end of June.
   const from = filter?.min === undefined ? -Infinity : dateBound(filter.min);
   const to = filter?.max === undefined ? Infinity : dateBound(filter.max, true);
-  const inFilter = (start: number) =>
-    from <= to && start + DAY_MS > from && start <= to;
   // A day or month name clears only a selection of exactly its own days.
   const endDay = (text: string | undefined, time: number, edge: number) =>
     edge % DAY_MS === 0 ? new Date(time).toISOString().slice(0, 10) : text;
@@ -322,7 +330,7 @@ export function planCalendar({
       position,
       fill,
       textFill: state === "value" ? heatText(position) : "currentColor",
-      selected: filter ? inFilter(start) : undefined,
+      selected: selected?.(start, start + DAY_MS),
     };
   });
 
