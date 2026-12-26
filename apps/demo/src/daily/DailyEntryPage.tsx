@@ -38,6 +38,8 @@ import {
   type SavedDataStructure,
 } from "exploreda";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { inlineLinkClass } from "../docs/components/chrome";
 import { SiteNav } from "../landing/SiteNav";
 import {
   assetPath,
@@ -46,6 +48,7 @@ import {
   kindLabel,
   kindLabels,
   loadDailyEntry,
+  partName,
   publishedEntries,
   remakeEntries,
   todayKey,
@@ -748,7 +751,11 @@ function DayLink({
     (direction === "older" ? "Previous" : "Next") + (remake ? "" : " day");
   if (!entry)
     return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground/50">
+      <span
+        role="link"
+        aria-disabled="true"
+        className="inline-flex items-center gap-1 text-muted-foreground/50"
+      >
         {direction === "older" && (
           <ChevronLeft className="size-4" aria-hidden="true" />
         )}
@@ -808,7 +815,11 @@ function SeriesTabs({ entry, all }: { entry: DailyEntry; all: DailyEntry[] }) {
               {part.published > today && part.id !== entry.id ? (
                 <span
                   className="daily-book-tab daily-book-tab-later"
-                  aria-label={`Part ${part.series!.part}, ${formatDay(part.published)}: ${part.title}`}
+                  aria-label={partName(
+                    part.series!.part,
+                    part.series!.label,
+                    `${formatDay(part.published)}: ${part.title}`
+                  )}
                 >
                   {index}
                   {label}
@@ -817,7 +828,11 @@ function SeriesTabs({ entry, all }: { entry: DailyEntry; all: DailyEntry[] }) {
                 <Link
                   to={dailyPath(part)}
                   aria-current={part.id === entry.id ? "page" : undefined}
-                  aria-label={`Part ${part.series!.part}: ${part.title}`}
+                  aria-label={partName(
+                    part.series!.part,
+                    part.series!.label,
+                    part.title
+                  )}
                   className="daily-book-tab"
                 >
                   {index}
@@ -928,7 +943,7 @@ export default function DailyEntryPage() {
             <p className="text-muted-foreground">
               <Link
                 to={remake ? "/remakes" : "/daily"}
-                className="text-site-accent transition-colors duration-150 hover:text-foreground"
+                className={inlineLinkClass}
               >
                 {remake ? "Remakes" : "Daily data viz"}
               </Link>
@@ -962,10 +977,7 @@ export default function DailyEntryPage() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <p className="text-sm text-muted-foreground">
               {kindLabel(entry)} · {entry.industry} · {entry.analysis} ·{" "}
-              <a
-                href="#data"
-                className="text-site-accent transition-colors duration-150 hover:text-foreground"
-              >
+              <a href="#data" className={inlineLinkClass}>
                 {source?.title ?? entry.family}
               </a>
             </p>
@@ -994,10 +1006,7 @@ export default function DailyEntryPage() {
               <div className="mt-3 grid gap-x-10 gap-y-4 text-sm leading-relaxed md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div>
                   <p>
-                    <a
-                      href={source.url}
-                      className="font-medium text-site-accent transition-colors duration-150 hover:text-foreground"
-                    >
+                    <a href={source.url} className={inlineLinkClass}>
                       {source.title}
                     </a>
                     <span className="text-muted-foreground">
@@ -1008,10 +1017,7 @@ export default function DailyEntryPage() {
                   <p className="mt-1 text-muted-foreground">{source.notes}</p>
                   <p className="mt-1 text-muted-foreground">
                     {source.version} ·{" "}
-                    <a
-                      href={source.license_url}
-                      className="text-site-accent transition-colors duration-150 hover:text-foreground"
-                    >
+                    <a href={source.license_url} className={inlineLinkClass}>
                       {source.license}
                     </a>
                   </p>
@@ -1022,7 +1028,10 @@ export default function DailyEntryPage() {
                       <a
                         href={assetPath(table.path)}
                         download
-                        className="inline-flex items-center gap-1.5 text-site-accent transition-colors duration-150 hover:text-foreground"
+                        className={cn(
+                          "inline-flex items-center gap-1.5",
+                          inlineLinkClass
+                        )}
                       >
                         <Download className="size-3.5" aria-hidden="true" />
                         {table.path.split("/").pop()}
@@ -1036,7 +1045,10 @@ export default function DailyEntryPage() {
                     <a
                       href={assetPath(entry.entryPath)}
                       download
-                      className="inline-flex items-center gap-1.5 text-site-accent transition-colors duration-150 hover:text-foreground"
+                      className={cn(
+                        "inline-flex items-center gap-1.5",
+                        inlineLinkClass
+                      )}
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                       {entry.entry}
