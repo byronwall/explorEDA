@@ -134,3 +134,46 @@ it("resizes from a corner, shows the grip's cursor, and resets on a click outsid
   expect(change).toHaveBeenLastCalledWith(null);
   expect(container.querySelector(".eda-brush")).toBeNull();
 });
+
+it("offers a click on an edge to the chart, for a mark narrower than the grips", () => {
+  window.PointerEvent = MouseEvent as typeof PointerEvent;
+  const change = vi.fn();
+  const pick = vi.fn(([x]: [number, number]) => x > 20);
+  const dead = vi.fn();
+  function Harness() {
+    const ref = useRef<SVGSVGElement>(null);
+    const brush = useBrush({
+      svgRef: ref,
+      marginLeft: 0,
+      marginTop: 0,
+      innerWidth: 200,
+      innerHeight: 100,
+      mode: "horizontal",
+      // A selected bar 4px wide.
+      defaultExtent: [
+        [20, 0],
+        [24, 100],
+      ],
+      onBrushChange: change,
+      onPlotClick: pick,
+      onDeadClick: dead,
+    });
+    return (
+      <svg
+        ref={ref}
+        onPointerDown={brush.handlePointerDown}
+        onPointerUp={brush.handlePointerUp}
+      />
+    );
+  }
+  const { container } = render(<Harness />);
+  const svg = container.querySelector("svg")!;
+  for (const x of [22, 27, 18]) {
+    fireEvent.pointerDown(svg, { clientX: x, clientY: 50, button: 0 });
+    fireEvent.pointerUp(svg, { clientX: x, clientY: 50 });
+  }
+  expect(pick).toHaveBeenCalledTimes(3);
+  // An edge click that selects nothing keeps the selection.
+  expect(dead).not.toHaveBeenCalled();
+  expect(change).not.toHaveBeenCalled();
+});

@@ -243,7 +243,7 @@ describe("planHeatmap", () => {
     ).toEqual([{ type: "value", field: "Channel", values: ["Web"] }]);
   });
 
-  it("marks every weekly column up to the end of a month typed as the last bound", () => {
+  it("marks every weekly column that a date range overlaps", () => {
     const days: datum[] = ["2024-06-03", "2024-06-24", "2024-07-01"];
     const ids = days.map((_, id) => id);
     const column = (values: datum[]) =>
@@ -252,7 +252,15 @@ describe("planHeatmap", () => {
       settings: settings({
         columnField: "Day",
         columnInterval: "week",
-        filters: [{ type: "date-range", field: "Day", max: "2024-06" }],
+        filters: [
+          // Starts inside the week of June 3, whose later days still pass.
+          {
+            type: "date-range",
+            field: "Day",
+            min: "2024-06-05",
+            max: "2024-06",
+          },
+        ],
       }),
       width: 480,
       height: 320,

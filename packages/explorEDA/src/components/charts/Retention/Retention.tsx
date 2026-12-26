@@ -266,6 +266,13 @@ export function Retention({
   const headerText = (index: number) =>
     cellWidth >= 58 ? `${periodName} ${index}` : String(index);
 
+  // Tab stops on the selected cell, or on the first one when it is not shown.
+  const tabStop = cohorts.some((cohort) =>
+    cohort.cells.some((cell) => cell.observed && cell.id === selectedId)
+  )
+    ? selectedId
+    : cohorts[0]!.cells[0]!.id;
+
   const cellAt = (cohort: RetentionCohort, cell: RetentionCell, y: number) => {
     const x = left + cell.period * cellWidth;
     if (!cell.observed) return null;
@@ -327,9 +334,7 @@ export function Retention({
           strokeWidth={isSelected || isTraced ? 1.5 : 1}
           className="chart-mark cursor-pointer outline-none"
           role="button"
-          tabIndex={
-            cell.id === (selectedId ?? cohorts[0]!.cells[0]!.id) ? 0 : -1
-          }
+          tabIndex={cell.id === tabStop ? 0 : -1}
           aria-pressed={isSelected}
           aria-label={label}
           onPointerEnter={() => setHovered(cell.id)}

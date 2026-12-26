@@ -418,3 +418,26 @@ it("names a range that leaves out its upper edge", () => {
     formatFilterLabel({ type: "range", field: "Score", min: 0, max: 0.5 })
   ).toBe("Score: 0–0.5");
 });
+
+it("names the last day of an end month where the field shows days", () => {
+  const filter = {
+    type: "date-range" as const,
+    field: "Day",
+    min: "2024-05",
+    max: "2024-06",
+  };
+  // A field with no date format shows both months as written.
+  expect(formatFilterLabel(filter)).toBe("Day: 2024-05–2024-06");
+  const days = (value: unknown) => {
+    const text = String(value);
+    return text.length === 7 ? `${text}-01` : text;
+  };
+  expect(
+    formatFilterLabel(filter, {
+      name: (field) => field,
+      bounds: (_, min, max) => [days(min), days(max)],
+      value: (_, value) => days(value),
+      rounds: () => false,
+    })
+  ).toBe("Day: 2024-05-01–2024-06-30");
+});

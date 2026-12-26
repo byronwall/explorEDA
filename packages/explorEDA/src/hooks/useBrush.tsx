@@ -170,11 +170,11 @@ export function useBrush({
     if (!active.moved) {
       // A click outside the selection clears it unless the chart selects what
       // was clicked. A click inside may also narrow it to what was clicked.
-      // A click on an edge does nothing.
-      if (gripsResize(...active.grips)) return;
+      // The chart gets a click on an edge too, since a mark can be narrower
+      // than the grips. An edge click that selects nothing does nothing.
       const inside = active.grips[0] !== "draw";
       const handled = onPlotClick?.(active.start, event) ?? false;
-      if (handled) return;
+      if (handled || gripsResize(...active.grips)) return;
       if (onDeadClick) onDeadClick(inside);
       else if (!inside) onBrushChange?.(null);
       return;

@@ -150,6 +150,15 @@ describe("Retention", () => {
     expect(trace).toHaveTextContent("The data ends on 2025-01-29");
   });
 
+  it("keeps a Tab stop when the selected cell is not shown", () => {
+    const { container } = renderRetention({
+      ...settings,
+      selectedCell: "2024-12-30:1",
+      filters: [{ type: "value", field: "user", values: ["a"] }],
+    });
+    expect(container.querySelectorAll("svg [tabindex='0']")).toHaveLength(1);
+  });
+
   it("saves and restores through saved data and dashboard text", () => {
     renderRetention({
       ...settings,
