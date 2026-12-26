@@ -732,7 +732,10 @@ export function compileDocument(
               suggestion: "Use :num, :cat, :date, or :bool.",
             }
           );
-        } else if (actual !== expected) {
+        } else if (
+          actual !== expected &&
+          (conversion || !isUntypedField(native, rows, options.fields))
+        ) {
           report(
             "warning",
             "contract",
@@ -2305,6 +2308,9 @@ export function compileDocument(
         values.push(...same);
         continue;
       }
+      values.push(text);
+      // With no rows at all, no value occurs, so the text isn't wrong.
+      if (!rows.length) continue;
       const near = closestName(text, present.keys());
       report(
         "warning",
@@ -2318,7 +2324,6 @@ export function compileDocument(
             : "Check the spelling, or write null for missing values.",
         }
       );
-      values.push(text);
     }
     return { type: "value", field, values };
   }

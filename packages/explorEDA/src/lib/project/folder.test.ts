@@ -572,7 +572,7 @@ query @all "All sales" glyph=◆ {
           "v.eda":
             "eda query=d\nrow d.region\nhist d.amount\nline x=d.day y=d.amount\n",
           "n.eda.md":
-            "```eda\neda query=d\nrow d.region\n```\n\n```eda\neda query=e\nline x=e.day y=e.amount\n```\n",
+            '```eda\neda query=d\namount:num=d.amount\nrow d.region where."d.region"=East\n```\n\n```eda\neda query=e\nline x=e.day y=e.amount\n```\n',
         })
       );
     const charts = (folder: Awaited<ReturnType<typeof read>>) =>
