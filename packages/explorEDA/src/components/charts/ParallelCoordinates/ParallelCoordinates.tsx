@@ -840,7 +840,7 @@ export function ParallelCoordinates({
             >
               <button
                 type="button"
-                className={`-mt-1 h-6 min-w-6 max-w-full truncate rounded px-1 text-xs font-semibold leading-6 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring ${
+                className={`-mt-1 h-6 min-w-6 max-w-full truncate rounded px-1 pt-1 text-xs font-semibold leading-5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring ${
                   reorder?.index === axis.index
                     ? "cursor-grabbing bg-accent"
                     : "cursor-grab"
@@ -915,7 +915,7 @@ export function ParallelCoordinates({
               <Button
                 variant="ghost"
                 size="icon"
-                className={`-mx-0.5 -mb-1 size-6 ${axis.inverted ? "text-primary" : "text-muted-foreground"}`}
+                className={`-mx-0.5 -mb-1 size-6 pb-1 ${axis.inverted ? "text-primary" : "text-muted-foreground"}`}
                 aria-label={`Flip ${axis.label}`}
                 aria-pressed={axis.inverted}
                 tooltip={
@@ -939,7 +939,7 @@ export function ParallelCoordinates({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="-mx-0.5 -mb-1 size-6 text-muted-foreground"
+                  className="-mx-0.5 -mb-1 size-6 pb-1 text-muted-foreground"
                   aria-label={`Clear ${axis.label} selection`}
                   tooltip={`Clear the ${axis.label} selection (${axis.matching?.toLocaleString() ?? 0} rows in range).`}
                   onClick={() => commitFilter(axis.field, undefined)}

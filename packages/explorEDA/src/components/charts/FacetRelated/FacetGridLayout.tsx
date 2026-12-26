@@ -249,7 +249,7 @@ export function FacetGridLayout({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="-my-0.5 size-6 text-muted-foreground hover:text-foreground"
+                                className="-my-0.5 -mr-0.5 size-6 text-muted-foreground hover:text-foreground"
                                 tooltip="Focus facet"
                                 data-export="omit"
                                 aria-label={`Focus ${formatFacetValue(rowVariable, facet.rowRawValue)}${facet.columnRawValue !== null ? `, ${formatFacetValue(columnVariable, facet.columnRawValue)}` : ""} facet`}

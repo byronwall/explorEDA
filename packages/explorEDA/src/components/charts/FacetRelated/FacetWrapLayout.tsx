@@ -119,7 +119,7 @@ export function FacetWrapLayout({
               <Button
                 variant="ghost"
                 size="icon"
-                className="-my-1 size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                className="-mx-0.5 -my-1 size-6 shrink-0 text-muted-foreground hover:text-foreground"
                 tooltip="Focus facet"
                 data-export="omit"
                 aria-label={`Focus ${formatFacetValue(rowVariable, facet.rowRawValue)} facet`}
