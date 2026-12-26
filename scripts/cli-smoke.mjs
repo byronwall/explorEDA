@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -28,6 +29,10 @@ if (!tarball.endsWith(".tgz")) {
 }
 
 const cwd = mkdtempSync(path.join(tmpdir(), "exploreda-smoke-"));
+// About 0.2 GB of installed packages, so it goes on every exit, a failure too.
+process.on("exit", () =>
+  rmSync(cwd, { recursive: true, force: true, maxRetries: 5 })
+);
 const runSync = (command, args) =>
   spawnSync(command, args, { cwd, encoding: "utf8" });
 
