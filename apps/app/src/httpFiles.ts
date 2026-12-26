@@ -97,8 +97,15 @@ export type AppFiles = Omit<ProjectFiles, "watch"> & {
   info(): Promise<ServerInfo>;
   config(): Promise<GlobalConfig>;
   setConfig(change: Partial<GlobalConfig>): Promise<GlobalConfig>;
-  /** `by` names who saved, when another person's save changed the files. */
-  watch?(onChange: (paths: string[], by?: string) => void): () => void;
+  /**
+   * `by` names who saved, when another person's save changed the files.
+   * `onGap` runs when word of changes starts again after it stopped: the
+   * changes made meanwhile were never reported.
+   */
+  watch?(
+    onChange: (paths: string[], by?: string) => void,
+    onGap?: () => void
+  ): () => void;
 };
 
 interface HttpFilesOptions {
@@ -171,8 +178,17 @@ function createHttpFiles({ api, headers, events, config }: HttpFilesOptions) {
         headers: { [IF_VERSION_HEADER]: ifVersion },
       });
     },
-    watch(onChange) {
+    watch(onChange, onGap) {
       const source = new EventSource(events);
+      // The browser connects again by itself after an error.
+      let lost = false;
+      source.addEventListener("error", () => {
+        lost = true;
+      });
+      source.addEventListener("open", () => {
+        if (lost) onGap?.();
+        lost = false;
+      });
       source.addEventListener("change", (event) => {
         const { paths, by } = JSON.parse(
           (event as MessageEvent<string>).data

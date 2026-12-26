@@ -7,9 +7,12 @@ import {
   isNotebookPath,
   isSnapshotPath,
   readProjectFolder,
+  reportOpenEdits,
   snapshotPath,
+  textVersion,
   type DatabaseSource,
   type ForeignKey,
+  type ProjectFileError,
   type ProjectFolder,
 } from "exploreda";
 import type {
@@ -75,20 +78,35 @@ const snapshotSource = (path: string) =>
       .replace(/\.json$/, "")
   );
 
-export function describeChange(paths: string[], by?: string) {
+export function describeChange(
+  paths: string[],
+  by?: string,
+  /** What came of it, when the project didn't reload. */
+  outcome = ", so the project reloaded."
+) {
   if (paths.every(isSnapshotPath)) {
     const sources = paths.map(snapshotSource).join(", ");
     return by
-      ? `${by} refreshed ${sources}, so the project reloaded.`
-      : `${sources} ${paths.length === 1 ? "was" : "were"} read again from the database, so the project reloaded.`;
+      ? `${by} refreshed ${sources}${outcome}`
+      : `${sources} ${paths.length === 1 ? "was" : "were"} read again from the database${outcome}`;
   }
   const [first, ...rest] = paths;
   const files = rest.length
     ? `${first} and ${rest.length} other file${rest.length === 1 ? "" : "s"}`
     : first;
   return by
-    ? `${by} changed ${files}, so the project reloaded.`
-    : `${files} changed on disk, so the project reloaded.`;
+    ? `${by} changed ${files}${outcome}`
+    : `${files} changed on disk${outcome}`;
+}
+
+/** Says that edits to changed files are dropped, when a page edits any. */
+function unsaved(paths: string[]) {
+  const edited = paths.filter(
+    (path) => !isDataFile(path) && !isSnapshotPath(path)
+  );
+  return edited.length
+    ? ` Edits here to ${edited.length === 1 ? edited[0] : "those files"} aren't saved.`
+    : "";
 }
 
 /** What a refresh read, in a sentence. */
@@ -114,13 +132,49 @@ function applyTheme(theme: ThemePreference) {
   document.documentElement.classList.toggle("dark", Boolean(dark));
 }
 
+/** For a read's rejection: undefined when there is no such file. */
+const orMissing = (error: unknown) => {
+  if ((error as Partial<ProjectFileError>).code === "missing") return undefined;
+  throw error;
+};
+
+/** The files a page was drawn from. */
+interface Shown {
+  /** Each file the folder held. */
+  listed: Set<string>;
+  /** Each file's version, and when the page began to read it. */
+  reads: Map<string, { at: number; version?: string }>;
+}
+
 /** The folder, and on a team server the record of downloaded files. */
-async function readAll(files: AppFiles) {
+async function readAll(files: AppFiles, now: () => number) {
+  const shown: Shown = { listed: new Set(), reads: new Map() };
+  const noted: AppFiles = {
+    ...files,
+    async list() {
+      const paths = await files.list();
+      shown.listed = new Set(paths);
+      return paths;
+    },
+    async read(path) {
+      const read: { at: number; version?: string } = { at: now() };
+      shown.reads.set(path, read);
+      try {
+        const text = await files.read(path);
+        read.version = textVersion(text);
+        return text;
+      } catch (error) {
+        orMissing(error);
+        read.version = textVersion(undefined);
+        throw error;
+      }
+    },
+  };
   const [folder, fetched] = await Promise.all([
-    readProjectFolder(files),
+    readProjectFolder(noted),
     files.intake?.fetched() ?? Promise.resolve({}),
   ]);
-  return { folder, fetched };
+  return { folder, fetched, shown };
 }
 
 export function App({
@@ -198,8 +252,14 @@ export function App({
   const reloads = useRef<Promise<unknown>>(Promise.resolve());
   /** Orders file reads and outside changes. */
   const clock = useRef(0);
-  /** When the last reload began to read each file it shows. */
-  const shownReads = useRef(new Map<string, number>());
+  const now = () => ++clock.current;
+  /** The files the page shows, as last read. */
+  const shownFiles = useRef<Shown>({ listed: new Set(), reads: new Map() });
+  /** Outside changes the page can't show yet, since an edit didn't save. */
+  const waiting = useRef<{ paths: string[]; by?: string } | undefined>(
+    undefined
+  );
+  const showWaiting = useRef<(() => void) | undefined>(undefined);
   /**
    * Reads the folder with every edit the page has made in it, and starts
    * the workspace over from that. An edit made while the folder is read is
@@ -223,25 +283,20 @@ export function App({
     change: { notice?: string; panel?: OpenPanel },
     path?: string
   ) => {
-    const reads = new Map<string, number>();
-    const timed: AppFiles = {
-      ...files,
-      read: (file) => {
-        reads.set(file, ++clock.current);
-        return files.read(file);
-      },
-    };
-    const { folder, fetched } = await saver.reading(async () => {
-      reads.clear();
-      const read = await readAll(timed);
+    const { folder, fetched, shown } = await saver.reading(async () => {
+      const read = await readAll(files, now);
       // Text still being typed, such as a chart's title, is an edit once
       // its field is left. The new workspace would drop the field.
       const field = document.activeElement;
       if (field instanceof HTMLElement) field.blur();
+      // An edit whose editor stays open without its field, such as an
+      // axis's limits, would go with the old workspace too.
+      reportOpenEdits();
       await rendered();
       return read;
     });
-    shownReads.current = reads;
+    shownFiles.current = shown;
+    waiting.current = undefined;
     selection.current = path ? { path, index: 0 } : selection.current;
     flushSync(() =>
       setLoaded((previous) =>
@@ -275,7 +330,7 @@ export function App({
         previous.status === "ready"
           ? {
               ...previous,
-              notice: `${error.message}. Your edits are kept here; the folder wasn't read again.`,
+              notice: `${error.message.replace(/\.?$/, ".")} Your edits are kept here; the folder wasn't read again.`,
             }
           : previous
       );
@@ -284,11 +339,12 @@ export function App({
 
   useEffect(() => {
     let current = true;
-    Promise.all([files.info(), readAll(files)])
-      .then(([info, { folder, fetched }]) => {
+    Promise.all([files.info(), readAll(files, now)])
+      .then(([info, { folder, fetched, shown }]) => {
         if (!current) {
           return;
         }
+        shownFiles.current = shown;
         document.title = `${info.name} · explorEDA`;
         setLoaded({ status: "ready", info, folder, fetched, generation: 0 });
       })
@@ -315,7 +371,7 @@ export function App({
         }
       };
       const notice = describeChange(changed, by);
-      const at = ++clock.current;
+      const at = now();
       // At once, so a write of these files that waits behind a slow save,
       // or behind a reload still under way, never starts.
       cancel();
@@ -324,7 +380,9 @@ export function App({
           // A reload that read these files after they changed shows them as
           // they are, and a person may have edited them since.
           if (
-            changed.every((file) => (shownReads.current.get(file) ?? 0) > at)
+            changed.every(
+              (file) => (shownFiles.current.reads.get(file)?.at ?? 0) > at
+            )
           ) {
             setLoaded((previous) =>
               previous.status === "ready" ? { ...previous, notice } : previous
@@ -336,20 +394,36 @@ export function App({
           return true;
         });
       void read()
-        // A change that didn't save stays on screen, with its failure. A
-        // read that failed is tried once more.
+        // A read that failed is tried once more.
         .catch((error: unknown) => {
-          if (!(error instanceof SaveFailed)) return read();
+          if (error instanceof SaveFailed) throw error;
+          return read();
         })
         .catch((error: unknown) => {
-          if (error instanceof SaveFailed) return;
+          if (error instanceof SaveFailed) {
+            // Reading the folder now would drop the edits that didn't save.
+            const before = waiting.current ?? { paths: [], by };
+            const paths = [...new Set([...before.paths, ...changed])];
+            const who = before.by === by ? by : undefined;
+            waiting.current = { paths, by: who };
+            setLoaded((previous) =>
+              previous.status === "ready"
+                ? {
+                    ...previous,
+                    notice: `${describeChange(paths, who, ".")} The project reloads once your other edits are saved.${unsaved(paths)}`,
+                    unread: true,
+                  }
+                : previous
+            );
+            return;
+          }
           // The page still shows these files as they were, and an edit to
           // them can't save. The next one asks for the folder again.
           setLoaded((previous) =>
             previous.status === "ready"
               ? {
                   ...previous,
-                  notice: `${changed.join(", ")} changed on disk, but the folder couldn't be read again: ${(error instanceof Error ? error.message : String(error)).replace(/\.?$/, ".")} Edits here to ${changed.length === 1 ? "that file" : "those files"} aren't saved.`,
+                  notice: `${changed.join(", ")} changed on disk, but the folder couldn't be read again: ${(error instanceof Error ? error.message : String(error)).replace(/\.?$/, ".")}${unsaved(changed)}`,
                   unread: true,
                 }
               : previous
@@ -359,6 +433,45 @@ export function App({
     // A save the folder refused, because its file changed first, is an
     // outside edit the watcher hasn't reported yet.
     saver.onConflict = (path) => outside([path]);
+    showWaiting.current = () => {
+      const change = waiting.current;
+      waiting.current = undefined;
+      if (change) outside(change.paths, change.by);
+    };
+    // Finds what changed while no change was reported. It takes its turn
+    // with the reloads, so what it compares with is what the page shows.
+    const catchUp = async () => {
+      const { listed, reads } = shownFiles.current;
+      const changed = new Set<string>();
+      const list = new Set(await files.list());
+      for (const path of new Set([...listed, ...list])) {
+        if (
+          listed.has(path) !== list.has(path) &&
+          !saver.knows(path) &&
+          affectsProject(path)
+        ) {
+          changed.add(path);
+        }
+      }
+      await Promise.all(
+        [...reads].map(async ([path, { version }]) => {
+          if (version === undefined || saver.knows(path)) return;
+          try {
+            const text = await files.read(path).catch(orMissing);
+            if (textVersion(text) !== version) changed.add(path);
+          } catch {
+            // Not a change; a reload would say why it can't be read.
+          }
+        })
+      );
+      for (const path of await saver.changedOutside()) changed.add(path);
+      if (changed.size) outside([...changed].sort());
+      // A save that failed for want of a connection can work now.
+      else await saver.flush();
+    };
+    const onGap = () => {
+      reloads.current = reloads.current.then(catchUp).catch(() => {});
+    };
     const stop = files.watch?.((paths, by) => {
       const changed = paths.filter((path) => {
         const asked = ownSnapshots.current.get(path);
@@ -371,12 +484,18 @@ export function App({
       if (changed.length) {
         outside(changed, by);
       }
-    });
+    }, onGap);
     return () => {
+      showWaiting.current = undefined;
       saver.onConflict = undefined;
       stop?.();
     };
   }, [files, saver]);
+
+  // The edits that held a reload back are saved, or undone.
+  useEffect(() => {
+    if (saveState.status === "saved") showWaiting.current?.();
+  }, [saveState]);
 
   // A notice about a reload fades after a few seconds.
   const notice =
