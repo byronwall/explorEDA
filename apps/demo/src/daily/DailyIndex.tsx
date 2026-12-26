@@ -1,6 +1,7 @@
 import { LayoutGrid, List } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { inlineLinkClass } from "../docs/components/chrome";
 import { SiteNav } from "../landing/SiteNav";
 import {
   chartWordOf,
@@ -8,6 +9,7 @@ import {
   formatDay,
   kindLabel,
   kindLabels,
+  partName,
   publishedEntries,
   type DailyEntry,
   type DailyKind,
@@ -171,7 +173,11 @@ function Series({
                     <Link
                       to={dailyPath(entry)}
                       className="mt-1.5 line-clamp-2 text-xs leading-snug text-foreground after:absolute after:inset-0 after:content-[''] group-hover:text-site-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`Part ${entry.series!.part}: ${entry.title}`}
+                      aria-label={partName(
+                        entry.series!.part,
+                        entry.series!.label,
+                        entry.title
+                      )}
                     >
                       <span className="tabular-nums text-muted-foreground">
                         {entry.series!.part}.{" "}
@@ -273,10 +279,7 @@ export default function DailyIndex() {
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
             One notebook, graphic, or dashboard a day, built from public
             datasets. Well-known published charts, rebuilt, are in{" "}
-            <Link
-              to="/remakes"
-              className="text-site-accent transition-colors duration-150 hover:text-foreground"
-            >
+            <Link to="/remakes" className={inlineLinkClass}>
               Remakes
             </Link>
             .
