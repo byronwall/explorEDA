@@ -470,6 +470,13 @@ describe("project actions", () => {
       "plays.eda": mine,
       "queries/plays.sql": "SELECT id FROM p\n",
     });
+
+    // The analysis it made is untouched, so the next change opens it again.
+    const next = await readProjectFolder(files);
+    const database = { connection: "app", table: "p" };
+    const again = { sourceId: "plays", database, projectName: "shop" };
+    expect(await replaceDatabaseSource(files, next, again)).toBe("plays-2.eda");
+    expect(files.snapshot()["exploreda.eda"]).toBe(before);
   });
 
   it("adds several tables with one analysis, of the main table", async () => {
