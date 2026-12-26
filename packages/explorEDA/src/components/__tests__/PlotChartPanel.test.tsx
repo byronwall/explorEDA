@@ -299,9 +299,11 @@ it("applies a chart type change together and can reset the edit session", async 
     button: 0,
     ctrlKey: false,
   });
-  fireEvent.change(screen.getByLabelText("Chart title"), {
-    target: { value: "Edited" },
-  });
+  const title = screen.getByLabelText("Chart title");
+  act(() => title.focus());
+  fireEvent.change(title, { target: { value: "Edited" } });
+  // A press on a button takes the focus from the field first.
+  act(() => title.blur());
   fireEvent.click(screen.getByRole("button", { name: "Filter externally" }));
   fireEvent.click(screen.getByRole("button", { name: "Reset changes" }));
   expect(screen.getByLabelText("Chart title")).toHaveValue("Values");
