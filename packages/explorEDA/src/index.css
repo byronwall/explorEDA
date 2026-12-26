@@ -24,6 +24,9 @@
   --accent-foreground: hsl(0 0% 9%);
   --destructive: hsl(0 72% 50%);
   --destructive-foreground: hsl(0 0% 98%);
+  /* Text and icons; --destructive is the fill, too dark to read on a dark
+     surface. */
+  --destructive-text: var(--destructive);
   --warning: hsl(35 85% 32%);
   /* Count and density color for hexagonal bins. */
   --eda-count: hsl(207 60% 36%);
@@ -92,6 +95,7 @@
   --accent-foreground: hsl(0 0% 98%);
   --destructive: hsl(0 62.8% 30.6%);
   --destructive-foreground: hsl(0 0% 98%);
+  --destructive-text: hsl(0 72% 66%);
   --warning: hsl(38 85% 65%);
   --eda-count: hsl(205 80% 68%);
   --border: hsl(0 0% 14.9%);
@@ -136,6 +140,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --text-color-destructive: var(--destructive-text);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
   --color-border: var(--border);
@@ -320,7 +325,7 @@
   box-shadow: none;
 }
 .eda-panel-actions .eda-panel-delete:hover {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 
 /* A title shows it can be edited: a soft wash on hover, and a pencil cursor
@@ -2003,7 +2008,7 @@ html {
 }
 .eda-column-drag-chip[data-remove] {
   border-color: var(--destructive);
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 /* Right-click menu for table headers and cells, opened at the pointer. */
 .eda-table-menu-anchor {
@@ -2084,7 +2089,7 @@ html {
   display: none;
 }
 .eda-column-actions button {
-  width: 20px;
+  width: 24px;
   height: 24px;
   padding: 2px;
   color: var(--muted-foreground);
@@ -2108,7 +2113,7 @@ html {
   }
 }
 .eda-data-table th button[aria-label^="Filter"] {
-  width: 20px;
+  width: 24px;
   height: 26px;
   padding: 2px;
 }
@@ -2998,7 +3003,7 @@ html {
   text-decoration: underline dotted;
 }
 .eda-schema-row[data-status="error"] .eda-schema-label {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .eda-schema-status {
   flex-shrink: 0;
@@ -3007,7 +3012,7 @@ html {
   color: var(--warning);
 }
 .eda-schema-row[data-status="error"] .eda-schema-status {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .eda-schema-edge[data-kind="lineage"] {
   stroke: var(--muted-foreground);
@@ -3329,7 +3334,7 @@ html {
   font-size: 12px;
 }
 .eda-schema-inspector-error {
-  color: var(--destructive);
+  color: var(--destructive-text);
   font-size: 12px;
 }
 .eda-append-matches {
@@ -3585,7 +3590,7 @@ html {
   height: 36px;
 }
 .eda-data-table .eda-column-filter {
-  width: 20px;
+  width: 24px;
   height: 24px;
   padding: 2px;
   flex-shrink: 0;
@@ -4473,7 +4478,7 @@ html {
   font-size: 12px;
 }
 .eda-dist-note[data-tone="destructive"] {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .eda-dist-categories {
   display: grid;
@@ -5384,7 +5389,7 @@ button.eda-legend-item:hover {
   color: var(--primary);
 }
 .eda-calc-error {
-  color: var(--destructive);
+  color: var(--destructive-text);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -5770,7 +5775,7 @@ button.eda-legend-item:hover {
     color: var(--muted-foreground);
   }
   .eda-calculation-list td:last-child button:hover {
-    color: var(--destructive);
+    color: var(--destructive-text);
   }
 }
 .eda-calc-field-name {
@@ -6944,7 +6949,7 @@ button.eda-legend-item:hover {
   line-height: 1.4;
 }
 .eda-field-drag-chip[data-state="refused"] .eda-field-drag-hint {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .eda-field-drop {
   position: fixed;
@@ -8184,7 +8189,7 @@ td[data-null] {
   font-variant-numeric: tabular-nums;
 }
 .eda-color-error {
-  color: var(--destructive);
+  color: var(--destructive-text);
   font-size: 12px;
 }
 
@@ -8769,7 +8774,7 @@ td[data-null] {
   outline: none;
 }
 .eda-quick-menu-item[data-destructive] {
-  color: var(--destructive);
+  color: var(--destructive-text);
 }
 .eda-quick-menu-detail {
   color: var(--muted-foreground);

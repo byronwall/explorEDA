@@ -482,7 +482,7 @@ export function JointMissingness({
                     <button
                       type="button"
                       data-field={field}
-                      aria-label={`Select every pattern missing ${name}: ${total} rows`}
+                      aria-label={`${total.toLocaleString()} ${name} missing. Select every pattern`}
                       aria-pressed={fieldSelected(field)}
                       onClick={(event) => selectField(field, pickMode(event))}
                       onPointerEnter={() => setHovered(`field:${field}`)}
@@ -490,7 +490,7 @@ export function JointMissingness({
                     >
                       <span className="eda-missingness-total tabular-nums">
                         {total.toLocaleString()}
-                      </span>
+                      </span>{" "}
                       <span
                         className="eda-missingness-total-bar"
                         style={{

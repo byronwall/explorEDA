@@ -112,6 +112,7 @@ export function FieldMetadata({
   className,
   tooltipSide = "bottom",
   showTooltip = true,
+  labelled = true,
 }: {
   profile?: FieldProfile;
   label?: string;
@@ -121,6 +122,8 @@ export function FieldMetadata({
   tooltipSide?: "bottom" | "left" | "top";
   /** Set false where the row already shows the field's details. */
   showTooltip?: boolean;
+  /** Set false inside a control that has its own name. */
+  labelled?: boolean;
 }) {
   const formatFieldValue = useDataLayer((state) => state.formatFieldValue);
   const analysis = useAnalysisChartContext();
@@ -185,7 +188,11 @@ export function FieldMetadata({
           : "inline-flex min-w-0 items-baseline gap-1.5",
         className
       )}
-      aria-label={`${label ?? profile?.name ?? "Field"}: ${description}`}
+      aria-label={
+        labelled
+          ? `${label ?? profile?.name ?? "Field"}: ${description}`
+          : undefined
+      }
     >
       {compact && TypeIcon && (
         <TypeIcon

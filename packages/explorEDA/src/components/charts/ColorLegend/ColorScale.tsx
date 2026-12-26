@@ -102,6 +102,8 @@ export function ColorScale({
         const share = total > 0 ? count / total : 0;
         const dimmed = (selected.length > 0 && !active) || count === 0;
         const color = getColorForValue(scale.id, value);
+        const percent =
+          share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
         const content = (
           <>
             <span
@@ -109,7 +111,7 @@ export function ColorScale({
               style={{ background: color }}
               aria-hidden="true"
             />
-            <span className="eda-legend-value">{formatValue(value)}</span>
+            <span className="eda-legend-value">{formatValue(value)}</span>{" "}
             {list && (
               <span className="eda-legend-share" aria-hidden="true">
                 <span
@@ -128,11 +130,10 @@ export function ColorScale({
               {count.toLocaleString()}
             </span>
             {list && (
-              <span className="eda-legend-percent">
-                {share > 0 && share < 0.01
-                  ? "<1%"
-                  : `${Math.round(share * 100)}%`}
-              </span>
+              <>
+                {" "}
+                <span className="eda-legend-percent">{percent}</span>
+              </>
             )}
           </>
         );
@@ -152,7 +153,7 @@ export function ColorScale({
             key={categoryKey(value)}
             type="button"
             className="eda-legend-item"
-            aria-label={`Filter ${scale.name} by ${formatValue(value)}, ${count.toLocaleString()} rows${onTrace ? "; Alt-click to trace color" : ""}`}
+            aria-label={`Filter ${scale.name} by ${formatValue(value)}, ${count.toLocaleString()}${list ? ` (${percent})` : ""} rows${onTrace ? "; Alt-click to trace color" : ""}`}
             aria-pressed={active}
             data-trace-selected={Boolean(
               onTrace && traceId === categoryKey(value)
