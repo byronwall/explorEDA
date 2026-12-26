@@ -604,6 +604,29 @@ describe("editing a standalone chart", () => {
     }
   );
 
+  it("works out a typed bin width over the range the host just set", async () => {
+    const onChange = vi.fn();
+    const props = { data: SAMPLE_ROWS, onConfigChange: onChange };
+    const { rerender } = render(
+      <ChartSettings config={bins(10, 10)} {...props} />
+    );
+    const field = () => screen.getByRole("textbox", { name: "Bin width" });
+    const type = (value: string) =>
+      act(() => void fireEvent.change(field(), { target: { value } }));
+    act(() => field().focus());
+    type("5");
+    rerender(<ChartSettings config={bins(10, 20)} {...props} />);
+    await settle();
+    type("4");
+    type("40");
+    act(() => field().blur());
+    await settle();
+    // The host's range is 0 to 200; the one before it was 0 to 100.
+    expect(onChange.mock.calls.map(([config]) => config)).toMatchObject([
+      bins(40, 5),
+    ]);
+  });
+
   it.each([
     ["range", "Bin width", "5", bins(10, 20)],
     ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
