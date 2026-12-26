@@ -88,6 +88,8 @@ function readTokens(tokens: string[], lead: number): ChartText {
 /** Real field names to the alias the notebook gives each. */
 type Aliases = Map<string, string>;
 
+const NO_ALIASES: Aliases = new Map();
+
 function aliasesOf(compiledText: string): Aliases {
   const byField = new Map<string, string[]>();
   for (const declaration of parseDocument(compiledText).declarations) {
@@ -466,30 +468,14 @@ function rewriteLines(
   ];
 }
 
+/** Export's canonical form of a chart, with the rows' own field names. */
 function partFor(
   settings: SavedDataStructure,
   chartId: string,
-  rows: Array<Record<string, datum>>,
-  aliases: Aliases
+  rows: Array<Record<string, datum>>
 ) {
-  const part = exportParts(settings, { rows }).charts.find(
+  return exportParts(settings, { rows }).charts.find(
     (item) => item.id === chartId
-  );
-  return part && aliasPart(part, aliases);
-}
-
-/** The chart as the text builds it, in export's canonical form. */
-function rebuiltPart(
-  text: string,
-  chartId: string,
-  options: NotebookCompileOptions
-) {
-  const compiled = compileNotebook(text, options);
-  return partFor(
-    compiled.settings,
-    chartId,
-    options.rows,
-    aliasesOf(compiled.compiledText)
   );
 }
 
@@ -535,9 +521,8 @@ export function writeBackChart(
       item.id === chart.id ? chart : item
     ),
   };
-  const aliases = aliasesOf(compiled.compiledText);
-  const before = partFor(compiled.settings, chart.id, options.rows, aliases);
-  const after = partFor(afterSettings, chart.id, options.rows, aliases);
+  const before = partFor(compiled.settings, chart.id, options.rows);
+  const after = partFor(afterSettings, chart.id, options.rows);
   if (!before || !after) {
     return unsupported("This change has no text form, so it was undone.");
   }
@@ -545,36 +530,43 @@ export function writeBackChart(
     return { kind: "unchanged", text };
   }
   const lines = compiled.notebook.lines;
-  const edits = spliceEdits(
-    lines,
-    declaration,
-    readPart(before),
-    readPart(after)
-  );
-  if (edits) {
-    const spliced = applyEdits(lines, edits).join("\n");
-    if (samePart(rebuiltPart(spliced, chart.id, options), after)) {
-      return { kind: "splice", text: spliced };
+  // A field reads best as its alias. But a title or a category can have the
+  // same text as a field, and an alias there says something else. So each
+  // result is checked by the rows' own names, and one that an alias changed
+  // is written again without aliases.
+  const aliases = aliasesOf(compiled.compiledText);
+  const namings = aliases.size ? [aliases, NO_ALIASES] : [NO_ALIASES];
+  for (const names of namings) {
+    const edits = spliceEdits(
+      lines,
+      declaration,
+      readPart(aliasPart(before, names)),
+      readPart(aliasPart(after, names))
+    );
+    if (edits) {
+      const spliced = applyEdits(lines, edits).join("\n");
+      const { settings } = compileNotebook(spliced, options);
+      if (samePart(partFor(settings, chart.id, options.rows), after)) {
+        return { kind: "splice", text: spliced };
+      }
     }
   }
-  const rewritten = rewriteLines(lines, declaration, after).join("\n");
-  // A rewrite can change an unnamed chart's ID; find it by its position.
-  const rebuilt = compileNotebook(rewritten, options);
   const block = compiled.blocks.find((item) =>
     item.charts.some((entry) => entry.id === chart.id)
   )!;
   const position = block.charts.findIndex((entry) => entry.id === chart.id);
-  const id = rebuilt.blocks[block.index]?.charts[position]?.id;
-  const rebuiltPartText = id
-    ? partFor(
-        rebuilt.settings,
-        id,
-        options.rows,
-        aliasesOf(rebuilt.compiledText)
-      )
-    : undefined;
-  if (samePart(rebuiltPartText, after)) {
-    return { kind: "rewrite", text: rewritten };
+  for (const names of namings) {
+    const rewritten = rewriteLines(
+      lines,
+      declaration,
+      aliasPart(after, names)
+    ).join("\n");
+    // A rewrite can change an unnamed chart's ID; find it by its position.
+    const rebuilt = compileNotebook(rewritten, options);
+    const id = rebuilt.blocks[block.index]?.charts[position]?.id;
+    if (id && samePart(partFor(rebuilt.settings, id, options.rows), after)) {
+      return { kind: "rewrite", text: rewritten };
+    }
   }
   return unsupported(
     "This change can't be written to the notebook's text, so it was undone."

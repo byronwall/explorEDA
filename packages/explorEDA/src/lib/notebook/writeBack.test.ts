@@ -90,6 +90,36 @@ describe("writeBackChart", () => {
     });
   });
 
+  it("keeps text that equals a field's name, and writes fields as aliases", () => {
+    const written = (line: string) =>
+      ["```eda", "now:num=actual", "next:num=forecast", line, "```", ""].join(
+        "\n"
+      );
+    const text = written("scatter @fit x=now y=now   # compare");
+    const change = (patch: Partial<SavedChartSettings>, from = text) =>
+      edit("fit", (chart) => ({ ...chart, ...patch }) as typeof chart, from);
+    expect(change({ yField: "forecast" })).toEqual({
+      kind: "splice",
+      text: written("scatter @fit x=now y=next   # compare"),
+    });
+    const named = {
+      kind: "splice",
+      text: written("scatter @fit x=now y=now title=actual   # compare"),
+    };
+    expect(change({ title: "actual" })).toEqual(named);
+    expect(
+      change(
+        { title: "actual" },
+        written("scatter @fit x=now y=now title=now   # compare")
+      )
+    ).toEqual(named);
+    expect(
+      change({
+        localFilters: [{ type: "value", field: "region", values: ["actual"] }],
+      }).text
+    ).toBe(written("scatter @fit x=now y=now where.region=actual   # compare"));
+  });
+
   it("adds an axis limit to the head, before its body", () => {
     const result = edit("delta", (chart) =>
       limited(chart, "yAxis", { min: -5 })
