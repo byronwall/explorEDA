@@ -573,6 +573,38 @@ describe("editing a standalone chart", () => {
   );
 
   it.each([
+    ["bin width", "Bin width", ["5"], bins(5, 20, { lower: 10, upper: 30 })],
+    [
+      "limit",
+      "Lower specification limit",
+      ["15"],
+      bins(10, 10, { lower: 15, upper: 30 }),
+    ],
+  ] as [string, string, string[], Bins][])(
+    "keeps a %s being typed when the host renames the chart and sends the same settings in another key order",
+    async (_, label, texts, kept) => {
+      const start = bins(10, 10, { lower: 10, upper: 30 });
+      const next = {
+        ...start,
+        title: "Renamed",
+        histogram: {
+          spec: { upper: 30, lower: 10 },
+          binning: {
+            lastIndex: 10,
+            firstIndex: 0,
+            origin: 0,
+            width: 10,
+            mode: "width",
+          },
+        },
+      } as ChartConfig;
+      expect(await typeThenHost(start, label, texts, next)).toEqual([
+        kept.histogram,
+      ]);
+    }
+  );
+
+  it.each([
     ["range", "Bin width", "5", bins(10, 20)],
     ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
     ["width", "Last edge", "111", bins(25, 4)],

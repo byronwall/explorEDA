@@ -85,6 +85,15 @@ function startingWidth(values: number[], count: number) {
   return step > 0 && Number.isFinite(step) ? step : 1;
 }
 
+/**
+ * A grid or a pair of limits as text, to tell whether two are the same. The
+ * keys have one order, so a host may send them in any.
+ */
+const gridText = (grid: WidthBinning | undefined) =>
+  JSON.stringify(grid, ["mode", "width", "origin", "firstIndex", "lastIndex"]);
+const limitsText = (limits: SpecLimits) =>
+  JSON.stringify(limits, ["lower", "upper"]);
+
 /** The Bins section of a histogram's settings: auto count or a saved grid. */
 export function HistogramSettingsSection({
   settings,
@@ -102,10 +111,10 @@ export function HistogramSettingsSection({
     setHistogram({ ...settings.histogram, binning: next });
   // Typing keeps the whole grid it made, so a host that sets any part of the
   // grid itself wins, and no field works out its edges on another grid.
-  const { type, end } = useTypedValue(JSON.stringify(width), (grid) =>
+  const { type, end } = useTypedValue(gridText(width), (grid) =>
     setBinning(JSON.parse(grid!) as WidthBinning)
   );
-  const typeBinning = (next: WidthBinning) => type(JSON.stringify(next));
+  const typeBinning = (next: WidthBinning) => type(gridText(next));
   const fit = (next: Pick<WidthBinning, "width" | "origin">) =>
     setBinning({
       mode: "width",
@@ -351,7 +360,7 @@ export function SpecSettingsSection({
     });
   };
   // Both limits together: a host that sets either one wins.
-  const { type, end } = useTypedValue(JSON.stringify(spec), (limits) =>
+  const { type, end } = useTypedValue(limitsText(spec), (limits) =>
     set(JSON.parse(limits) as SpecLimits)
   );
   return (
@@ -370,7 +379,7 @@ export function SpecSettingsSection({
                   spec.upper === undefined ||
                   lower <= spec.upper
                 }
-                onCommit={(lower) => type(JSON.stringify({ ...spec, lower }))}
+                onCommit={(lower) => type(limitsText({ ...spec, lower }))}
                 onBlur={end}
               />
             </span>
@@ -386,7 +395,7 @@ export function SpecSettingsSection({
                   spec.lower === undefined ||
                   upper >= spec.lower
                 }
-                onCommit={(upper) => type(JSON.stringify({ ...spec, upper }))}
+                onCommit={(upper) => type(limitsText({ ...spec, upper }))}
                 onBlur={end}
               />
             </span>
