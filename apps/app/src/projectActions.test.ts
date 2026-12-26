@@ -398,6 +398,21 @@ describe("project actions", () => {
     files.editOutside("exploreda.eda", corrected);
     await removeSource(files, folder, "plays", corrected);
     expect(files.snapshot()["exploreda.eda"]).not.toContain("@plays");
+
+    // A correction inside the source's block counts too.
+    const block = before.replace(
+      "table=p\n",
+      "table=p {\n  field id number\n  field song text\n}\n"
+    );
+    files.editOutside("exploreda.eda", block.replace("song text", "song date"));
+    await expect(removeSource(files, folder, "plays", block)).rejects.toThrow(
+      "plays wasn't removed"
+    );
+    files.editOutside("exploreda.eda", block);
+    await removeSource(files, folder, "plays", block);
+    expect(files.snapshot()["exploreda.eda"]).toBe(
+      before.replace("\nsource @plays db=app table=p\n", "")
+    );
   });
 
   it("adds several tables with one analysis, of the main table", async () => {
