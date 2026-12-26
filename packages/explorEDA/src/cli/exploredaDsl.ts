@@ -1,6 +1,12 @@
 /* eslint-disable no-console -- a command-line tool prints its results */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import {
   compileViews,
@@ -11,7 +17,7 @@ import {
 } from "@/lib/dsl";
 import type { GeometryAsset } from "@/lib/geometryAssets";
 import type { datum } from "@/types/ChartTypes";
-import { checkVersion, textVersion } from "@/lib/project/files";
+import { textVersion } from "@/lib/project/files";
 import { readTable } from "@/lib/project/tables";
 import {
   readProjectFolder,
@@ -305,6 +311,28 @@ async function checkNotebook(
   return result.complete ? 0 : result.charts.length ? 1 : 2;
 }
 
+/**
+ * Puts `next` in the file while it still holds `text`: whole or not at all,
+ * and never over a save made since the read.
+ */
+async function replaceText(file: string, text: string, next: string) {
+  try {
+    // The file a link names is the one to replace, not the link. The write
+    // puts a new file in its place, which a read-only file wouldn't stop.
+    const target = realpathSync(file);
+    accessSync(target, constants.W_OK);
+    await nodeProjectFiles(dirname(target)).write(
+      basename(target),
+      next,
+      textVersion(text)
+    );
+    return 0;
+  } catch (error) {
+    console.error((error as Error).message);
+    return 1;
+  }
+}
+
 function main(args: string[]): number | Promise<number> {
   const [command, ...rest] = args;
   const option = (name: string) => {
@@ -327,18 +355,9 @@ function main(args: string[]): number | Promise<number> {
       ? formatNotebook(text)
       : formatDsl(text);
     if (rest.includes("--write")) {
-      // Not over a save made since the read.
-      try {
-        const now = readFileSync(file, "utf8");
-        checkVersion(file, now, formatted, textVersion(text));
-      } catch (error) {
-        console.error((error as Error).message);
-        return 1;
-      }
-      writeFileSync(file, formatted);
-    } else {
-      process.stdout.write(formatted);
+      return replaceText(file, text, formatted);
     }
+    process.stdout.write(formatted);
     return 0;
   }
   if (command === "project") {
