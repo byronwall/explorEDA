@@ -627,6 +627,34 @@ describe("editing a standalone chart", () => {
     ]);
   });
 
+  it("reports one edit for a title typed in the Labels tab", async () => {
+    const onChange = vi.fn();
+    render(<Host onChange={onChange} />);
+    const tab = screen.getByRole("tab", { name: "Labels" });
+    act(() => {
+      fireEvent.mouseDown(tab, { button: 0 });
+      fireEvent.click(tab);
+    });
+    for (const [label, key] of [
+      ["Chart title", "title"],
+      ["Subtitle", "subtitle"],
+      ["Source note", "note"],
+      ["X axis & units", "xAxisLabel"],
+      ["Y axis & units", "yAxisLabel"],
+    ] as const) {
+      onChange.mockClear();
+      const field = await screen.findByLabelText(label);
+      act(() => field.focus());
+      for (const value of ["S", "Sa", "Sales"])
+        act(() => void fireEvent.change(field, { target: { value } }));
+      expect(onChange).not.toHaveBeenCalled();
+      act(() => field.blur());
+      await settle();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0]![0]).toMatchObject({ [key]: "Sales" });
+    }
+  });
+
   it.each([
     ["range", "Bin width", "5", bins(10, 20)],
     ["origin", "Bin width", "5", { ...bins(10, 20), origin: 1 }],
