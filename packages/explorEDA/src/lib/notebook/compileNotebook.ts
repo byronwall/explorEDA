@@ -56,7 +56,9 @@ export interface NotebookCompileOptions extends DslCompileOptions {
   lastValid?: Record<number, string>;
   /**
    * Queries that chart their own rows. A block whose `eda query=` names one
-   * of them, other than the notebook's first named query, belongs to it.
+   * of them, other than the notebook's first named query, belongs to it. A
+   * block that names a query outside the list has no rows, so it gets no
+   * results. Omit the list to chart every block from `rows`.
    */
   groups?: readonly string[];
   /** The query whose blocks to compile; omit it for the notebook's own. */
@@ -67,7 +69,8 @@ export interface NotebookCompileResult {
   notebook: ParsedNotebook;
   /**
    * The query each block belongs to, by block index: "" for the notebook's
-   * own, or one of `groups`. Only the compiled group's blocks have results.
+   * own, or the other query it names. Only the compiled group's blocks have
+   * results.
    */
   groups: string[];
   /** Every block's definitions and outputs as one dashboard. */
@@ -110,18 +113,18 @@ export function blockQueries(notebook: ParsedNotebook) {
   });
 }
 
+/** The group of a block whose `eda query=` is blank; no query has this ID. */
+const BLANK_QUERY = "query=";
+
 /**
- * Each block's group: the query it names when that query is in `groups`
- * and isn't the notebook's first named query, or "" for the notebook's own.
+ * Each block's group: "" for the notebook's own query, or the query the block
+ * names when that isn't the notebook's first named query.
  */
-export function blockGroups(
-  notebook: ParsedNotebook,
-  groups: readonly string[] = []
-): string[] {
+function blockGroups(notebook: ParsedNotebook): string[] {
   const named = blockQueries(notebook);
   const first = named.find(Boolean)?.id;
   return named.map((query) =>
-    query && query.id !== first && groups.includes(query.id) ? query.id : ""
+    query && query.id !== first ? query.id || BLANK_QUERY : ""
   );
 }
 
@@ -194,9 +197,15 @@ export function compileNotebook(
 ): NotebookCompileResult {
   const { lastValid = {}, groups, group = "", ...compileOptions } = options;
   const notebook = parseNotebook(text);
-  const groupOf = blockGroups(notebook, groups);
+  const groupOf = groups
+    ? blockGroups(notebook)
+    : notebook.blocks.map(() => "");
+  // A block that names a query with no rows of its own compiles in no group.
+  // The notebook's own pass reports the problems in its text.
+  const rowless = (index: number) =>
+    groupOf[index] !== "" && !groups?.includes(groupOf[index]!);
   const mine = notebook.blocks.filter(
-    (block) => groupOf[block.index] === group
+    ({ index }) => groupOf[index] === group || (!group && rowless(index))
   );
   const own = new Map(mine.map((block) => [block.index, blockProblems(block)]));
 
@@ -205,6 +214,7 @@ export function compileNotebook(
       notebook,
       (block) =>
         own.has(block.index) &&
+        !rowless(block.index) &&
         !frozen.has(block.index) &&
         !own.get(block.index)!.some((item) => item.severity === "error")
     );
@@ -249,7 +259,8 @@ export function compileNotebook(
   // Blocks whose own text is broken stand in first. A block that fails only
   // because of another block's text then compiles against the stand-in, and
   // stands in itself only if it still fails.
-  const canStandIn = (index: number) => lastValid[index] !== undefined;
+  const canStandIn = (index: number) =>
+    lastValid[index] !== undefined && !rowless(index);
   const frozen = new Set(
     [...own]
       .filter(
@@ -374,7 +385,16 @@ export function compileNotebook(
   );
 
   // Prose that names a finding no block defines would show `{{n}}` as text.
-  const defined = [...new Set([...findings.values()].flat())];
+  // Blocks outside this pass define theirs in another query.
+  const elsewhere = notebook.blocks
+    .filter((block) => !own.has(block.index) || rowless(block.index))
+    .flatMap((block) => parseDocument(block.text).declarations)
+    .flatMap((item) =>
+      item.keyword === "finding" && item.name ? [item.name] : []
+    );
+  const defined = [
+    ...new Set([...[...findings.values()].flat(), ...elsewhere]),
+  ];
   const undefinedFindings: DslDiagnostic[] = notebook.segments.flatMap(
     (segment) =>
       segment.kind !== "prose"

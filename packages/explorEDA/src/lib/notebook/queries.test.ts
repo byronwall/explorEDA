@@ -80,15 +80,35 @@ describe("a notebook with several queries", () => {
     expect(result.diagnostics[0]!.message).toMatch(/amount/);
   });
 
-  it("names the project's queries when a block names an unknown one", async () => {
-    const result = await read(NOTEBOOK.replace("query=regions", "query=nope"));
-    const problem = result.diagnostics.find((item) =>
-      item.message.includes("nope")
-    )!;
-    expect(problem.line).toBe(10);
-    expect(problem.suggestion).toBe(
+  it("reads no rows for a query the project lacks, and says so on each block", async () => {
+    const later = await read(`${NOTEBOOK}
+
+\`\`\`eda
+eda query=nope
+metric count @lost
+\`\`\`
+
+\`\`\`eda
+eda query=nope
+metric count @lost2
+\`\`\``);
+    expect(later.blocks.slice(3).map((block) => block.charts)).toEqual([
+      [],
+      [],
+    ]);
+    expect(later.queryProblems.map((item) => item.line)).toEqual([20, 25]);
+    expect(later.queryProblems[0]!.suggestion).toBe(
       "Name one of the project's queries: orders, regions."
     );
+    // The first query named is the notebook's own, so it has a result.
+    const first = await read(
+      NOTEBOOK.replace("query=orders", "query=nope").replace(
+        "query=regions",
+        "query=nope"
+      )
+    );
+    expect(first.rows).toEqual([]);
+    expect(first.queryProblems.map((item) => item.line)).toEqual([4, 10]);
   });
 
   it("writes an edit to another query's chart into its block", async () => {
