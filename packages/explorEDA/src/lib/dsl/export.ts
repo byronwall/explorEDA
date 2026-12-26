@@ -3,7 +3,12 @@ import type { Filter } from "@/types/FilterTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { FieldSettings } from "@/lib/fieldSettings";
 import type { GridSettings, SavedChartSettings } from "@/types/SavedDataTypes";
-import { compileDocument, rowFieldTypes, type DslField } from "./compile";
+import {
+  compileDocument,
+  isUntypedField,
+  rowFieldTypes,
+  type DslField,
+} from "./compile";
 import { normalizeChart } from "./normalize";
 import {
   diffPaths,
@@ -72,7 +77,8 @@ export function rangeText(filter: {
 function filterPairs(
   prefix: "where" | "select" | undefined,
   filters: Filter[],
-  types: Record<string, string>
+  /** Whether the reader takes a range on the filter's field as dates. */
+  readsDates: (filter: Filter) => boolean
 ): string[] | undefined {
   const fields = filters.map((filter) => filter.field);
   if (new Set(fields).size !== fields.length) {
@@ -95,8 +101,7 @@ function filterPairs(
         break;
       case "range":
       case "date-range": {
-        const dated = types[filter.field] === "datetime";
-        if ((filter.type === "date-range") !== dated) {
+        if ((filter.type === "date-range") !== readsDates(filter)) {
           return undefined;
         }
         if (filter.min === undefined && filter.max === undefined) {
@@ -413,6 +418,18 @@ export function exportParts(
     settings.calculations.map((calc) => calc.resultColumnName)
   );
 
+  // As the reader types a field: its own setting, then its values, then, when
+  // it has neither, the ends of the range.
+  const readsDates = ({ field, type }: Filter) => {
+    const set = calcNames.has(field)
+      ? undefined
+      : settings.fieldSettings?.[field]?.type;
+    if (set) return set === "datetime";
+    return field in types && isUntypedField(field, options.rows, options.fields)
+      ? type === "date-range"
+      : types[field] === "datetime";
+  };
+
   const workspace: string[] = [
     `dashboard ${JSON.stringify(settings.metadata.name)}`,
   ];
@@ -502,10 +519,10 @@ export function exportParts(
       );
     }
     const local = chart.localFilters?.length
-      ? filterPairs("where", chart.localFilters, types)
+      ? filterPairs("where", chart.localFilters, readsDates)
       : [];
     const linked = chart.filters.length
-      ? filterPairs("select", chart.filters, types)
+      ? filterPairs("select", chart.filters, readsDates)
       : [];
     // The name reads right after the chart word: scatter @size x=… y=….
     const [word, ...rest] = headFor(chart).split(" ");
@@ -597,7 +614,7 @@ export function exportParts(
   // The Rows view reads like a table: where. filters and column lines.
   const rows = settings.rowsSettings;
   const rowsFilters = rows?.filters.length
-    ? filterPairs("where", rows.filters, types)
+    ? filterPairs("where", rows.filters, readsDates)
     : [];
   const rowsColumns = rows
     ? liftListChildren(
@@ -622,7 +639,7 @@ export function exportParts(
       : [];
   // One `filter` line per workspace filter, so each reads on its own.
   const filterLines = (settings.workspaceFilters ?? []).flatMap((filter) => {
-    const pairs = filterPairs(undefined, [filter], types);
+    const pairs = filterPairs(undefined, [filter], readsDates);
     if (!pairs) {
       omitted.push(
         `filter ${filter.field}: its values have no text form, such as a blank value`
