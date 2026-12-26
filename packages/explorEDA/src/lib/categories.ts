@@ -1,3 +1,4 @@
+import { parseBoolean } from "@/lib/valueParsing";
 import type { datum } from "@/types/ChartTypes";
 
 export const categoryValue = (value: datum): datum => value ?? null;
@@ -46,7 +47,10 @@ export function categoryEqual(left: datum, right: datum): boolean {
 export function categoryIncludes(values: datum[], value: datum): boolean {
   return (
     values.includes(value) ||
-    (value == null && values.some((item) => item == null))
+    (value == null && values.some((item) => item == null)) ||
+    // A filter saved before its rows' "TRUE" read as true holds the text.
+    (typeof value === "boolean" &&
+      values.some((item) => parseBoolean(item) === value))
   );
 }
 

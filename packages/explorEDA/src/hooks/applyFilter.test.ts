@@ -21,6 +21,13 @@ describe("applyFilter", () => {
     expect(applyFilter("b", filter)).toBe(false);
   });
 
+  it("finds true and false for a filter saved as their text", () => {
+    const text = { type: "value" as const, field: "value", values: ["TRUE"] };
+    expect(applyFilter(true, text)).toBe(true);
+    expect(applyFilter(false, text)).toBe(false);
+    expect(applyFilter("true", text)).toBe(false);
+  });
+
   it("matches blank text when the missing bucket is selected", () => {
     const missing = { type: "value" as const, field: "value", values: [null] };
     expect(applyFilter("", missing)).toBe(true);
