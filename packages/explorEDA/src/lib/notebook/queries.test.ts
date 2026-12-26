@@ -35,10 +35,10 @@ const NOTEBOOK = [
   "```",
 ].join("\n");
 
-async function read(notebook: string) {
+async function read(notebook: string, project = PROJECT) {
   const folder = await readProjectFolder(
     memoryProjectFiles({
-      "exploreda.eda": PROJECT,
+      "exploreda.eda": project,
       "orders.csv": "id,amount,region\n1,10,East\n2,20,West\n3,30,East\n",
       "regions.csv": "region,staff\nEast,4\nWest,2\n",
       "two.eda.md": notebook,
@@ -109,6 +109,52 @@ metric count @lost2
     );
     expect(first.rows).toEqual([]);
     expect(first.queryProblems.map((item) => item.line)).toEqual([4, 10]);
+  });
+
+  it("says why a query has no answer on each block that reads it", async () => {
+    const result = await read(
+      [
+        "```eda",
+        "eda query=orders",
+        "metric count @orders",
+        "```",
+        "```eda",
+        "eda query=late",
+        "metric count @late",
+        "```",
+        "```eda",
+        "eda query=typo",
+        "finding @typos count",
+        "```",
+      ].join("\n"),
+      `${PROJECT}param @min number
+query @late glyph=◆ {
+  source orders
+  filter @over orders.amount > $min
+}
+query @typo glyph=◆ {
+  source orders
+  filter @over orders.amout > 5
+}
+`
+    );
+    expect(
+      result.queryProblems.map((item) => [item.line, item.message])
+    ).toEqual([
+      [6, "late can't answer: Parameter min is not bound."],
+      [10, expect.stringContaining("orders.amout isn't a field here")],
+    ]);
+    // A block that names no query still reads the notebook's own.
+    const unnamed = await read(
+      "```eda\neda query=late\n```\n```eda\nmetric count @late\n```",
+      `${PROJECT}param @min number
+query @late glyph=◆ {
+  source orders
+  filter @over orders.amount > $min
+}
+`
+    );
+    expect(unnamed.queryProblems.map((item) => item.line)).toEqual([2, 5]);
   });
 
   it("writes an edit to another query's chart into its block", async () => {

@@ -10,9 +10,12 @@ import {
 } from "@/lib/analysis/evaluateProject";
 import type { DslDiagnostic } from "@/lib/dsl";
 import type {
+  AnalysisDiagnostic,
   AnalysisProject,
   AnalysisSourceRow,
 } from "@/types/AnalysisProject";
+import { projectSchemaGraph } from "@/lib/schema/schemaGraph";
+import { querySources } from "@/lib/schema/sourceUsage";
 import type { datum } from "@/types/ChartTypes";
 import {
   blockQueries,
@@ -61,6 +64,41 @@ const problemsAt = (
     length: 4,
   }));
 
+/** Codes that leave a query without its answer; the rest describe its rows. */
+const BLOCKING: ReadonlySet<AnalysisDiagnostic["code"]> = new Set([
+  "invalid-query",
+  "missing-parameter",
+  "missing-source",
+  "unknown-field",
+]);
+
+/** Why an evaluated query has no answer, once per field a step names. */
+function blockingFailures(
+  queryId: string,
+  diagnostics: readonly AnalysisDiagnostic[],
+  { project, tables }: NotebookContext
+): Failure[] {
+  // A source with no rows may not be read yet, so its fields aren't known.
+  const unread = () =>
+    [
+      ...(querySources(projectSchemaGraph(project, tables)).get(queryId) ?? []),
+    ].some((id) => !tables[id]?.length);
+  const found = new Map<string, Failure>();
+  for (const { code, message, stepId, fieldId } of diagnostics) {
+    const key = `${stepId}:${fieldId}`;
+    if (!BLOCKING.has(code) || found.has(key)) continue;
+    if (code === "unknown-field" && unread()) continue;
+    found.set(key, {
+      message: `${queryId} can't answer: ${message.replace(/\.$/, "")}.`,
+      ...(code === "missing-parameter" && {
+        suggestion:
+          "A notebook can't set parameters. Name a query without one, or chart this query in an analysis file.",
+      }),
+    });
+  }
+  return [...found.values()];
+}
+
 export function readNotebookText(
   text: string,
   context: NotebookContext
@@ -90,9 +128,15 @@ export function readNotebookText(
       return undefined;
     }
     try {
-      return evaluateAnalysisQuery(project, tables, id, {}).rows.map(
-        (row) => row.data
+      const { rows, diagnostics } = evaluateAnalysisQuery(
+        project,
+        tables,
+        id,
+        {}
       );
+      const blocking = blockingFailures(id, diagnostics, context);
+      if (blocking.length) failures.set(id, blocking);
+      return rows.map((row) => row.data);
     } catch (error) {
       failures.set(id, [
         {
