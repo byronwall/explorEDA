@@ -181,6 +181,7 @@ function CategoryMapForm({
       const booleans = holdsBooleans(
         Object.values(getColumnData(recode.field))
       );
+      const seen = new Set<string>();
       return {
         ...recode,
         entries: recode.entries
@@ -191,7 +192,10 @@ function CategoryMapForm({
               : entry.source,
           }))
           // The first entry for a value is the one recode() uses.
-          .reverse(),
+          .filter(({ source }) => {
+            const key = keyOf(source);
+            return !seen.has(key) && seen.add(key);
+          }),
       };
     },
     // The draft starts once, when the editor opens.
