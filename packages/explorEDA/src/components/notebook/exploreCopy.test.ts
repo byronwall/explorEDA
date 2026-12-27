@@ -33,4 +33,15 @@ describe("exploreChartCopy", () => {
       both.calculations.filter((item) => item.resultColumnName === "double")
     ).toHaveLength(1);
   });
+
+  it("takes the formula the notebook has now for a later copy", () => {
+    const { settings } = compileNotebook(text, { rows });
+    const edited = compileNotebook(text.replace("* 2", "* 3"), { rows });
+    const both = exploreChartCopy(
+      edited.settings,
+      "b",
+      exploreChartCopy(settings, "b")
+    );
+    expect(both.calculations).toEqual(edited.settings.calculations);
+  });
 });
