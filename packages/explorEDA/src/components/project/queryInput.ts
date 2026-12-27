@@ -1,14 +1,23 @@
 import type { DatumObject } from "@/providers/DataLayerProvider";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 import type { AnalysisEvaluation } from "@/types/AnalysisProject";
+import type { DslField } from "@/lib/dsl/compile";
 
 /** The chart type each declared field type reads as. */
-export const FIELD_TYPES = {
+const FIELD_TYPES = {
   number: "numeric",
   string: "categorical",
   boolean: "boolean",
   date: "datetime",
 } as const;
+
+/** The fields a query declares, as text about its rows reads them. */
+export function declaredFields({ fields }: AnalysisEvaluation): DslField[] {
+  return fields.map(({ id, type }) => ({
+    name: id,
+    ...(type && type !== "unknown" ? { type: FIELD_TYPES[type] } : {}),
+  }));
+}
 
 /**
  * What a workspace reads from a query's result: its rows with IDs, its field

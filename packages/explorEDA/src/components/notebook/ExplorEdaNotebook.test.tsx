@@ -58,6 +58,27 @@ afterAll(() => {
 });
 
 describe("ExplorEdaNotebook", () => {
+  it("draws calculations on every query while the data has no rows", () => {
+    const fields = [
+      { name: "time", type: "datetime" as const },
+      { name: "actual", type: "numeric" as const },
+      { name: "forecast", type: "numeric" as const },
+    ];
+    render(
+      <ExplorEdaNotebook
+        text={`${TEXT}\n\n\`\`\`eda\neda query=other\ncalc gap = actual - forecast\nhist gap title="Gap"\n\`\`\``}
+        data={[]}
+        fields={fields}
+        queries={{ other: [] }}
+        queryFields={{ other: fields }}
+      />
+    );
+    for (const title of ["Actual minus forecast", "Rows", "Gap"]) {
+      expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/has a problem/)).toBeNull();
+  });
+
   it("shows a host's problem in the block that holds its line", () => {
     render(
       <ExplorEdaNotebook

@@ -15,6 +15,7 @@ import { flushSync } from "react-dom";
 import { Check, CircleAlert, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { DeclaredFieldType } from "@/lib/declaredFieldTypes";
+import type { DslField } from "@/lib/dsl/compile";
 import {
   compileNotebook,
   notebookSheets,
@@ -73,6 +74,13 @@ export interface ExplorEdaNotebookProps {
    * block from `data`.
    */
   queries?: Record<string, DatumObject[]>;
+  /**
+   * The fields `data` has, as `readNotebookText` returns them. Pass them so
+   * the blocks keep their charts while the data has no rows.
+   */
+  fields?: readonly DslField[];
+  /** The fields of the rows in `queries`, by query ID. */
+  queryFields?: Record<string, readonly DslField[]>;
   /**
    * Problems the host found in the text, such as a query it doesn't have.
    * Each shows in the block that holds its line.
@@ -239,7 +247,8 @@ export function useNotebookResult(
   data: DatumObject[],
   name?: string,
   memory?: MutableRefObject<Record<number, string>>,
-  scope?: NotebookScope
+  scope?: NotebookScope,
+  fields?: readonly DslField[]
 ): NotebookCompileResult {
   const ownMemory = useRef<Record<number, string>>({});
   const lastValid = memory ?? ownMemory;
@@ -248,6 +257,7 @@ export function useNotebookResult(
   return useMemo(() => {
     const result = compileNotebook(text, {
       rows: data,
+      fields,
       name,
       lastValid: lastValid.current,
       groups,
@@ -266,8 +276,12 @@ export function useNotebookResult(
     }
     lastValid.current = next;
     return result;
-  }, [text, data, name, lastValid, groups, group]);
+  }, [text, data, fields, name, lastValid, groups, group]);
 }
+
+/** The names a provider knows while its data has no rows. */
+const useFieldNames = (fields?: readonly DslField[]) =>
+  useMemo(() => fields?.map((field) => field.name), [fields]);
 
 /** Which blocks a compile covers: those of `group`, out of `groups`. */
 export interface NotebookScope {
@@ -327,6 +341,7 @@ function useNotebookEdits({
   text,
   result,
   data,
+  fields,
   name,
   memory,
   scope,
@@ -336,6 +351,7 @@ function useNotebookEdits({
   text: string;
   result: NotebookCompileResult;
   data: DatumObject[];
+  fields?: readonly DslField[];
   name?: string;
   memory: MutableRefObject<Record<number, string>>;
   scope?: NotebookScope;
@@ -361,6 +377,7 @@ function useNotebookEdits({
   // A broken block's stand-in text compiles the same way here.
   const options = () => ({
     rows: data,
+    fields,
     name,
     lastValid: memory.current,
     groups: scope?.groups,
@@ -465,6 +482,7 @@ function QueryScope({
   group,
   groups,
   rows,
+  fields,
   text,
   name,
   memory,
@@ -474,6 +492,7 @@ function QueryScope({
   group: string;
   groups: readonly string[];
   rows: DatumObject[];
+  fields?: readonly DslField[];
   text: string;
   name?: string;
   memory: MutableRefObject<Record<number, string>>;
@@ -482,18 +501,24 @@ function QueryScope({
 }) {
   const outer = useContext(DataLayerContext);
   const scope = useMemo(() => ({ groups, group }), [groups, group]);
-  const result = useNotebookResult(text, rows, name, memory, scope);
+  const result = useNotebookResult(text, rows, name, memory, scope, fields);
   const edits = useNotebookEdits({
     text,
     result,
     data: rows,
+    fields,
     name,
     memory,
     scope,
     onTextChange,
   });
   return (
-    <DataLayerProvider data={rows} localSelections {...edits.provider}>
+    <DataLayerProvider
+      data={rows}
+      fieldNames={useFieldNames(fields)}
+      localSelections
+      {...edits.provider}
+    >
       <QueryScopeBridge
         group={group}
         result={result}
@@ -558,6 +583,8 @@ export function ExplorEdaNotebook({
   text,
   data,
   queries,
+  fields,
+  queryFields,
   problems,
   fieldTypes,
   name,
@@ -589,11 +616,12 @@ export function ExplorEdaNotebook({
     [queryIds]
   );
   const scope = useMemo(() => (groups ? { groups } : undefined), [groups]);
-  const result = useNotebookResult(text, data, name, memory, scope);
+  const result = useNotebookResult(text, data, name, memory, scope, fields);
   const edits = useNotebookEdits({
     text,
     result,
     data,
+    fields,
     name,
     memory,
     scope,
@@ -639,6 +667,7 @@ export function ExplorEdaNotebook({
   return (
     <DataLayerProvider
       data={data}
+      fieldNames={useFieldNames(fields)}
       fieldTypes={fieldTypes}
       localSelections
       {...edits.provider}
@@ -655,6 +684,7 @@ export function ExplorEdaNotebook({
                       group={group}
                       groups={groups!}
                       rows={queries![group]!}
+                      fields={queryFields?.[group]}
                       text={text}
                       name={name}
                       memory={memory}

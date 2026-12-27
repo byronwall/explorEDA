@@ -565,10 +565,14 @@ query @all "All sales" glyph=◆ {
     const read = (body: string) =>
       readProjectFolder(
         memoryProjectFiles({
-          "exploreda.eda": "project @p\n\nsource @d path=d.csv\n",
+          "exploreda.eda":
+            "project @p\n\nsource @d path=d.csv\nsource @e path=e.csv\n",
           "d.csv": `id,region,day,amount\n${body}`,
+          "e.csv": `id,region,day,amount\n${body}`,
           "v.eda":
             "eda query=d\nrow d.region\nhist d.amount\nline x=d.day y=d.amount\n",
+          "n.eda.md":
+            '```eda\neda query=d\namount:num=d.amount\nrow d.region where."d.region"=East\n```\n\n```eda\neda query=e\nline x=e.day y=e.amount\n```\n',
         })
       );
     const charts = (folder: Awaited<ReturnType<typeof read>>) =>
@@ -579,6 +583,10 @@ query @all "All sales" glyph=◆ {
     const empty = await read("");
     expect(charts(full)).toEqual(["row", "bar", "line"]);
     expect(charts(empty)).toEqual(charts(full));
+    for (const { result } of [full.notebooks[0]!, empty.notebooks[0]!]) {
+      expect(result.blocks.map((block) => block.status)).toEqual(["ok", "ok"]);
+      expect(result.charts.map((chart) => chart.type)).toEqual(["row", "line"]);
+    }
     expect(empty.problems).toEqual([]);
   });
 

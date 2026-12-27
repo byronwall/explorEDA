@@ -23,7 +23,7 @@ import {
 } from "@/lib/dsl";
 import { viewParts } from "@/lib/dsl/views";
 import { viewHeaders, type DslCompileOptions } from "@/lib/dsl/compile";
-import { FIELD_TYPES } from "@/components/project/queryInput";
+import { declaredFields } from "@/components/project/queryInput";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { encodeScalar } from "@/lib/dsl/paths";
 
@@ -56,12 +56,7 @@ function queryResult(
   );
   const result = {
     rows: evaluation.rows.map((row) => row.data),
-    fields: evaluation.fields.map((field) => ({
-      name: field.id,
-      ...(field.type && field.type !== "unknown"
-        ? { type: FIELD_TYPES[field.type] }
-        : {}),
-    })),
+    fields: declaredFields(evaluation),
   };
   known.set(key, result);
   return result;

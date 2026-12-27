@@ -809,6 +809,10 @@ export function ProjectWorkspace({
             queries={
               (notebooks.get(notebook.path) ?? notebook.result).queryRows
             }
+            fields={(notebooks.get(notebook.path) ?? notebook.result).fields}
+            queryFields={
+              (notebooks.get(notebook.path) ?? notebook.result).queryFields
+            }
             problems={
               (notebooks.get(notebook.path) ?? notebook.result).queryProblems
             }
