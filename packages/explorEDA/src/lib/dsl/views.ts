@@ -191,19 +191,13 @@ export function viewParts(
     return result;
   });
   // Every source's definitions, each once. The first source to define a
-  // name wins, as the first view does within a source. A color scale comes
-  // from a source that has its field.
-  const namesField = (part: DslSharedPart) =>
-    part.kind !== "scale" ||
-    parseDocument(part.lines.join("\n")).declarations[0]!.pairs.some(
-      (pair) => pair.key === "field"
-    );
+  // name wins, as the first view does within a source.
   const definitions = new Map<string, DslSharedPart>();
   for (const index of leaders.values()) {
     for (const part of parts[index]!.shared) {
       const key = `${part.kind} ${part.name}`;
       const kept = definitions.get(key);
-      if (!kept || (namesField(part) && !namesField(kept))) {
+      if (!kept) {
         definitions.set(key, part);
       } else if (kept.lines.join("\n") !== part.lines.join("\n")) {
         omitted.push(

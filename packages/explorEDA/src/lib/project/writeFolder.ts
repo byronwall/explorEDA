@@ -143,13 +143,10 @@ export function analysisFileText(
  */
 function unwritten(views: AnalysisTextView[], context: AnalysisTextContext) {
   const { parts } = analysisParts(views, context);
-  return new Map(
-    views.map(({ name, settings }, index) => [
-      name,
-      settings.charts.filter(
-        ({ id }) => !parts[index]!.charts.some((part) => part.id === id)
-      ),
-    ])
+  return views.map(({ settings }, index) =>
+    settings.charts.filter(
+      ({ id }) => !parts[index]!.charts.some((part) => part.id === id)
+    )
   );
 }
 
@@ -184,7 +181,7 @@ function isUnknown(declaration: DslDeclaration) {
 function keepUnbuilt(
   { text, result }: FolderAnalysis,
   written: string,
-  unwritten: Map<string, SavedChartSettings[]>
+  unwritten: SavedChartSettings[][]
 ) {
   const original = text.split("\n");
   const source = parseDocument(text).declarations;
@@ -229,16 +226,23 @@ function keepUnbuilt(
 
   // A scale loses its field when no view's rows had that field.
   for (const item of target) {
-    if (item.keyword !== "scale" || item.children.length) continue;
-    const field = source
+    if (item.keyword !== "scale") continue;
+    const raw = source
       .find((was) => was.keyword === "scale" && was.name === item.name)
       ?.pairs.find((pair) => pair.key === "field")?.value.raw;
-    if (!field || item.pairs.some((pair) => pair.key === "field")) continue;
+    // The printed text names fields in full.
+    const alias = source.find((was) => was.alias?.name === raw && raw)?.alias;
+    const field = alias?.field.raw ?? raw;
+    if (
+      !field ||
+      item.pairs.some((pair) => /^(field|sourceField)$/.test(pair.key))
+    )
+      continue;
     const at = item.span.line - 1;
-    const first = item.pairs[0];
-    lines[at] = first
-      ? `${lines[at]!.slice(0, first.span.column - 1)}field=${field} ${lines[at]!.slice(first.span.column - 1)}`
-      : `${lines[at]} field=${field}`;
+    lines[at] = lines[at]!.replace(
+      /^\s*scale(\s+@("[^"]*"|\S+))?/,
+      (start) => `${start} field=${field}`
+    );
   }
 
   const headers = viewHeaders(source);
@@ -264,13 +268,11 @@ function keepUnbuilt(
       view = index;
     if (view < 0) return;
     const lacking = new Map(
-      unwritten
-        .get(header ? targetNames[view]! : result.views[index]!.name)
-        ?.flatMap(({ id, layout }) =>
-          built.flatMap((chart) =>
-            chart.id === id ? [[chart.line, layout] as const] : []
-          )
+      unwritten[view]?.flatMap(({ id, layout }) =>
+        built.flatMap((chart) =>
+          chart.id === id ? [[chart.line, layout] as const] : []
         )
+      )
     );
     const skipped = new Set([
       ...skippedCharts.map((chart) => chart.line),

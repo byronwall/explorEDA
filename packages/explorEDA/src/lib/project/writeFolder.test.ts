@@ -619,6 +619,22 @@ view Three query=products {
         (chart) => (chart as { field?: string }).field
       )
     ).toEqual(["orders.channel", "customer.region"]);
+
+    // A file without view lines keeps the chart its new query can't build.
+    const one = await read("eda query=orders\nrow orders.channel\n");
+    expect(
+      analysisFileText(
+        one.folder,
+        "mine.eda",
+        one.result.views.map((view) => ({
+          ...view,
+          name: "Renamed",
+          queryId: "products",
+        })),
+        one.folder.project,
+        one.result.name
+      )
+    ).toContain("row orders.channel");
   });
 
   it("writes a shared chart once when only some views can build it", async () => {
