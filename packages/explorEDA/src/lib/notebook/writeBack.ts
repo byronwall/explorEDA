@@ -226,15 +226,94 @@ export function readChild(text: string): ChartText {
   };
 }
 
-/** The places in `list` of what it has beyond `base`, when it has all of that. */
-function extraIn(list: string[], base: string[]): number[] | undefined {
-  let next = 0;
-  const extra = list.flatMap((item, index) => {
-    if (item !== base[next]) return [index];
-    next++;
-    return [];
+/** How much of a child another one still says. */
+function shared(a: ChartText, b: ChartText) {
+  const held = new Set([
+    ...b.positional.map((value, index) => `${index} ${value}`),
+    ...[...b.pairs].map(([key, value]) => `${key}=${value}`),
+    ...b.children,
+  ]);
+  return [
+    ...a.positional.map((value, index) => `${index} ${value}`),
+    ...[...a.pairs].map(([key, value]) => `${key}=${value}`),
+    ...a.children,
+  ].filter((item) => held.has(item)).length;
+}
+
+/**
+ * Which old child each new one is, in the same order: the ones with the same
+ * text first, then the child of its kind that says the most of it. A child
+ * that is new has none.
+ */
+function matchChildren(old: string[], children: string[]) {
+  const matches: Array<number | undefined> = children.map(() => undefined);
+  const free = new Set(old.keys());
+  const pair = (index: number, was: number) => {
+    matches[index] = was;
+    free.delete(was);
+  };
+  // The longest run of unchanged children, so an equal line that moved is
+  // not taken for one that stayed.
+  const run = Array.from({ length: old.length + 1 }, () =>
+    new Array<number>(children.length + 1).fill(0)
+  );
+  for (let a = old.length - 1; a >= 0; a--)
+    for (let b = children.length - 1; b >= 0; b--)
+      run[a]![b] =
+        old[a] === children[b]
+          ? run[a + 1]![b + 1]! + 1
+          : Math.max(run[a + 1]![b]!, run[a]![b + 1]!);
+  for (let a = 0, b = 0; a < old.length && b < children.length; ) {
+    if (old[a] === children[b]) pair(b++, a++);
+    else if (run[a + 1]![b]! >= run[a]![b + 1]!) a++;
+    else b++;
+  }
+  children.forEach((child, index) => {
+    if (matches[index] !== undefined) return;
+    const now = readChild(child);
+    // A child that stayed keeps its place among the others that did.
+    const above = matches
+      .slice(0, index)
+      .reverse()
+      .find((was) => was !== undefined);
+    const below = matches.slice(index).find((was) => was !== undefined);
+    let best: { was: number; score: number } | undefined;
+    for (const was of free) {
+      if (was < (above ?? 0) || was > (below ?? old.length)) continue;
+      const before = readChild(old[was]!);
+      if (before.word !== now.word) continue;
+      if (before.name && now.name && before.name !== now.name) continue;
+      const score =
+        shared(before, now) +
+        (before.name !== undefined && before.name === now.name ? 1000 : 0);
+      if (!best || score > best.score) best = { was, score };
+    }
+    if (best) pair(index, best.was);
   });
-  return next === base.length ? extra : undefined;
+  return matches;
+}
+
+/** Changes, adds, or removes the `@name` after a declaration's word. */
+function nameEdit(
+  lines: string[],
+  declaration: DslDeclaration,
+  name: string | undefined
+): Edit[] {
+  if (declaration.name === name) return [];
+  const { tokens } = tokenize(lines[declaration.span.line - 1]!);
+  const word = tokens.find(
+    (token) => token.column + 1 === declaration.span.column
+  )!;
+  const own = tokens.find((token) => token.text === `@${declaration.name}`);
+  const start = word.column + word.text.length;
+  return [
+    {
+      line: declaration.span.line,
+      start,
+      end: own ? own.column + own.text.length : start,
+      text: name === undefined ? "" : ` @${name}`,
+    },
+  ];
 }
 
 /** Child lines as whole children: export gives a block one line at a time. */
@@ -274,9 +353,11 @@ export function spanEdit(span: DslSpan, text: string): Edit {
 
 function applyEdits(lines: string[], edits: Edit[]): string[] {
   const next = [...lines];
-  const sorted = [...edits].sort(
-    (a, b) => b.line - a.line || b.start - a.start
-  );
+  // From the end, so an edit moves none before it. Text added at one place
+  // keeps its order.
+  const sorted = [...edits]
+    .reverse()
+    .sort((a, b) => b.line - a.line || b.start - a.start);
   const touched = new Set<number>();
   for (const edit of sorted) {
     const line = next[edit.line - 1]!;
@@ -285,12 +366,19 @@ function applyEdits(lines: string[], edits: Edit[]): string[] {
     touched.add(edit.line);
   }
   // A settings line whose last setting was removed goes with it.
-  return next.filter(
-    (line, index) =>
-      !touched.has(index + 1) ||
-      line.trim() !== "" ||
-      lines[index]!.trim() === ""
-  );
+  return next
+    .map((line, index) => withoutGap(line, lines[index]!))
+    .filter(
+      (line, index) =>
+        !touched.has(index + 1) ||
+        line.trim() !== "" ||
+        lines[index]!.trim() === ""
+    );
+}
+
+/** A line that was removed, when new ones were added after it. */
+export function withoutGap(line: string, was: string) {
+  return line.startsWith("\n") && was.trim() ? line.slice(1) : line;
 }
 
 /** Removes a token and the space before it. */
@@ -396,7 +484,7 @@ export function spliceEdits(
   }
   const edits: Edit[] = [];
   const old = wholeChildren(before.children);
-  let children = wholeChildren(after.children);
+  const children = wholeChildren(after.children);
   // The text may order its children its own way, but not those of one word:
   // the third title in it is the third one here.
   const writtenChild = (index: number) => {
@@ -417,51 +505,41 @@ export function spliceEdits(
       ? alike[peers.indexOf(index)]
       : undefined;
   };
-  const added = extraIn(children, old);
-  const removed = extraIn(old, children);
-  if (added?.length) {
+  const matches = matchChildren(old, children);
+  for (const index of old.keys()) {
+    if (matches.includes(index)) continue;
+    const written = writtenChild(index);
+    if (!written || written.span.line === declaration.span.line) {
+      return undefined;
+    }
+    for (let line = written.span.line; line <= written.endLine; line++) {
+      const end = lines[line - 1]!.length;
+      edits.push({ line, start: 0, end, text: "" });
+    }
+  }
+  for (const [index, line] of children.entries()) {
+    const from = matches[index];
+    if (from === undefined || old[from] === line) continue;
+    const was = readChild(old[from]!);
+    const now = readChild(line);
+    const written = writtenChild(from);
+    const childEdits = written && spliceEdits(lines, written, was, now);
+    if (!childEdits) {
+      return undefined;
+    }
+    edits.push(...childEdits);
+    if (was.name !== now.name)
+      edits.push(...nameEdit(lines, written, now.name));
+  }
+  const added = children.filter((_, index) => matches[index] === undefined);
+  if (added.length) {
     // New children, such as a series the text didn't style yet, go at the
     // end of the declaration's block.
-    const child = added.map((index) => children[index]).join("\n");
-    const edit = addChildEdit(lines, declaration, child);
+    const edit = addChildEdit(lines, declaration, added.join("\n"));
     if (!edit) {
       return undefined;
     }
     edits.push(edit);
-    children = old;
-  } else if (removed?.length) {
-    for (const index of removed) {
-      const written = writtenChild(index);
-      if (!written || written.span.line === declaration.span.line) {
-        return undefined;
-      }
-      for (let line = written.span.line; line <= written.endLine; line++) {
-        const end = lines[line - 1]!.length;
-        edits.push({ line, start: 0, end, text: "" });
-      }
-    }
-    children = old;
-  }
-  if (!sameList(old, children)) {
-    if (old.length !== children.length) {
-      return undefined;
-    }
-    for (const [index, line] of old.entries()) {
-      if (line === children[index]) {
-        continue;
-      }
-      const was = readChild(line);
-      const now = readChild(children[index]!);
-      const written = writtenChild(index);
-      const childEdits =
-        written && was.name === now.name
-          ? spliceEdits(lines, written, was, now)
-          : undefined;
-      if (!childEdits) {
-        return undefined;
-      }
-      edits.push(...childEdits);
-    }
   }
   if (!sameList(before.positional, after.positional)) {
     const written = declaration.positional;

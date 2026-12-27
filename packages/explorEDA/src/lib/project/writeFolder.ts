@@ -143,13 +143,10 @@ export function analysisFileText(
  */
 function unwritten(views: AnalysisTextView[], context: AnalysisTextContext) {
   const { parts } = analysisParts(views, context);
-  return new Map(
-    views.map(({ name, settings }, index) => [
-      name,
-      settings.charts.filter(
-        ({ id }) => !parts[index]!.charts.some((part) => part.id === id)
-      ),
-    ])
+  return views.map(({ settings }, index) =>
+    settings.charts.filter(
+      ({ id }) => !parts[index]!.charts.some((part) => part.id === id)
+    )
   );
 }
 
@@ -184,7 +181,7 @@ function isUnknown(declaration: DslDeclaration) {
 function keepUnbuilt(
   { text, result }: FolderAnalysis,
   written: string,
-  unwritten: Map<string, SavedChartSettings[]>
+  unwritten: SavedChartSettings[][]
 ) {
   const original = text.split("\n");
   const source = parseDocument(text).declarations;
@@ -227,6 +224,27 @@ function keepUnbuilt(
     });
   };
 
+  // A scale loses its field when no view's rows had that field.
+  for (const item of target) {
+    if (item.keyword !== "scale") continue;
+    const raw = source
+      .find((was) => was.keyword === "scale" && was.name === item.name)
+      ?.pairs.find((pair) => pair.key === "field")?.value.raw;
+    // The printed text names fields in full.
+    const alias = source.find((was) => was.alias?.name === raw && raw)?.alias;
+    const field = alias?.field.raw ?? raw;
+    if (
+      !field ||
+      item.pairs.some((pair) => /^(field|sourceField)$/.test(pair.key))
+    )
+      continue;
+    const at = item.span.line - 1;
+    lines[at] = lines[at]!.replace(
+      /^\s*scale(\s+@("[^"]*"|\S+))?/,
+      (start) => `${start} field=${field}`
+    );
+  }
+
   const headers = viewHeaders(source);
   // An unknown line above the views of a file is shared by every view.
   const above = headers.length
@@ -239,17 +257,22 @@ function keepUnbuilt(
 
   result.viewCharts.forEach(({ charts: built, skippedCharts }, index) => {
     const header = headers[index];
-    // Views are matched by name; a view deleted on purpose takes its lines.
-    const view = header ? targetNames.indexOf(viewName(header, index)) : 0;
+    // Views are matched by name, and one with a new name by its place. A view
+    // deleted on purpose takes its lines.
+    let view = header ? targetNames.indexOf(viewName(header, index)) : 0;
+    if (
+      view < 0 &&
+      headers.length === targetViews.length &&
+      !headers.some((item, at) => viewName(item, at) === targetNames[index])
+    )
+      view = index;
     if (view < 0) return;
     const lacking = new Map(
-      unwritten
-        .get(result.views[index]!.name)
-        ?.flatMap(({ id, layout }) =>
-          built.flatMap((chart) =>
-            chart.id === id ? [[chart.line, layout] as const] : []
-          )
+      unwritten[view]?.flatMap(({ id, layout }) =>
+        built.flatMap((chart) =>
+          chart.id === id ? [[chart.line, layout] as const] : []
         )
+      )
     );
     const skipped = new Set([
       ...skippedCharts.map((chart) => chart.line),
@@ -317,8 +340,10 @@ function keepUnbuilt(
         )
       );
     };
+    const shown = header ? viewDeclarations(source, index) : [];
+    const order = shown.map((item) => item.span.line);
     const whole = new Map(
-      (header ? viewDeclarations(source, index) : [])
+      shown
         .filter(
           (item) =>
             skipped.has(item.span.line) &&
@@ -344,15 +369,14 @@ function keepUnbuilt(
       );
       whole.delete(line);
     }
-    // One that was built keeps its place in the view's order of charts.
-    const order = built.filter((chart) => !lacking.has(chart.line));
+    // Each keeps its place in the view's order of charts, also one that no
+    // query of the view could build yet.
+    const present = built.filter((chart) => !lacking.has(chart.line));
     for (const chart of whole.values()) {
-      const { line } = chart.span;
-      const at = built.findIndex((item) => item.line === line);
-      const before =
-        at < 0
-          ? charts.length
-          : order.filter((item) => built.indexOf(item) < at).length;
+      const at = order.indexOf(chart.span.line);
+      const before = present.filter(
+        ({ line }) => order.indexOf(line) < at
+      ).length;
       add(indexAfter(before), wholeChart(chart), indent);
     }
   });
