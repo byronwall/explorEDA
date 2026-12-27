@@ -408,6 +408,42 @@ describe("Chart with a partly filled settings record", () => {
 });
 
 describe("Chart on a config or page that used to break it", () => {
+  it("draws true and false once each, however the rows write them", () => {
+    const flags = ["true", "false", "TRUE", "False", null, true];
+    const { container } = render(
+      <Chart
+        data={flags.map((Paid) => ({ Paid }))}
+        config={{ type: "row", field: "Paid" }}
+        width={480}
+        height={320}
+      />
+    );
+    expect(
+      [...container.querySelectorAll("[aria-label]")]
+        .map((item) => item.getAttribute("aria-label")!)
+        .filter((label) => /: \d+ rows?$/.test(label))
+        .sort()
+    ).toEqual(["(missing): 1 rows", "false: 2 rows", "true: 3 rows"]);
+  });
+
+  it("finds true and false text for a filter in dashboard text", () => {
+    const flags = ["true", "false", "TRUE"];
+    for (const value of ["true", "TRUE"]) {
+      const { container, unmount } = render(
+        <Chart
+          data={flags.map((Paid) => ({ Paid, Region: "East" }))}
+          config={`row Region where.Paid=${value}`}
+          width={480}
+          height={320}
+        />
+      );
+      expect(container.querySelector('[aria-label="East: 2 rows"]')).not.toBe(
+        null
+      );
+      unmount();
+    }
+  });
+
   it("asks for stages when a sankey has none", () => {
     const { container } = render(
       <Chart data={ROWS} config={{ type: "sankey" }} width={480} height={320} />

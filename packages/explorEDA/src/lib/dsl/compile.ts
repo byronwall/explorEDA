@@ -48,6 +48,7 @@ import {
 } from "@/lib/notebook/findings";
 import {
   equalsWritten,
+  parseBoolean,
   isDateText,
   isMissingValue,
   parseDateText,
@@ -2276,8 +2277,11 @@ export function compileDocument(
       };
     }
     // Match each value to the value the rows hold, so 3 finds the number 3.
+    // A chart reads "TRUE" in a boolean field as true.
+    const boolean = fieldType(field) === "boolean";
     const present = new Map<string, datum>();
-    for (const raw of Object.values(columnFor(field))) {
+    for (const cell of Object.values(columnFor(field))) {
+      const raw = boolean ? (parseBoolean(cell) ?? cell) : cell;
       if (raw != null && !present.has(String(raw))) {
         present.set(String(raw), raw);
       }

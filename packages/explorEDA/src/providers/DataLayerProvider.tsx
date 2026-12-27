@@ -32,6 +32,7 @@ import {
   calculateGroupedAggregate,
   isAggregation,
 } from "@/lib/aggregates";
+import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
 import {
   applyFieldSettings,
   buildConversionPreview,
@@ -102,8 +103,9 @@ function typeOverrides(
 
 /**
  * The rows with their field settings applied, and one profile per field.
- * A field keeps its raw profile unless a setting converts its values; only
- * those fields are profiled again, from the converted values.
+ * A field keeps its raw profile unless its values are converted, by a setting
+ * or from true and false text in a boolean field; only those fields are
+ * profiled again, from the converted values.
  */
 function profileRows<T extends DatumObject>(
   rawData: T[],
@@ -118,7 +120,22 @@ function profileRows<T extends DatumObject>(
       convertsValues(fieldSettings[field])
     )
   );
-  if (converted.size === 0) {
+  // A profile reads its whole column once asked for its type, so only a
+  // field whose first value reads as true or false is asked.
+  const booleanText = rawProfiles
+    .filter((profile) => {
+      const { name } = profile;
+      const first = rawData.find((row) => !isMissingValue(row[name]));
+      return (
+        first !== undefined &&
+        parseBoolean(first[name]) !== undefined &&
+        !converted.has(name) &&
+        rawData.some((row) => typeof row[name] === "string") &&
+        profile.dataType === "boolean"
+      );
+    })
+    .map((profile) => profile.name);
+  if (converted.size + booleanText.length === 0) {
     return { runtimeData: rawData, fieldProfiles: rawProfiles };
   }
   const inferredTypes = Object.fromEntries(
@@ -127,6 +144,13 @@ function profileRows<T extends DatumObject>(
       .map((profile) => [profile.name, profile.dataType])
   );
   const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
+  for (const row of runtimeData as DatumObject[]) {
+    // "TRUE" and true are one value, as in an imported file.
+    for (const field of booleanText) {
+      if (field in row) row[field] = parseBoolean(row[field]) ?? row[field];
+    }
+  }
+  booleanText.forEach((field) => converted.add(field));
   return {
     runtimeData,
     fieldProfiles: rawProfiles.map((profile) =>
