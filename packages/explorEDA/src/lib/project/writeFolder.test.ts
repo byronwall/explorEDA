@@ -492,6 +492,135 @@ view Second {
     }
   });
 
+  it("keeps a composition's other lines through two edits", async () => {
+    const text = `eda query=orders
+composition @page width=600 height=400 at=0,0,12,6 {
+  title "First" at=20,20 fontSize=24 # the headline
+  title "Second" at=20,60 fontSize=20
+  scale numeric orders.amount zero=false
+  # the marks
+  unit Amounts at=40,90 size=500x240 {
+    point Order x=orders.orderedAt y=orders.amount radius=2
+  }
+  footnote "Shop orders." at=20,380 fontSize=10
+}
+`;
+    const folder = await readProjectFolder(
+      memoryProjectFiles({ ...exampleFiles(), "mine.eda": text })
+    );
+    const { result } = folder.analyses.find(
+      (item) => item.path === "mine.eda"
+    )!;
+    type Part = { id: string; type: string; text?: string };
+    const saved = (edit: (parts: Part[]) => Part[]) =>
+      analysisFileText(
+        folder,
+        "mine.eda",
+        result.views.map((view) => ({
+          ...view,
+          settings: {
+            ...view.settings,
+            charts: view.settings.charts.map((chart) => {
+              const { composition } = chart as unknown as {
+                composition: { elements: Part[] };
+              };
+              return {
+                ...chart,
+                composition: {
+                  ...composition,
+                  elements: edit(composition.elements),
+                },
+              } as unknown as SavedChartSettings;
+            }),
+          },
+        })),
+        folder.project,
+        result.name
+      );
+    const without = (words: string) => (parts: Part[]) =>
+      parts.filter((part) => part.text !== words);
+    const words = (was: string, now: string) => (parts: Part[]) =>
+      parts.map((part) => (part.text === was ? { ...part, text: now } : part));
+    const footnote = '  footnote "Shop orders." at=20,380 fontSize=10\n';
+
+    expect(
+      saved((parts) => words("First", "New")(without("Shop orders.")(parts)))
+    ).toBe(text.replace(footnote, "").replace('"First"', "New"));
+    // The title that stays keeps its line, with the name that tells it apart.
+    expect(
+      saved((parts) => without("First")(without("Shop orders.")(parts)))
+    ).toBe(
+      text
+        .replace(footnote, "")
+        .replace('  title "First" at=20,20 fontSize=24 # the headline\n', "")
+        .replace('title "Second"', 'title @title-2 "Second"')
+    );
+    // A new part goes last, where a removed one leaves no gap.
+    expect(
+      saved((parts) => [
+        ...without("Shop orders.")(parts),
+        { ...parts[0]!, id: "extra", text: "Extra" } as Part,
+      ])
+    ).toBe(text.replace(footnote, "  title @extra Extra at=20,20\n"));
+  });
+
+  it("keeps chart order and a scale's field when it prints the whole text", async () => {
+    const text = `eda query=orders
+scale @channel field=orders.channel map=Web:#3479a8,Store:#c77a45
+row orders.channel color=orders.channel colorScale=channel
+row customer.region
+view One query=item-lines {
+  layout {
+    4: orders.channel customer.region
+  }
+}
+view Two {
+  layout {
+    4: orders.channel
+  }
+}
+view Three query=products {
+  layout {
+  }
+}
+`;
+    const files = { ...exampleFiles(), "mine.eda": text };
+    const read = async (next: string) => {
+      const folder = await readProjectFolder(
+        memoryProjectFiles({ ...files, "mine.eda": next })
+      );
+      return {
+        folder,
+        result: folder.analyses.find((item) => item.path === "mine.eda")!
+          .result,
+      };
+    };
+    const { folder, result } = await read(text);
+    // View One could not build its first chart until it took this query, and
+    // a new view name prints the whole text.
+    const views = result.views.map((view) =>
+      view.name === "One"
+        ? { ...view, queryId: "order-lines" }
+        : view.name === "Two"
+          ? { ...view, name: "Second" }
+          : view
+    );
+    const saved = analysisFileText(
+      folder,
+      "mine.eda",
+      views,
+      folder.project,
+      result.name
+    );
+    expect(saved).toContain("scale @channel field=orders.channel map=");
+    const again = await read(saved);
+    expect(
+      again.result.views[0]!.settings.charts.map(
+        (chart) => (chart as { field?: string }).field
+      )
+    ).toEqual(["orders.channel", "customer.region"]);
+  });
+
   it("writes a shared chart once when only some views can build it", async () => {
     // cost_eu has no `margin`, so its view skips the shared chart.
     const start = {

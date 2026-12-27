@@ -1,4 +1,5 @@
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
+import type { SerializedColorScale } from "@/types/SavedDataTypes";
 import {
   chartReference,
   compileDocument,
@@ -114,11 +115,14 @@ export function compileViews(
 
   // A chart's color= adds a scale to its own view only. Scales are shared,
   // so every view gets each one; generated IDs match across views.
-  const scales = new Map(
-    views
-      .flatMap((view) => view.settings.colorScales)
-      .map((scale) => [scale.id, scale])
-  );
+  // A view on a query without a scale's field reads the scale without it, so
+  // the scale comes from a view that has the field.
+  const scales = new Map<string, SerializedColorScale>();
+  for (const scale of views.flatMap((view) => view.settings.colorScales)) {
+    if (scale.sourceField || !scales.get(scale.id)?.sourceField) {
+      scales.set(scale.id, scale);
+    }
+  }
   for (const view of views) {
     view.settings.colorScales = [...scales.values()];
   }
@@ -187,13 +191,19 @@ export function viewParts(
     return result;
   });
   // Every source's definitions, each once. The first source to define a
-  // name wins, as the first view does within a source.
+  // name wins, as the first view does within a source. A color scale comes
+  // from a source that has its field.
+  const namesField = (part: DslSharedPart) =>
+    part.kind !== "scale" ||
+    parseDocument(part.lines.join("\n")).declarations[0]!.pairs.some(
+      (pair) => pair.key === "field"
+    );
   const definitions = new Map<string, DslSharedPart>();
   for (const index of leaders.values()) {
     for (const part of parts[index]!.shared) {
       const key = `${part.kind} ${part.name}`;
       const kept = definitions.get(key);
-      if (!kept) {
+      if (!kept || (namesField(part) && !namesField(kept))) {
         definitions.set(key, part);
       } else if (kept.lines.join("\n") !== part.lines.join("\n")) {
         omitted.push(

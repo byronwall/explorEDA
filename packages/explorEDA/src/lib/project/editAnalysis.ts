@@ -41,6 +41,7 @@ import {
   readPart,
   spanEdit,
   spliceEdits,
+  withoutGap,
   type Aliases,
   type ChartText,
   type Edit,
@@ -234,7 +235,7 @@ class Lines {
         touched.has(at) && !line.trim() && this.lines[index]!.trim();
       if (!this.dropped.has(at) && !emptied) {
         starts.set(out.length + 1, at);
-        out.push(...line.split("\n"));
+        out.push(...withoutGap(line, this.lines[index]!).split("\n"));
       }
       addAfter(at);
     });
