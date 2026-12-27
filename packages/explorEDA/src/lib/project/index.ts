@@ -39,7 +39,11 @@ export {
   parseJsonRows,
   parseTable,
 } from "./tables";
-export { analysisFileText, projectFileText } from "./writeFolder";
+export {
+  analysisFileText,
+  projectFileText,
+  withScaleEdits,
+} from "./writeFolder";
 export {
   DEFAULT_BYTE_LIMIT,
   DEFAULT_ROW_LIMIT,

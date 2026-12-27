@@ -9,6 +9,7 @@ import {
   projectFileText,
   proposeLinks,
   withoutLocalSources,
+  withScaleEdits,
   sourceUsage,
   type AnalysisProject,
   type ForeignKey,
@@ -394,7 +395,12 @@ export function ProjectWorkspace({
   useEffect(() => {
     if (saveState.status !== "saved" || !unchecked.current.size) return;
     const found = [...unchecked.current].map((path) => {
-      const { omitted } = exportAnalysisText(writtenViews(path, views), {
+      const read = folder.analyses.find((item) => item.path === path);
+      const saved = withScaleEdits(
+        writtenViews(path, views),
+        read?.result.views ?? []
+      );
+      const { omitted } = exportAnalysisText(saved, {
         project,
         tables: folder.tables,
         name: names.get(path),

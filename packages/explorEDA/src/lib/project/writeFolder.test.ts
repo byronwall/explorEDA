@@ -3,10 +3,14 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAllCharts } from "@/charts/registerAllCharts";
 import type { SavedChartSettings } from "@/types/SavedDataTypes";
-import type { AnalysisTextView } from "./analysisText";
+import { exportAnalysisText, type AnalysisTextView } from "./analysisText";
 import { memoryProjectFiles, textVersion } from "./files";
 import { readProjectFolder } from "./folder";
-import { analysisFileText, projectFileText } from "./writeFolder";
+import {
+  analysisFileText,
+  projectFileText,
+  withScaleEdits,
+} from "./writeFolder";
 
 const exampleDir = path.resolve(__dirname, "../../../examples/shop");
 
@@ -636,6 +640,70 @@ view Three query=products {
       )
     ).toContain("row orders.channel");
   });
+
+  it.each(["products", "orders"])(
+    "saves a color changed in the second view, after one on %s",
+    async (query) => {
+      const text = `eda query=${query}
+# Brand colors
+scale @channel field=orders.channel map=Web:#3479a8,Store:#c77a45 # agreed
+view One {
+  table
+}
+view Two query=orders {
+  row orders.channel color=orders.channel colorScale=channel
+}
+`;
+      const files = { ...exampleFiles(), "mine.eda": text };
+      const folder = await readProjectFolder(memoryProjectFiles(files));
+      const { result } = folder.analyses.find(
+        (item) => item.path === "mine.eda"
+      )!;
+      const [one, two] = result.views;
+      const recolor = (view: AnalysisTextView): AnalysisTextView => ({
+        ...view,
+        settings: {
+          ...view.settings,
+          colorScales: view.settings.colorScales.map((scale) =>
+            scale.type === "categorical"
+              ? {
+                  ...scale,
+                  mapping: scale.mapping.map(
+                    ([value, color]): [typeof value, string] => [
+                      value,
+                      value === "Web" ? "#ff0000" : color,
+                    ]
+                  ),
+                }
+              : scale
+          ),
+        },
+      });
+      const save = (views: AnalysisTextView[]) =>
+        analysisFileText(
+          folder,
+          "mine.eda",
+          views,
+          folder.project,
+          result.name
+        );
+      const saved = save([one!, recolor(two!)]);
+      expect(saved).toContain("map=Web:#ff0000,Store:#c77a45");
+      // As if every view had the edit, and only the scale's line changes.
+      expect(saved).toBe(save([recolor(one!), recolor(two!)]));
+      const withoutScale = (value: string) => value.replace(/^scale.*$/m, "");
+      expect(withoutScale(saved)).toBe(withoutScale(text));
+      expect(saved).toContain("# agreed");
+      // So the app does not report the color as left out.
+      const edited = withScaleEdits([one!, recolor(two!)], result.views);
+      const context = { project: folder.project, tables: folder.tables };
+      expect(exportAnalysisText(edited, context).omitted).toEqual(
+        exportAnalysisText(result.views, context).omitted
+      );
+      // An undo puts the file back.
+      expect(save([one!, two!])).toBe(text);
+    }
+  );
 
   it("writes a shared chart once when only some views can build it", async () => {
     // cost_eu has no `margin`, so its view skips the shared chart.

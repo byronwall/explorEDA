@@ -22,7 +22,10 @@ import { parseLayout, placeLayout } from "@/lib/dsl/layout";
 import { parseDocument, type DslDeclaration } from "@/lib/dsl/parse";
 import { block } from "@/lib/dsl/print";
 import type { ChartLayout } from "@/types/ChartTypes";
-import type { SavedChartSettings } from "@/types/SavedDataTypes";
+import type {
+  SavedChartSettings,
+  SerializedColorScale,
+} from "@/types/SavedDataTypes";
 import { editAnalysisText, editSources, isChart } from "./editAnalysis";
 import {
   analysisParts,
@@ -106,11 +109,60 @@ export function projectFileText(
   );
 }
 
+/**
+ * Views with each edit to a color scale in all of them. A file holds one
+ * line for a scale, but the app keeps a copy for each view, and an edit
+ * changes only the copy of the view on screen. Where two views changed one
+ * setting, each keeps its own.
+ */
+export function withScaleEdits(
+  views: AnalysisTextView[],
+  read: AnalysisTextView[]
+): AnalysisTextView[] {
+  const loaded = new Map(
+    read.flatMap(({ settings }) =>
+      settings.colorScales.map((scale) => [scale.id, scale] as const)
+    )
+  );
+  const edits = new Map<string, Record<string, unknown>>();
+  const changes = (scale: SerializedColorScale) => {
+    const was = loaded.get(scale.id);
+    return was
+      ? Object.entries(scale).filter(
+          ([key, value]) => !sameJson(value, was[key as keyof typeof was])
+        )
+      : [];
+  };
+  for (const { settings } of views) {
+    for (const scale of settings.colorScales ?? []) {
+      // The first view to change a setting gives it to the others.
+      edits.set(scale.id, {
+        ...Object.fromEntries(changes(scale)),
+        ...edits.get(scale.id),
+      });
+    }
+  }
+  return views.map((view) => ({
+    ...view,
+    settings: {
+      ...view.settings,
+      colorScales: view.settings.colorScales?.map(
+        (scale) =>
+          ({
+            ...scale,
+            ...edits.get(scale.id),
+            ...Object.fromEntries(changes(scale)),
+          }) as SerializedColorScale
+      ),
+    },
+  }));
+}
+
 /** The text of one analysis file: its own sources, then its views. */
 export function analysisFileText(
   folder: ProjectFolder,
   path: string,
-  views: AnalysisTextView[],
+  shown: AnalysisTextView[],
   project: AnalysisProject,
   name: string = analysisNameFromPath(path)
 ): string {
@@ -126,6 +178,7 @@ export function analysisFileText(
     });
   const context = { project, tables: folder.tables, name };
   const read = folder.analyses.find((item) => item.path === path);
+  const views = read ? withScaleEdits(shown, read.result.views) : shown;
   if (read && name === read.result.name) {
     const edited = editAnalysisText(read.text, read.result, views, context);
     const whole =
