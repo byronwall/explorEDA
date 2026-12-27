@@ -38,6 +38,8 @@ import {
   type Suggestion,
   type Recode,
 } from "@/lib/calculations/recode";
+import { holdsBooleans } from "@/lib/booleanText";
+import { parseBoolean } from "@/lib/valueParsing";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { cn } from "@/lib/utils";
 
@@ -170,8 +172,27 @@ function CategoryMapForm({
   );
   const initial = useMemo(
     () => {
-      if (target.text !== undefined) return readRecode(target.text);
-      return saved && recodeOf(saved.expression);
+      const recode =
+        target.text !== undefined
+          ? readRecode(target.text)
+          : saved && recodeOf(saved.expression);
+      if (!recode) return undefined;
+      // The list names each value as the rows hold it: true, not "TRUE".
+      const booleans = holdsBooleans(
+        Object.values(getColumnData(recode.field))
+      );
+      return {
+        ...recode,
+        entries: recode.entries
+          .map((entry) => ({
+            ...entry,
+            source: booleans
+              ? (parseBoolean(entry.source) ?? entry.source)
+              : entry.source,
+          }))
+          // The first entry for a value is the one recode() uses.
+          .reverse(),
+      };
     },
     // The draft starts once, when the editor opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps

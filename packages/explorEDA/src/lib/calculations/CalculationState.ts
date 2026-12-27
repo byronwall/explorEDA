@@ -6,6 +6,7 @@ import {
   type CalculationStep,
 } from "./engine/Calculator";
 import type { CalculationValue, Expression } from "./types";
+import { holdsBooleans, readFormulaBooleans } from "@/lib/booleanText";
 
 export interface CalculationDefinition {
   expression: Expression;
@@ -147,7 +148,7 @@ export class CalculationManager<T extends DatumObject> {
     const result = new Calculator(
       { data: this.data, variables },
       steps
-    ).evaluate(calc.expression);
+    ).evaluate(this.readable(calc.expression));
     return {
       field: name,
       expression: calc.expression.rawInput,
@@ -165,6 +166,20 @@ export class CalculationManager<T extends DatumObject> {
     };
   }
 
+  /** The formula with text such as "TRUE" read as its fields hold it. */
+  private readable(expression: Expression): Expression {
+    return readFormulaBooleans(expression, (field) => {
+      const calc = this.calculations.find(
+        (item) => item.resultColumnName === field
+      );
+      return holdsBooleans(
+        calc
+          ? this.executeCalculation(calc).values()
+          : this.data.map((row) => row[field])
+      );
+    });
+  }
+
   executeCalculation(calculation: CalculationDefinition): Map<number, datum> {
     const name = calculation.resultColumnName;
     const cached = this.results.get(name);
@@ -175,6 +190,7 @@ export class CalculationManager<T extends DatumObject> {
       );
       if (dependency) this.executeCalculation(dependency);
     }
+    const expression = this.readable(calculation.expression);
     const values = new Map<number, datum>();
     const errors = new Map<number, string>();
     for (const row of this.data) {
@@ -184,7 +200,7 @@ export class CalculationManager<T extends DatumObject> {
         variables.set(field, results ? results.get(row.__ID) : row[field]);
       }
       const result = new Calculator({ data: this.data, variables }).evaluate(
-        calculation.expression
+        expression
       );
       values.set(
         row.__ID,

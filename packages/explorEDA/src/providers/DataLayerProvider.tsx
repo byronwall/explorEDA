@@ -34,6 +34,12 @@ import {
 } from "@/lib/aggregates";
 import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
 import {
+  convertFilterValues,
+  holdsBooleans,
+  readSavedBooleans,
+} from "@/lib/booleanText";
+import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
+import {
   applyFieldSettings,
   buildConversionPreview,
   convertFieldValue,
@@ -162,6 +168,24 @@ function profileRows<T extends DatumObject>(
           )
         : profile
     ),
+  };
+}
+
+/**
+ * Whether each field holds booleans that saved text such as "TRUE" can name.
+ * A categorical field never does, so its spellings stay apart.
+ */
+function booleanFields(
+  fieldProfiles: FieldProfile[],
+  getColumn: (field: string) => Record<IdType, datum>
+) {
+  return (field: string) => {
+    const column = getColumn(field);
+    return (
+      holdsBooleans(Object.values(column)) &&
+      (fieldProfiles.find((profile) => profile.name === field)?.dataType ??
+        detectColumnType(column)) === "boolean"
+    );
   };
 }
 
@@ -923,8 +947,24 @@ const createDataLayerStore = <T extends DatumObject>(
           (row) => row.__ID
         );
         nextCrossfilter.localSelections = get().localSelections ?? false;
+        const before = get().getColumnData(field);
         const nextCharts = get().charts.map((chart) => ({
           ...chart,
+          // A chart's own rows stay the same rows under the new type.
+          ...(chart.localFilters && {
+            localFilters: chart.localFilters.map((filter) =>
+              filter.field === field && filter.type === "value"
+                ? {
+                    ...filter,
+                    values: convertFilterValues(
+                      filter.values,
+                      nextData.dataWithIds.map((row) => before[row.__ID]),
+                      nextData.dataWithIds.map((row) => row[field])
+                    ),
+                  }
+                : filter
+            ),
+          }),
           filters: chart.filters.filter((filter) => filter.field !== field),
           facet:
             typeChanged &&
@@ -1544,7 +1584,6 @@ const createDataLayerStore = <T extends DatumObject>(
             ...calculations.map((calculation) => calculation.resultColumnName),
           ]
         );
-        const charts = savedData.settings.charts.map(toRuntimeChart);
         const buildRestoredColumn = (field: string): Record<IdType, datum> => {
           const calculation = calculations.find(
             (item) => item.resultColumnName === field
@@ -1573,8 +1612,13 @@ const createDataLayerStore = <T extends DatumObject>(
           return column;
         };
         nextCrossfilter.setFieldGetter(fieldGetter);
+        const settings = readSavedBooleans(
+          savedData.settings,
+          booleanFields(fieldProfiles, fieldGetter)
+        );
+        const charts = settings.charts.map(toRuntimeChart);
         charts.forEach((chart) => nextCrossfilter.addChart(chart));
-        const workspaceFilters = savedData.settings.workspaceFilters ?? [];
+        const workspaceFilters = settings.workspaceFilters ?? [];
         nextCrossfilter.setWorkspaceFilters(workspaceFilters);
         const colorScales: ColorScaleType[] =
           savedData.settings.colorScales.map((scale) =>
@@ -1595,7 +1639,7 @@ const createDataLayerStore = <T extends DatumObject>(
           colorScales,
           gridSettings: savedData.settings.gridSettings,
           rowsSettings:
-            savedData.settings.rowsSettings ??
+            settings.rowsSettings ??
             getDefaultRowsSettings(
               fieldProfiles.map((profile) => profile.name),
               calculations.map((calculation) => calculation.resultColumnName)
@@ -1701,6 +1745,18 @@ const createDataLayerStore = <T extends DatumObject>(
   // this ensures that crossfilter has access to calculated fields
   crossfilterWrapper.setFieldGetter(store.getState().getColumnData);
 
+  store.setState(
+    (state) =>
+      readSavedBooleans(
+        {
+          charts: state.charts as SavedChartSettings[],
+          rowsSettings: state.rowsSettings,
+          workspaceFilters: state.workspaceFilters,
+        },
+        booleanFields(state.fieldProfiles, state.getColumnData)
+      ) as Partial<DataLayerState<T>>
+  );
+
   // add the initial charts to crossfilter
   store.getState().charts.forEach((chart) => {
     crossfilterWrapper.addChart(chart);
@@ -1795,8 +1851,15 @@ export function DataLayerProvider<T extends DatumObject>({
         } else if (
           // A controlled host passes back what onStateChange just reported.
           // Restoring it would rebuild every row and chart for no change.
-          getSavedStateFingerprint(nextSavedData) !==
-          getSavedStateFingerprint(store.getState().saveToStructure())
+          getSavedStateFingerprint(
+            readSavedBooleans(
+              nextSavedData,
+              booleanFields(
+                store.getState().fieldProfiles,
+                store.getState().getColumnData
+              )
+            )
+          ) !== getSavedStateFingerprint(store.getState().saveToStructure())
         ) {
           store.getState().restoreFromStructure(nextSavedData);
         }
