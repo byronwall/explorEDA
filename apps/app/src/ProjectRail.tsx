@@ -62,6 +62,7 @@ export function ProjectRail({
   team,
   readOnly,
   saveState,
+  leftOut,
   notice,
   readErrors,
   fetched,
@@ -84,6 +85,8 @@ export function ProjectRail({
   team?: ReactNode;
   readOnly: boolean;
   saveState: SaveState;
+  /** What on the page won't come back when its file opens again, by path. */
+  leftOut: ReadonlyMap<string, string[]>;
   notice?: string;
   readErrors: Record<string, ReadFailure>;
   fetched: Record<string, FetchedRecord>;
@@ -190,7 +193,7 @@ export function ProjectRail({
               Viewing · your changes aren't saved
             </p>
           ) : (
-            <SaveStatus state={saveState} onDisk={!team} />
+            <SaveStatus state={saveState} leftOut={leftOut} onDisk={!team} />
           )}
         </header>
 
@@ -783,9 +786,11 @@ function AnalysisRow({
 
 function SaveStatus({
   state,
+  leftOut,
   onDisk,
 }: {
   state: SaveState;
+  leftOut: ReadonlyMap<string, string[]>;
   /** A folder the person can see; a team server keeps files out of sight. */
   onDisk: boolean;
 }) {
@@ -794,6 +799,40 @@ function SaveStatus({
       <p className="app-save app-save-failed" role="alert">
         Couldn't save {state.path}: {state.message}
       </p>
+    );
+  }
+  const items = [...leftOut].flatMap(([path, list]) =>
+    list.map((item) => ({ path, item }))
+  );
+  if (state.status === "saved" && items.length) {
+    return (
+      <Popover.Root>
+        <p className="app-save app-save-partial" role="status">
+          <Popover.Trigger asChild>
+            <button type="button" className="app-left-out">
+              Saved, but {plural(items.length, "item")} won't reopen
+            </button>
+          </Popover.Trigger>
+        </p>
+        <Popover.Portal>
+          <Popover.Content
+            className="app-popover"
+            aria-label="What won't reopen from the saved files"
+            side="bottom"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+          >
+            <ul className="app-problem-list">
+              {items.map(({ path, item }, index) => (
+                <li key={index}>
+                  <span className="app-muted">{path}</span> {item}
+                </li>
+              ))}
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     );
   }
   return (
