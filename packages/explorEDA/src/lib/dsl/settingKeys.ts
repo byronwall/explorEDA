@@ -37,6 +37,37 @@ function keys<T extends ChartType>() {
   ): readonly string[] => list;
 }
 
+/** Optional settings that hold a plain list, not records. */
+type PlainListKey = {
+  [T in ChartType]: {
+    [K in SettingKey<T>]: undefined extends Extract<
+      SavedChartSettings,
+      { type: T }
+    >[K]
+      ? NonNullable<
+          Extract<SavedChartSettings, { type: T }>[K]
+        > extends readonly (infer Item)[]
+        ? Item extends object
+          ? never
+          : K
+        : never
+      : never;
+  }[SettingKey<T>];
+}[ChartType];
+
+/**
+ * Settings that hold a plain list and can be unset, so a chart gives no list
+ * to show that one value is a list of one. A top-level list missing here
+ * fails to compile.
+ */
+export const OPTIONAL_LISTS: Record<PlainListKey, true> & Record<string, true> =
+  {
+    activityEvents: true,
+    focus: true,
+    "eligibility.fields": true,
+    "facet.visibleFacetIds": true,
+  };
+
 /** Every saved setting of every chart type, reachable as a text path. */
 export const CHART_SETTING_KEYS: Record<ChartType, readonly string[]> = {
   row: keys<"row">()([

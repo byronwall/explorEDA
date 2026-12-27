@@ -72,6 +72,7 @@ import { boundaryAssetId, listBoundarySets } from "@/lib/boundaries/registry";
 import "@/lib/boundaries/regionFunction";
 import {
   CHART_SETTING_KEYS,
+  OPTIONAL_LISTS,
   FIELD_SETTING_WORDS,
   GRID_SETTING_WORDS,
 } from "./settingKeys";
@@ -3008,7 +3009,14 @@ export function compileDocument(
     if (!value) {
       return "ok-reported";
     }
-    return setPath(chart, path, value);
+    const [first] = value.items;
+    const unset = first?.text === "unset" && !first.quoted;
+    // One value, or none, is a list too when the setting holds one.
+    const list =
+      !unset &&
+      !path.marker &&
+      Object.hasOwn(OPTIONAL_LISTS, path.segments.join("."));
+    return setPath(chart, list ? { ...path, marker: "list" } : path, value);
   }
 
   function settingNames(chart: ChartSettings) {

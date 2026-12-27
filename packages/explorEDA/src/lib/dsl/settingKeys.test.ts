@@ -10,6 +10,7 @@ import {
   DASHBOARD_COVERAGE,
   FIELD_SETTING_WORDS,
   GRID_SETTING_WORDS,
+  OPTIONAL_LISTS,
 } from "./settingKeys";
 
 const rows = [
@@ -227,6 +228,37 @@ describe("dashboard text coverage", () => {
       } as SavedChartSettings;
       const { text, omitted, rebuilt } = roundTrip(dashboard([chart]));
       expect(omitted, text).toHaveLength(rebuilt.charts.length ? 0 : 1);
+    }
+  });
+
+  it("reads one value as a list of one, whether the chart has a list yet", () => {
+    const charts: Record<string, string> = {
+      activityEvents:
+        "chart retention field=Channel entityField=Region timeField=Day",
+      focus: "hierarchy levels=Region,Channel",
+      "eligibility.fields":
+        "chart joint-missingness fields[]=Region,Channel eligibility.minimum=1",
+      "facet.visibleFacetIds":
+        "row Region facet.enabled=true facet.rowVariable=Channel",
+    };
+    for (const key of Object.keys(OPTIONAL_LISTS)) {
+      const read = (pair: string) => {
+        const text = `${charts[key]} ${pair}`;
+        const { settings, diagnostics } = compileDocument(text, { rows });
+        expect(diagnostics, text).toEqual([]);
+        return settings.charts[0];
+      };
+      expect(read(`${key}=Region`), key).toEqual({
+        ...read(`${key}[]=Region`),
+        id: expect.any(String),
+      });
+      // A joint-missingness rule needs its fields, so it can't unset them.
+      if (key !== "eligibility.fields") {
+        expect(read(`${key}=unset`), key).toEqual({
+          ...read(""),
+          id: expect.any(String),
+        });
+      }
     }
   });
 
