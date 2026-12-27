@@ -35,10 +35,9 @@ import {
 import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
 import {
   convertFilterValues,
-  holdsBooleans,
   readSavedBooleans,
+  type BooleanText,
 } from "@/lib/booleanText";
-import { detectColumnType } from "@/components/SummaryTable/utils/dataTypeDetection";
 import {
   applyFieldSettings,
   buildConversionPreview,
@@ -118,7 +117,11 @@ function profileRows<T extends DatumObject>(
   fieldSettings: FieldSettingsMap,
   fieldTypes: Record<string, DeclaredFieldType> | undefined,
   fieldNames: Iterable<string>
-): { runtimeData: T[]; fieldProfiles: FieldProfile[] } {
+): {
+  runtimeData: T[];
+  fieldProfiles: FieldProfile[];
+  booleanText: BooleanText;
+} {
   const overrides = typeOverrides(fieldSettings, fieldTypes);
   const rawProfiles = buildFieldProfiles(rawData, overrides, fieldNames);
   const converted = new Set(
@@ -128,7 +131,7 @@ function profileRows<T extends DatumObject>(
   );
   // A profile reads its whole column once asked for its type, so only a
   // field whose first value reads as true or false is asked.
-  const booleanText = rawProfiles
+  const booleanFields = rawProfiles
     .filter((profile) => {
       const { name } = profile;
       const first = rawData.find((row) => !isMissingValue(row[name]));
@@ -141,8 +144,11 @@ function profileRows<T extends DatumObject>(
       );
     })
     .map((profile) => profile.name);
-  if (converted.size + booleanText.length === 0) {
-    return { runtimeData: rawData, fieldProfiles: rawProfiles };
+  const booleanText: BooleanText = new Map(
+    booleanFields.map((field) => [field, new Set()])
+  );
+  if (converted.size + booleanText.size === 0) {
+    return { runtimeData: rawData, fieldProfiles: rawProfiles, booleanText };
   }
   const inferredTypes = Object.fromEntries(
     rawProfiles
@@ -152,13 +158,19 @@ function profileRows<T extends DatumObject>(
   const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
   for (const row of runtimeData as DatumObject[]) {
     // "TRUE" and true are one value, as in an imported file.
-    for (const field of booleanText) {
-      if (field in row) row[field] = parseBoolean(row[field]) ?? row[field];
+    for (const [field, spellings] of booleanText) {
+      const value = row[field];
+      if (typeof value !== "string") continue;
+      const read = parseBoolean(value);
+      if (read === undefined) continue;
+      spellings.add(value);
+      row[field] = read;
     }
   }
-  booleanText.forEach((field) => converted.add(field));
+  booleanFields.forEach((field) => converted.add(field));
   return {
     runtimeData,
+    booleanText,
     fieldProfiles: rawProfiles.map((profile) =>
       converted.has(profile.name)
         ? buildRowsFieldProfile(
@@ -168,24 +180,6 @@ function profileRows<T extends DatumObject>(
           )
         : profile
     ),
-  };
-}
-
-/**
- * Whether each field holds booleans that saved text such as "TRUE" can name.
- * A categorical field never does, so its spellings stay apart.
- */
-function booleanFields(
-  fieldProfiles: FieldProfile[],
-  getColumn: (field: string) => Record<IdType, datum>
-) {
-  return (field: string) => {
-    const column = getColumn(field);
-    return (
-      holdsBooleans(Object.values(column)) &&
-      (fieldProfiles.find((profile) => profile.name === field)?.dataType ??
-        detectColumnType(column)) === "boolean"
-    );
   };
 }
 
@@ -567,7 +561,8 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
   charts?: ChartSettings[],
   localSelections = false,
   /** Fields the rows are known to have, even when none holds a value. */
-  fieldNames: Iterable<string> = []
+  fieldNames: Iterable<string> = [],
+  booleanText?: BooleanText
 ): Partial<DataLayerState<T>> {
   const { dataWithIds, emptyColumn } = initializeData(data);
   const newCrossFilter = new CrossfilterWrapper<T & HasId>(
@@ -592,7 +587,12 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
     crossfilterWrapper: newCrossFilter,
     charts: charts ?? [],
     colorScales: [],
-    calculationManager: new CalculationManager<T>(dataWithIds, [], fieldNames),
+    calculationManager: new CalculationManager<T>(
+      dataWithIds,
+      [],
+      fieldNames,
+      booleanText
+    ),
     calculations: [],
   };
 }
@@ -659,7 +659,7 @@ const getInitialStoreState = <T extends DatumObject>(
   const fieldTypes = initProps?.fieldTypes ?? {};
   const fieldSettings = initProps?.savedData?.fieldSettings ?? {};
   validateFieldSettings(fieldSettings);
-  const { runtimeData, fieldProfiles } = profileRows(
+  const { runtimeData, fieldProfiles, booleanText } = profileRows(
     rawData,
     fieldSettings,
     fieldTypes,
@@ -675,7 +675,8 @@ const getInitialStoreState = <T extends DatumObject>(
     undefined,
     undefined,
     initProps?.localSelections,
-    fieldNames
+    fieldNames,
+    booleanText
   );
 
   if (!crossfilterWrapper || !initData || !ogCalculationManager) {
@@ -832,7 +833,7 @@ const createDataLayerStore = <T extends DatumObject>(
       },
       setData: (rawData, fileName, useDefaults = true) => {
         const fieldNames = get().fieldNames ?? [];
-        const { runtimeData, fieldProfiles } = profileRows(
+        const { runtimeData, fieldProfiles, booleanText } = profileRows(
           rawData,
           {},
           get().fieldTypes,
@@ -849,7 +850,8 @@ const createDataLayerStore = <T extends DatumObject>(
           get().getColumnData,
           undefined,
           get().localSelections,
-          fieldNames
+          fieldNames,
+          booleanText
         );
 
         if (
@@ -935,7 +937,11 @@ const createDataLayerStore = <T extends DatumObject>(
           return;
         }
 
-        const { runtimeData: runtimeRows, fieldProfiles } = profileRows(
+        const {
+          runtimeData: runtimeRows,
+          fieldProfiles,
+          booleanText,
+        } = profileRows(
           get().rawData,
           nextFieldSettingsMap,
           get().fieldTypes,
@@ -982,7 +988,8 @@ const createDataLayerStore = <T extends DatumObject>(
         const nextManager = new CalculationManager(
           nextData.dataWithIds,
           get().calculations,
-          get().fieldNames
+          get().fieldNames,
+          booleanText
         );
         set((state) => ({
           fieldSettings: nextFieldSettingsMap,
@@ -1544,7 +1551,7 @@ const createDataLayerStore = <T extends DatumObject>(
         const rawData = savedData.data as T[];
         const fieldSettings = savedData.settings.fieldSettings ?? {};
         validateFieldSettings(fieldSettings);
-        const { runtimeData, fieldProfiles } = profileRows(
+        const { runtimeData, fieldProfiles, booleanText } = profileRows(
           rawData,
           fieldSettings,
           get().fieldTypes,
@@ -1574,7 +1581,8 @@ const createDataLayerStore = <T extends DatumObject>(
         const calculationManager = new CalculationManager(
           nextData,
           calculations,
-          get().fieldNames
+          get().fieldNames,
+          booleanText
         );
         validateAggregateState(
           savedData.settings.aggregates ?? [],
@@ -1612,10 +1620,7 @@ const createDataLayerStore = <T extends DatumObject>(
           return column;
         };
         nextCrossfilter.setFieldGetter(fieldGetter);
-        const settings = readSavedBooleans(
-          savedData.settings,
-          booleanFields(fieldProfiles, fieldGetter)
-        );
+        const settings = readSavedBooleans(savedData.settings, booleanText);
         const charts = settings.charts.map(toRuntimeChart);
         charts.forEach((chart) => nextCrossfilter.addChart(chart));
         const workspaceFilters = settings.workspaceFilters ?? [];
@@ -1753,7 +1758,7 @@ const createDataLayerStore = <T extends DatumObject>(
           rowsSettings: state.rowsSettings,
           workspaceFilters: state.workspaceFilters,
         },
-        booleanFields(state.fieldProfiles, state.getColumnData)
+        state.calculationManager.booleanText
       ) as Partial<DataLayerState<T>>
   );
 
@@ -1854,10 +1859,7 @@ export function DataLayerProvider<T extends DatumObject>({
           getSavedStateFingerprint(
             readSavedBooleans(
               nextSavedData,
-              booleanFields(
-                store.getState().fieldProfiles,
-                store.getState().getColumnData
-              )
+              store.getState().calculationManager.booleanText
             )
           ) !== getSavedStateFingerprint(store.getState().saveToStructure())
         ) {

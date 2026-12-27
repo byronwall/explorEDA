@@ -1,8 +1,8 @@
 /**
  * Rows with "TRUE" and "true" as text can load as booleans. Settings saved
  * before that, and formulas a person typed, still name the text. These read
- * that text as the boolean the field now holds, and only when no row spells
- * it out: a text field keeps true, "true", and "TRUE" apart.
+ * that text as the boolean it became, and only text that the rows held: a
+ * field that stays text keeps true, "true", and "TRUE" apart.
  */
 import { categoryKey } from "@/lib/categories";
 import { mapFilters } from "@/lib/rowIdFilters";
@@ -12,31 +12,27 @@ import type { datum } from "@/types/ChartTypes";
 import type { Filter } from "@/types/FilterTypes";
 import type { SavedDataStructure } from "@/types/SavedDataStructure";
 
-/** Whether a field holds booleans, and no text that reads as one. */
-export type HoldsBooleans = (field: string) => boolean;
+/** The text that each field's rows held where they hold booleans now. */
+export type BooleanText = Map<string, Set<string>>;
 
-export function holdsBooleans(values: Iterable<unknown>): boolean {
-  let found = false;
-  for (const value of values) {
-    if (typeof value === "boolean") found = true;
-    else if (typeof value === "string" && parseBoolean(value) !== undefined)
-      return false;
-  }
-  return found;
-}
-
-const isBooleanText = (value: unknown): value is string =>
-  typeof value === "string" && parseBoolean(value) !== undefined;
+/** A saved value as the field holds it. */
+export const readValue = (
+  value: datum,
+  field: string | undefined,
+  text: BooleanText
+): datum =>
+  field !== undefined &&
+  typeof value === "string" &&
+  text.get(field)?.has(value)
+    ? parseBoolean(value)
+    : value;
 
 /** Filters whose saved text names a boolean, with that boolean instead. */
-function readFilter(filter: Filter, holds: HoldsBooleans): Filter {
-  if (
-    filter.type !== "value" ||
-    !filter.values.some(isBooleanText) ||
-    !holds(filter.field)
-  )
-    return filter;
-  const values = filter.values.map((value) => parseBoolean(value) ?? value);
+function readFilter(filter: Filter, text: BooleanText): Filter {
+  if (filter.type !== "value" || !text.has(filter.field)) return filter;
+  const values = filter.values.map((value) =>
+    readValue(value, filter.field, text)
+  );
   return { ...filter, values: [...new Set(values)] };
 }
 
@@ -44,20 +40,15 @@ function readFilter(filter: Filter, holds: HoldsBooleans): Filter {
 function readFacetId(
   id: string,
   fields: (string | undefined)[],
-  holds: HoldsBooleans
+  text: BooleanText
 ): string {
   try {
     const keys = JSON.parse(id) as (string | null)[];
     return JSON.stringify(
       keys.map((key, index) => {
-        const [type, value] = JSON.parse(key ?? "[]") as [string?, datum?];
-        const field = fields[index];
-        return type === "string" &&
-          isBooleanText(value) &&
-          field &&
-          holds(field)
-          ? categoryKey(parseBoolean(value))
-          : key;
+        const [, value] = JSON.parse(key ?? "[]") as [string?, datum?];
+        const read = readValue(value, fields[index], text);
+        return read === value ? key : categoryKey(read);
       })
     );
   } catch {
@@ -72,8 +63,9 @@ export function readSavedBooleans<
     SavedDataStructure,
     "charts" | "rowsSettings" | "workspaceFilters"
   >,
->(settings: S, holds: HoldsBooleans): S {
-  const next = mapFilters(settings, (filter) => readFilter(filter, holds));
+>(settings: S, text: BooleanText): S {
+  if (!text.size) return settings;
+  const next = mapFilters(settings, (filter) => readFilter(filter, text));
   return {
     ...next,
     charts: next.charts.map((chart) => {
@@ -84,7 +76,7 @@ export function readSavedBooleans<
         facet.type === "grid" ? facet.columnVariable : undefined,
       ];
       const ids = facet.visibleFacetIds.map((id) =>
-        readFacetId(id, fields, holds)
+        readFacetId(id, fields, text)
       );
       return {
         ...chart,
@@ -105,16 +97,13 @@ const fieldOf = (expression: Expression | undefined) =>
  */
 export function readFormulaBooleans(
   expression: Expression,
-  holds: HoldsBooleans
+  text: BooleanText
 ): Expression {
-  const read = (item: Expression) => readFormulaBooleans(item, holds);
+  if (!text.size) return expression;
+  const read = (item: Expression) => readFormulaBooleans(item, text);
   const against = (item: Expression, field: string | undefined) =>
-    field !== undefined &&
-    item.type === "literal" &&
-    !item.dependencies.length &&
-    isBooleanText(item.value) &&
-    holds(field)
-      ? { ...item, value: parseBoolean(item.value) }
+    item.type === "literal" && !item.dependencies.length
+      ? { ...item, value: readValue(item.value as datum, field, text) }
       : read(item);
   switch (expression.type) {
     case "literal":
@@ -175,9 +164,10 @@ export function convertFilterValues(
 ): datum[] {
   const held = new Map<string, Set<datum>>();
   before.forEach((value, row) => {
+    if (isMissingValue(value)) return;
     const next = after[row];
     // Text that a new type cannot read is not a missing value.
-    if (isMissingValue(next) && !isMissingValue(value)) return;
+    if (isMissingValue(next)) return;
     const key = categoryKey(value);
     held.set(key, (held.get(key) ?? new Set()).add(next));
   });

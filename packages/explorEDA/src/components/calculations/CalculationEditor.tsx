@@ -92,6 +92,9 @@ export function CalculationEditorProvider({
   const charts = useDataLayer((state) => state.charts);
   const getColumnNames = useDataLayer((state) => state.getColumnNames);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
+  const booleanText = useDataLayer(
+    (state) => state.calculationManager.booleanText
+  );
   const addCalculation = useDataLayer((state) => state.addCalculation);
   const updateCalculation = useDataLayer((state) => state.updateCalculation);
   const [visible, setVisible] = useState(false);
@@ -177,10 +180,17 @@ export function CalculationEditorProvider({
             )
           ),
         };
-        const manager = new CalculationManager(data, [
-          ...calculations.filter((calc) => calc.resultColumnName !== selected),
-          candidate,
-        ]);
+        const manager = new CalculationManager(
+          data,
+          [
+            ...calculations.filter(
+              (calc) => calc.resultColumnName !== selected
+            ),
+            candidate,
+          ],
+          [],
+          booleanText
+        );
         manager.executeCalculation(candidate);
         setPreview({ key: previewKey, manager, calculation: candidate });
       } catch (error) {
@@ -191,7 +201,15 @@ export function CalculationEditorProvider({
       }
     }, 220);
     return () => clearTimeout(timer);
-  }, [visible, previewKey, data, calculations, getColumnNames, getFieldLabel]);
+  }, [
+    visible,
+    previewKey,
+    data,
+    calculations,
+    booleanText,
+    getColumnNames,
+    getFieldLabel,
+  ]);
   const current = preview?.key === previewKey ? preview : undefined;
   const checking =
     !current && Boolean(draft.name.trim() && draft.expression.trim());

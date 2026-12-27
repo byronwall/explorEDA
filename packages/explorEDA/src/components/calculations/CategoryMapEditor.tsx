@@ -38,8 +38,7 @@ import {
   type Suggestion,
   type Recode,
 } from "@/lib/calculations/recode";
-import { holdsBooleans } from "@/lib/booleanText";
-import { parseBoolean } from "@/lib/valueParsing";
+import { readValue } from "@/lib/booleanText";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { cn } from "@/lib/utils";
 
@@ -164,6 +163,9 @@ function CategoryMapForm({
   const getColumnNames = useDataLayer((state) => state.getColumnNames);
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
+  const booleanText = useDataLayer(
+    (state) => state.calculationManager.booleanText
+  );
   const addCalculation = useDataLayer((state) => state.addCalculation);
   const updateCalculation = useDataLayer((state) => state.updateCalculation);
 
@@ -178,18 +180,17 @@ function CategoryMapForm({
           : saved && recodeOf(saved.expression);
       if (!recode) return undefined;
       // The list names each value as the rows hold it: true, not "TRUE".
-      const booleans = holdsBooleans(
-        Object.values(getColumnData(recode.field))
-      );
       const seen = new Set<string>();
       return {
         ...recode,
         entries: recode.entries
           .map((entry) => ({
             ...entry,
-            source: booleans
-              ? (parseBoolean(entry.source) ?? entry.source)
-              : entry.source,
+            source: readValue(
+              entry.source,
+              recode.field,
+              booleanText
+            ) as CategoryValue,
           }))
           // The first entry for a value is the one recode() uses.
           .filter(({ source }) => {

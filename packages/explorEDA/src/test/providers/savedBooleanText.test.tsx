@@ -152,6 +152,20 @@ describe("settings saved with true and false as text", () => {
     );
   });
 
+  it("reads only the text that the rows held", () => {
+    mount(
+      saved({
+        workspaceFilters: [paid("TRUE")],
+        calculations: [
+          { resultColumnName: "Done", expression: '["Paid"] == "TRUE"' },
+        ],
+      }),
+      [{ Paid: true }, { Paid: false }]
+    );
+    expect(passing()).toEqual([]);
+    expect(Object.values(state.getColumnData("Done"))).toEqual([false, false]);
+  });
+
   it("keeps the spellings of a categorical field apart", () => {
     const settings = {
       workspaceFilters: [paid("true")],
@@ -177,14 +191,14 @@ describe("settings saved with true and false as text", () => {
   });
 
   it("keeps a chart's own rows when its field becomes text and back", async () => {
-    mount(saved({ charts: [row({ localFilters: [paid(true)] })] }));
+    mount(saved({ charts: [row({ localFilters: [paid(true, null)] })] }));
     await act(async () =>
       state.updateFieldSettings("Paid", { type: "categorical" })
     );
-    expect(state.charts[0].localFilters).toEqual([paid("TRUE", "true")]);
+    expect(state.charts[0].localFilters).toEqual([paid("TRUE", "true", null)]);
     await act(async () =>
       state.updateFieldSettings("Paid", { type: undefined })
     );
-    expect(state.charts[0].localFilters).toEqual([paid(true)]);
+    expect(state.charts[0].localFilters).toEqual([paid(true, null)]);
   });
 });

@@ -6,7 +6,7 @@ import {
   type CalculationStep,
 } from "./engine/Calculator";
 import type { CalculationValue, Expression } from "./types";
-import { holdsBooleans, readFormulaBooleans } from "@/lib/booleanText";
+import { readFormulaBooleans, type BooleanText } from "@/lib/booleanText";
 
 export interface CalculationDefinition {
   expression: Expression;
@@ -38,7 +38,9 @@ export class CalculationManager<T extends DatumObject> {
      * calculation may name one even when no row holds it, as when the
      * query returns no rows.
      */
-    fieldNames: Iterable<string> = []
+    fieldNames: Iterable<string> = [],
+    /** The text that the rows held for the booleans they hold now. */
+    readonly booleanText: BooleanText = new Map()
   ) {
     this.fieldNames = [...fieldNames];
     this.setCalculations(calculations);
@@ -148,7 +150,7 @@ export class CalculationManager<T extends DatumObject> {
     const result = new Calculator(
       { data: this.data, variables },
       steps
-    ).evaluate(this.readable(calc.expression));
+    ).evaluate(readFormulaBooleans(calc.expression, this.booleanText));
     return {
       field: name,
       expression: calc.expression.rawInput,
@@ -166,20 +168,6 @@ export class CalculationManager<T extends DatumObject> {
     };
   }
 
-  /** The formula with text such as "TRUE" read as its fields hold it. */
-  private readable(expression: Expression): Expression {
-    return readFormulaBooleans(expression, (field) => {
-      const calc = this.calculations.find(
-        (item) => item.resultColumnName === field
-      );
-      return holdsBooleans(
-        calc
-          ? this.executeCalculation(calc).values()
-          : this.data.map((row) => row[field])
-      );
-    });
-  }
-
   executeCalculation(calculation: CalculationDefinition): Map<number, datum> {
     const name = calculation.resultColumnName;
     const cached = this.results.get(name);
@@ -190,7 +178,10 @@ export class CalculationManager<T extends DatumObject> {
       );
       if (dependency) this.executeCalculation(dependency);
     }
-    const expression = this.readable(calculation.expression);
+    const expression = readFormulaBooleans(
+      calculation.expression,
+      this.booleanText
+    );
     const values = new Map<number, datum>();
     const errors = new Map<number, string>();
     for (const row of this.data) {
