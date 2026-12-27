@@ -145,8 +145,18 @@ function profileRows<T extends DatumObject>(
     })
     .map((profile) => profile.name);
   const booleanText: BooleanText = new Map(
-    booleanFields.map((field) => [field, new Set()])
+    [
+      ...booleanFields,
+      ...[...converted].filter((field) => overrides[field] === "boolean"),
+    ].map((field) => [field, new Set()])
   );
+  for (const [field, spellings] of booleanText) {
+    for (const row of rawData) {
+      const value = row[field];
+      if (typeof value === "string" && parseBoolean(value) !== undefined)
+        spellings.add(value);
+    }
+  }
   if (converted.size + booleanText.size === 0) {
     return { runtimeData: rawData, fieldProfiles: rawProfiles, booleanText };
   }
@@ -158,13 +168,8 @@ function profileRows<T extends DatumObject>(
   const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
   for (const row of runtimeData as DatumObject[]) {
     // "TRUE" and true are one value, as in an imported file.
-    for (const [field, spellings] of booleanText) {
-      const value = row[field];
-      if (typeof value !== "string") continue;
-      const read = parseBoolean(value);
-      if (read === undefined) continue;
-      spellings.add(value);
-      row[field] = read;
+    for (const field of booleanFields) {
+      if (field in row) row[field] = parseBoolean(row[field]) ?? row[field];
     }
   }
   booleanFields.forEach((field) => converted.add(field));

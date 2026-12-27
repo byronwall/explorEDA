@@ -145,6 +145,9 @@ describe("settings saved with true and false as text", () => {
       true,
       false,
     ]);
+    // The type chosen by hand reads the text the same way.
+    act(() => state.updateFieldSettings("Paid", { type: "boolean" }));
+    expect(state.getColumnData("Status")[0]).toBe("Paid");
     expect(state.calculationManager.traceRow("Status", 0).value).toBe("Paid");
     // The formula stays as the person wrote it.
     expect(state.saveToStructure().calculations[0].expression).toBe(
