@@ -38,6 +38,7 @@ import {
   type Suggestion,
   type Recode,
 } from "@/lib/calculations/recode";
+import { readValue } from "@/lib/booleanText";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { cn } from "@/lib/utils";
 
@@ -162,6 +163,9 @@ function CategoryMapForm({
   const getColumnNames = useDataLayer((state) => state.getColumnNames);
   const getColumnData = useDataLayer((state) => state.getColumnData);
   const getFieldLabel = useDataLayer((state) => state.getFieldLabel);
+  const booleanText = useDataLayer(
+    (state) => state.calculationManager.booleanText
+  );
   const addCalculation = useDataLayer((state) => state.addCalculation);
   const updateCalculation = useDataLayer((state) => state.updateCalculation);
 
@@ -170,8 +174,30 @@ function CategoryMapForm({
   );
   const initial = useMemo(
     () => {
-      if (target.text !== undefined) return readRecode(target.text);
-      return saved && recodeOf(saved.expression);
+      const recode =
+        target.text !== undefined
+          ? readRecode(target.text)
+          : saved && recodeOf(saved.expression);
+      if (!recode) return undefined;
+      // The list names each value as the rows hold it: true, not "TRUE".
+      const seen = new Set<string>();
+      return {
+        ...recode,
+        entries: recode.entries
+          .map((entry) => ({
+            ...entry,
+            source: readValue(
+              entry.source,
+              recode.field,
+              booleanText
+            ) as CategoryValue,
+          }))
+          // The first entry for a value is the one recode() uses.
+          .filter(({ source }) => {
+            const key = keyOf(source);
+            return !seen.has(key) && seen.add(key);
+          }),
+      };
     },
     // The draft starts once, when the editor opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps

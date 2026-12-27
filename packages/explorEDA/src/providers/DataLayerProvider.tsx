@@ -34,6 +34,11 @@ import {
 } from "@/lib/aggregates";
 import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
 import {
+  convertFilterValues,
+  readSavedBooleans,
+  type BooleanText,
+} from "@/lib/booleanText";
+import {
   applyFieldSettings,
   buildConversionPreview,
   convertFieldValue,
@@ -112,7 +117,11 @@ function profileRows<T extends DatumObject>(
   fieldSettings: FieldSettingsMap,
   fieldTypes: Record<string, DeclaredFieldType> | undefined,
   fieldNames: Iterable<string>
-): { runtimeData: T[]; fieldProfiles: FieldProfile[] } {
+): {
+  runtimeData: T[];
+  fieldProfiles: FieldProfile[];
+  booleanText: BooleanText;
+} {
   const overrides = typeOverrides(fieldSettings, fieldTypes);
   const rawProfiles = buildFieldProfiles(rawData, overrides, fieldNames);
   const converted = new Set(
@@ -122,7 +131,7 @@ function profileRows<T extends DatumObject>(
   );
   // A profile reads its whole column once asked for its type, so only a
   // field whose first value reads as true or false is asked.
-  const booleanText = rawProfiles
+  const booleanFields = rawProfiles
     .filter((profile) => {
       const { name } = profile;
       const first = rawData.find((row) => !isMissingValue(row[name]));
@@ -135,8 +144,21 @@ function profileRows<T extends DatumObject>(
       );
     })
     .map((profile) => profile.name);
-  if (converted.size + booleanText.length === 0) {
-    return { runtimeData: rawData, fieldProfiles: rawProfiles };
+  const booleanText: BooleanText = new Map(
+    [
+      ...booleanFields,
+      ...[...converted].filter((field) => overrides[field] === "boolean"),
+    ].map((field) => [field, new Set()])
+  );
+  for (const [field, spellings] of booleanText) {
+    for (const row of rawData) {
+      const value = row[field];
+      if (typeof value === "string" && parseBoolean(value) !== undefined)
+        spellings.add(value);
+    }
+  }
+  if (converted.size + booleanText.size === 0) {
+    return { runtimeData: rawData, fieldProfiles: rawProfiles, booleanText };
   }
   const inferredTypes = Object.fromEntries(
     rawProfiles
@@ -146,13 +168,14 @@ function profileRows<T extends DatumObject>(
   const runtimeData = applyFieldSettings(rawData, fieldSettings, inferredTypes);
   for (const row of runtimeData as DatumObject[]) {
     // "TRUE" and true are one value, as in an imported file.
-    for (const field of booleanText) {
+    for (const field of booleanFields) {
       if (field in row) row[field] = parseBoolean(row[field]) ?? row[field];
     }
   }
-  booleanText.forEach((field) => converted.add(field));
+  booleanFields.forEach((field) => converted.add(field));
   return {
     runtimeData,
+    booleanText,
     fieldProfiles: rawProfiles.map((profile) =>
       converted.has(profile.name)
         ? buildRowsFieldProfile(
@@ -543,7 +566,8 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
   charts?: ChartSettings[],
   localSelections = false,
   /** Fields the rows are known to have, even when none holds a value. */
-  fieldNames: Iterable<string> = []
+  fieldNames: Iterable<string> = [],
+  booleanText?: BooleanText
 ): Partial<DataLayerState<T>> {
   const { dataWithIds, emptyColumn } = initializeData(data);
   const newCrossFilter = new CrossfilterWrapper<T & HasId>(
@@ -568,7 +592,12 @@ function getDataAndCrossfilterWrapper<T extends DatumObject>(
     crossfilterWrapper: newCrossFilter,
     charts: charts ?? [],
     colorScales: [],
-    calculationManager: new CalculationManager<T>(dataWithIds, [], fieldNames),
+    calculationManager: new CalculationManager<T>(
+      dataWithIds,
+      [],
+      fieldNames,
+      booleanText
+    ),
     calculations: [],
   };
 }
@@ -635,7 +664,7 @@ const getInitialStoreState = <T extends DatumObject>(
   const fieldTypes = initProps?.fieldTypes ?? {};
   const fieldSettings = initProps?.savedData?.fieldSettings ?? {};
   validateFieldSettings(fieldSettings);
-  const { runtimeData, fieldProfiles } = profileRows(
+  const { runtimeData, fieldProfiles, booleanText } = profileRows(
     rawData,
     fieldSettings,
     fieldTypes,
@@ -651,7 +680,8 @@ const getInitialStoreState = <T extends DatumObject>(
     undefined,
     undefined,
     initProps?.localSelections,
-    fieldNames
+    fieldNames,
+    booleanText
   );
 
   if (!crossfilterWrapper || !initData || !ogCalculationManager) {
@@ -808,7 +838,7 @@ const createDataLayerStore = <T extends DatumObject>(
       },
       setData: (rawData, fileName, useDefaults = true) => {
         const fieldNames = get().fieldNames ?? [];
-        const { runtimeData, fieldProfiles } = profileRows(
+        const { runtimeData, fieldProfiles, booleanText } = profileRows(
           rawData,
           {},
           get().fieldTypes,
@@ -825,7 +855,8 @@ const createDataLayerStore = <T extends DatumObject>(
           get().getColumnData,
           undefined,
           get().localSelections,
-          fieldNames
+          fieldNames,
+          booleanText
         );
 
         if (
@@ -911,7 +942,11 @@ const createDataLayerStore = <T extends DatumObject>(
           return;
         }
 
-        const { runtimeData: runtimeRows, fieldProfiles } = profileRows(
+        const {
+          runtimeData: runtimeRows,
+          fieldProfiles,
+          booleanText,
+        } = profileRows(
           get().rawData,
           nextFieldSettingsMap,
           get().fieldTypes,
@@ -923,8 +958,24 @@ const createDataLayerStore = <T extends DatumObject>(
           (row) => row.__ID
         );
         nextCrossfilter.localSelections = get().localSelections ?? false;
+        const before = get().getColumnData(field);
         const nextCharts = get().charts.map((chart) => ({
           ...chart,
+          // A chart's own rows stay the same rows under the new type.
+          ...(chart.localFilters && {
+            localFilters: chart.localFilters.map((filter) =>
+              filter.field === field && filter.type === "value"
+                ? {
+                    ...filter,
+                    values: convertFilterValues(
+                      filter.values,
+                      nextData.dataWithIds.map((row) => before[row.__ID]),
+                      nextData.dataWithIds.map((row) => row[field])
+                    ),
+                  }
+                : filter
+            ),
+          }),
           filters: chart.filters.filter((filter) => filter.field !== field),
           facet:
             typeChanged &&
@@ -942,7 +993,8 @@ const createDataLayerStore = <T extends DatumObject>(
         const nextManager = new CalculationManager(
           nextData.dataWithIds,
           get().calculations,
-          get().fieldNames
+          get().fieldNames,
+          booleanText
         );
         set((state) => ({
           fieldSettings: nextFieldSettingsMap,
@@ -1504,7 +1556,7 @@ const createDataLayerStore = <T extends DatumObject>(
         const rawData = savedData.data as T[];
         const fieldSettings = savedData.settings.fieldSettings ?? {};
         validateFieldSettings(fieldSettings);
-        const { runtimeData, fieldProfiles } = profileRows(
+        const { runtimeData, fieldProfiles, booleanText } = profileRows(
           rawData,
           fieldSettings,
           get().fieldTypes,
@@ -1534,7 +1586,8 @@ const createDataLayerStore = <T extends DatumObject>(
         const calculationManager = new CalculationManager(
           nextData,
           calculations,
-          get().fieldNames
+          get().fieldNames,
+          booleanText
         );
         validateAggregateState(
           savedData.settings.aggregates ?? [],
@@ -1544,7 +1597,6 @@ const createDataLayerStore = <T extends DatumObject>(
             ...calculations.map((calculation) => calculation.resultColumnName),
           ]
         );
-        const charts = savedData.settings.charts.map(toRuntimeChart);
         const buildRestoredColumn = (field: string): Record<IdType, datum> => {
           const calculation = calculations.find(
             (item) => item.resultColumnName === field
@@ -1573,8 +1625,10 @@ const createDataLayerStore = <T extends DatumObject>(
           return column;
         };
         nextCrossfilter.setFieldGetter(fieldGetter);
+        const settings = readSavedBooleans(savedData.settings, booleanText);
+        const charts = settings.charts.map(toRuntimeChart);
         charts.forEach((chart) => nextCrossfilter.addChart(chart));
-        const workspaceFilters = savedData.settings.workspaceFilters ?? [];
+        const workspaceFilters = settings.workspaceFilters ?? [];
         nextCrossfilter.setWorkspaceFilters(workspaceFilters);
         const colorScales: ColorScaleType[] =
           savedData.settings.colorScales.map((scale) =>
@@ -1595,7 +1649,7 @@ const createDataLayerStore = <T extends DatumObject>(
           colorScales,
           gridSettings: savedData.settings.gridSettings,
           rowsSettings:
-            savedData.settings.rowsSettings ??
+            settings.rowsSettings ??
             getDefaultRowsSettings(
               fieldProfiles.map((profile) => profile.name),
               calculations.map((calculation) => calculation.resultColumnName)
@@ -1701,6 +1755,18 @@ const createDataLayerStore = <T extends DatumObject>(
   // this ensures that crossfilter has access to calculated fields
   crossfilterWrapper.setFieldGetter(store.getState().getColumnData);
 
+  store.setState(
+    (state) =>
+      readSavedBooleans(
+        {
+          charts: state.charts as SavedChartSettings[],
+          rowsSettings: state.rowsSettings,
+          workspaceFilters: state.workspaceFilters,
+        },
+        state.calculationManager.booleanText
+      ) as Partial<DataLayerState<T>>
+  );
+
   // add the initial charts to crossfilter
   store.getState().charts.forEach((chart) => {
     crossfilterWrapper.addChart(chart);
@@ -1795,8 +1861,12 @@ export function DataLayerProvider<T extends DatumObject>({
         } else if (
           // A controlled host passes back what onStateChange just reported.
           // Restoring it would rebuild every row and chart for no change.
-          getSavedStateFingerprint(nextSavedData) !==
-          getSavedStateFingerprint(store.getState().saveToStructure())
+          getSavedStateFingerprint(
+            readSavedBooleans(
+              nextSavedData,
+              store.getState().calculationManager.booleanText
+            )
+          ) !== getSavedStateFingerprint(store.getState().saveToStructure())
         ) {
           store.getState().restoreFromStructure(nextSavedData);
         }

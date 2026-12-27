@@ -272,3 +272,30 @@ it("opens a saved mapping without parsing it again, with the header box partial 
   fireEvent.click(all);
   expect(all).toHaveAttribute("aria-checked", "false");
 });
+
+it("lists a mapping of true and false text by the booleans its field holds", async () => {
+  let state!: ReturnType<typeof useStateLayer>;
+  let mapCategories!: ReturnType<typeof useMapCategories>;
+  function Workspace() {
+    state = useStateLayer();
+    mapCategories = useMapCategories();
+    return null;
+  }
+  render(
+    <DataLayerProvider data={[{ Paid: "TRUE" }, { Paid: "false" }]} charts={[]}>
+      <CalculationEditorProvider>
+        <Workspace />
+      </CalculationEditorProvider>
+    </DataLayerProvider>
+  );
+  await act(async () => {
+    await state.addCalculation({
+      resultColumnName: "Status",
+      expression: parseExpression('recode(["Paid"], "TRUE", "Paid", "Open")'),
+    });
+  });
+  act(() => mapCategories!("Status"));
+  const result = screen.getByRole("region", { name: /Result/ });
+  expect(within(result).getByText(/2 → 2 categories/)).toBeInTheDocument();
+  expect(screen.getAllByRole("checkbox", { name: /^Select / })).toHaveLength(3);
+});

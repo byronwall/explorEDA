@@ -41,10 +41,43 @@ export function movedRange(positions: number[]): RowIdFilter {
 }
 
 /**
- * Rewrites every row-position filter the settings hold: chart, chart-local,
- * Rows, and workspace. Return `undefined` to drop a filter. A chart's own
- * filters come with the chart.
+ * Rewrites every filter the settings hold: chart, chart-local, Rows, and
+ * workspace. Return `undefined` to drop a filter. A chart's own filters come
+ * with the chart.
  */
+export function mapFilters<
+  S extends Pick<
+    SavedDataStructure,
+    "charts" | "rowsSettings" | "workspaceFilters"
+  >,
+>(
+  settings: S,
+  map: (filter: Filter, chart?: SavedChartSettings) => Filter | undefined
+): S {
+  const mapAll = (filters: Filter[], chart?: SavedChartSettings): Filter[] =>
+    filters.flatMap((filter) => map(filter, chart) ?? []);
+  return {
+    ...settings,
+    charts: settings.charts.map((chart) => ({
+      ...chart,
+      filters: mapAll(chart.filters, chart),
+      ...(chart.localFilters
+        ? { localFilters: mapAll(chart.localFilters) }
+        : {}),
+    })),
+    rowsSettings: settings.rowsSettings
+      ? {
+          ...settings.rowsSettings,
+          filters: mapAll(settings.rowsSettings.filters),
+        }
+      : undefined,
+    ...(settings.workspaceFilters
+      ? { workspaceFilters: mapAll(settings.workspaceFilters) }
+      : {}),
+  };
+}
+
+/** Rewrites every row-position filter the settings hold, as `mapFilters`. */
 export function mapRowIdFilters(
   settings: SavedDataStructure,
   map: (
@@ -52,34 +85,9 @@ export function mapRowIdFilters(
     chart?: SavedChartSettings
   ) => RowIdFilter | undefined
 ): SavedDataStructure {
-  const mapFilters = (
-    filters: Filter[],
-    chart?: SavedChartSettings
-  ): Filter[] =>
-    filters.flatMap((filter): Filter[] => {
-      if (!isRowIdFilter(filter)) return [filter];
-      const next = map(filter, chart);
-      return next ? [next] : [];
-    });
-  return {
-    ...settings,
-    charts: settings.charts.map((chart) => ({
-      ...chart,
-      filters: mapFilters(chart.filters, chart),
-      ...(chart.localFilters
-        ? { localFilters: mapFilters(chart.localFilters) }
-        : {}),
-    })),
-    rowsSettings: settings.rowsSettings
-      ? {
-          ...settings.rowsSettings,
-          filters: mapFilters(settings.rowsSettings.filters),
-        }
-      : undefined,
-    ...(settings.workspaceFilters
-      ? { workspaceFilters: mapFilters(settings.workspaceFilters) }
-      : {}),
-  };
+  return mapFilters(settings, (filter, chart) =>
+    isRowIdFilter(filter) ? map(filter, chart) : filter
+  );
 }
 
 /** Every row-position filter the settings hold, in any owner. */
