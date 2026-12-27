@@ -32,7 +32,7 @@ import {
   calculateGroupedAggregate,
   isAggregation,
 } from "@/lib/aggregates";
-import { parseBoolean } from "@/lib/valueParsing";
+import { isMissingValue, parseBoolean } from "@/lib/valueParsing";
 import {
   applyFieldSettings,
   buildConversionPreview,
@@ -120,13 +120,20 @@ function profileRows<T extends DatumObject>(
       convertsValues(fieldSettings[field])
     )
   );
+  // A profile reads its whole column once asked for its type, so only a
+  // field whose first value reads as true or false is asked.
   const booleanText = rawProfiles
-    .filter(
-      ({ name, dataType }) =>
-        dataType === "boolean" &&
+    .filter((profile) => {
+      const { name } = profile;
+      const first = rawData.find((row) => !isMissingValue(row[name]));
+      return (
+        first !== undefined &&
+        parseBoolean(first[name]) !== undefined &&
         !converted.has(name) &&
-        rawData.some((row) => typeof row[name] === "string")
-    )
+        rawData.some((row) => typeof row[name] === "string") &&
+        profile.dataType === "boolean"
+      );
+    })
     .map((profile) => profile.name);
   if (converted.size + booleanText.length === 0) {
     return { runtimeData: rawData, fieldProfiles: rawProfiles };
