@@ -1,5 +1,57 @@
 # exploreda
 
+## 0.10.0
+
+### Minor Changes
+
+- 70ec704: A click on a second Sankey node adds it to the pick, as in a row chart. Before, it replaced the first one, and only Shift-click or Command-click added. A click on a picked node takes it out.
+- c54922a: A click on a second value adds it to the chart's selection in every chart: regions, funnel steps, tree branches, parallel axis values, missingness patterns, slices, boxes, legends, and headings. Before, some charts replaced the selection. Marks for a range, one record, or two fields still replace it.
+- 4483b41: A name on a category axis now works like its bar, box, or cell. Click it to select the value, Shift-click it to add the value, Command-click it to inspect the field, Alt-click it to trace the mark, or right-click it for the field menu.
+- 59322bc: An axis limit, or notebook text, that is still being typed when the project reloads is now saved. A host that replaces a workspace itself can call the new `reportOpenEdits()` first to get the same.
+- 5da3e2f: An edit another program saves while a file is renamed or deleted is kept. The rename or delete is refused instead, and `write_eda` no longer makes a file again when it moved since the agent read it. In the file adapters, `write` and `remove` now both take the version of the text you read (`textVersion`), and refuse to replace or remove anything else.
+- ae463a3: Compositions can draw a mark from chosen rows, color values in classes, place axes on any side, reverse a scale and pick a type family. An appended project source can keep its own fields.
+- e998e98: Compositions can draw maps, filled and varying paths, grid cells, drop lines, styled point labels and tens of thousands of points as one image that still finds each row.
+- 84e0c26: Escape now clears the selection of the chart you last clicked, in every chart type, after it closes any open menu or the details view. A click on empty space clears the selection in heatmaps, calendars, pivot tables, and missingness charts too.
+- bdf7b77: Right-click a chart's mark to copy its value, keep only its rows, or exclude it. The image actions stay at the end of the menu.
+- 78e8d80: Shift-click or Command-click adds any mark to a chart's selection: points, heatmap cells, Sankey flows, timeline bars, and grouped bars. Retention cells and the totals of a bridge still replace. On a histogram, a calendar, or a time chart it stretches the range to that mark. A branch under another parent can now be added in a treemap.
+- 4add279: The Edit panel has controls for row filters, class edges, placed axes, maps, varying paths, cells, raster points and drop lines. Labels stay with their classes and ticks when you edit them.
+
+### Patch Changes
+
+- ba8a964: A chart copied from a notebook uses the calculation that the notebook has now. Before, a second copy kept the formula from the first copy, so the copy and the notebook showed different numbers. The new formula also applies to charts that you copied earlier.
+- aba97a9: A click anywhere on a table column's name now sorts. The inspect and filter buttons sit beside the name instead of over it, so default columns are a little wider, and a sorted column shows its sort arrow where the type icon was.
+- 83090fc: A color that you change in one view of an analysis is now saved when an earlier view uses the same color scale. Before, the save kept the old color.
+- 795c867: A field of true and false text now shows each value once, whether a row writes true, "true", or "TRUE". A file import already read it this way.
+- 045fa51: A grouped bar chart that shows shares now draws its faint all-rows bars as shares too, so they fit the percent axis. The readout shows the all-rows value in the chart's own format.
+- 4d30bc7: A Heatmap week, month or year and a Calendar day are drawn as selected only when a date filter keeps one of their rows. A date bound with a time could mark a period or a day where no row passes.
+- 1e8b55d: A notebook block that names a query the project lacks now charts nothing instead of the first query's rows, and every block that names it shows the error. A block whose query needs a parameter or names a missing field now says why its count is 0.
+- 5ef53d1: A project notebook keeps its charts, empty, while a file it reads has only its header. Hosts that render `ExplorEdaNotebook` can pass the new `fields` and `queryFields` from `readNotebookText` for the same result.
+- 12c02e5: A save from the project app no longer replaces a read-only file, or a link with a file of its own. It saves into the file that the link names, and refuses, with the reason, when that file is read-only or outside the project folder.
+- e948b58: A selection in a project keeps its records when a file with no key column, or with repeated keys, is reordered. A message says when a selected record is gone or changed. A selection saved before this on such a file must be made again. A selected row that was missing is found again once it is back, a missing-values selection survives when a table becomes a project, and a link between a number column and the same numbers as text is suggested and counted.
+- 898726f: A weekly, monthly or yearly heatmap column that a date range starts inside is now marked as selected, the filter chip names the last day of an end month, a click selects a histogram bar only a few pixels wide beside the selection, and Tab still reaches the retention grid when its selected cell is hidden.
+- 4142afb: `add_data` and the `--data` commands now say when a CSV row had more values than the header names, or when a header was renamed. `add_data` returns the message in `notes`; the commands print it to stderr.
+- de81b80: Add source keeps your charts when a formula names a field without brackets, such as Units \* Cost. Before, a view with such a formula showed only a Summary Table.
+- 21c019b: After a save in the project app, the status names the charts and settings that won't come back when the file opens again, such as charts whose fields a new query lacks.
+- 17bcb1f: An app that type-checks its packages (`skipLibCheck: false`) no longer gets errors about missing `three` and `geojson` types. The package now installs `@types/three` and `@types/geojson`, about 6 MB.
+- 36e54ce: Compositions with dense points and maps draw much faster, and pages that hold them use far less memory for the picture. Compiling dashboard text over large tables is faster too.
+- 06928fb: Copy query, and any view that brings a new query, adds to the project text instead of writing it again, so comments a person wrote there stay.
+- ab6c864: Date filters stay when a chart is saved while its file has only a header row, and a notebook keeps a title or value that equals a column name
+- 4e68797: A chart that you explore from a notebook block with a query scope now passes that query's ID to `onExploreChart`. A chart panel now calls the latest `onExploreChart`, not the one it first rendered with.
+- fa3e862: exploreda-dsl fmt --write replaces the file whole, so a full disk or a save at that moment no longer loses its text, and every save of a project file keeps the file's permissions.
+- 95c8624: Filters, facet choices, and `recode()` formulas saved with text such as `"TRUE"` work again on a true or false field. The text now finds the rows it found before those rows read as true and false. A chart that shows only some rows also keeps them when you change the type of the field it filters.
+- 0b4dceb: Filters set in the Rows drawer now say they apply only there: on the cell and column menus, on the filter chip ("Only in Rows"), and in the column filter.
+- 8c8030c: In dashboard text, one value reads as a list of one for retention activityEvents, hierarchy focus, facet.visibleFacetIds, and joint-missingness eligibility.fields. It was skipped with a warning before.
+- d90d7fa: In the field list, a right-click on a field's name now opens the same field menu as a chart axis, and Command-click (Ctrl-click elsewhere) inspects the field instead of unfolding its row.
+- 51a6877: Keep a histogram width or limit being typed when the page sends equal settings in another key order, and work out the next keystroke over a range the page just set. A 3D camera move survives a resize and saves before the next click or key, so Delete and Undo keep it. Text typed in the Labels tab is one undo step.
+- 45bb61f: Keyboard and screen reader use is easier: pivot, missing-pattern, and scatter matrix charts take one Tab stop for their marks and one for their headings, small chart controls have 24px targets, warning and error text has more contrast, and a workspace no longer adds its own main or banner landmark to the host page.
+- f0b86f8: `onStateChange` now reports a chart filling in its own default, such as a line chart's series colors, with `cause: "layout"`, so a host can leave it out of undo history.
+- c0311ba: Pick columns in the project app replaces a source in one change, so a failed save no longer loses the source. When another program removed or corrected the source first, it says so and changes nothing.
+- fa3e862: Remove source in the project app keeps a source that was corrected in another program since the page read it, and says so.
+- 5d1dbe7: Saving a chart edit in the app now changes only the lines for that edit. Comments, aliases, line order, and charts that can't open yet stay as you wrote them, and a shared chart is no longer written twice or moved back to its default size. Exported text now also lists each chart that would be skipped when the text is opened, such as a line chart whose only measure left the query.
+- 271c30b: Table header buttons, fit labels, and parallel coordinates axis buttons are one Tab stop with arrow keys inside. Button names start with the words that the button shows, header actions are 24px wide, settings headings and sliders have correct markup, and destructive text is readable in the dark theme.
+- bb1ee64: Two edits to a composition before the file opens again, such as a removed footnote and a new title, change only their own lines in the `.eda` file. Before, the save printed the whole composition again, and comments and hand layout were lost. When a save must print the whole file, charts that a view could not draw keep their place, a color scale keeps its `field=`, and a renamed view keeps the charts it could not draw.
+- d947f3c: When views share a table and one view takes a query with other columns, saving gives that view its own table and leaves the rest of the file, with its comments, as written.
+
 ## 0.9.0
 
 ### Minor Changes
