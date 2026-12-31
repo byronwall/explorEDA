@@ -32,7 +32,6 @@ import {
   useState,
   useEffect,
 } from "react";
-import { ChartErrorBoundary, drawKey } from "./ChartErrorBoundary";
 import { useAllTypes } from "./typeLoading";
 import { StandaloneProvider, type StandaloneProps } from "./StandaloneProvider";
 
@@ -95,39 +94,34 @@ export function Chart({
 }: ChartProps) {
   const id = useId();
   return (
-    <ChartErrorBoundary resetKey={drawKey(config, data)}>
-      <StandaloneProvider
-        data={data}
-        config={config}
-        onConfigChange={onConfigChange}
-        fields={fields}
-        chartId={id}
-        fallback={
-          // The chart's box, held while its type's code loads.
-          <div
-            className={[
-              "eda-standalone eda-standalone-loading",
-              props.className,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            role="status"
-            aria-label="Loading chart"
-            style={{
-              width: props.width ?? "100%",
-              height: props.height ?? "100%",
-              ...props.style,
-            }}
-          />
-        }
-      >
-        <ChartBody
-          chartId={id}
-          gear={Boolean(onConfigChange) && settingsButton}
-          {...props}
+    <StandaloneProvider
+      data={data}
+      config={config}
+      onConfigChange={onConfigChange}
+      fields={fields}
+      chartId={id}
+      fallback={
+        // The chart's box, held while its type's code loads.
+        <div
+          className={["eda-standalone eda-standalone-loading", props.className]
+            .filter(Boolean)
+            .join(" ")}
+          role="status"
+          aria-label="Loading chart"
+          style={{
+            width: props.width ?? "100%",
+            height: props.height ?? "100%",
+            ...props.style,
+          }}
         />
-      </StandaloneProvider>
-    </ChartErrorBoundary>
+      }
+    >
+      <ChartBody
+        chartId={id}
+        gear={Boolean(onConfigChange) && settingsButton}
+        {...props}
+      />
+    </StandaloneProvider>
   );
 }
 
