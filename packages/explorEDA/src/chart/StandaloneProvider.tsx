@@ -1,4 +1,5 @@
 import { chartRegistry } from "@/charts/registry";
+import { ChartErrorBoundary } from "./ChartErrorBoundary";
 import { registerHint } from "./imports";
 import { allRegistered, typeLoading, typeStatus } from "./typeLoading";
 import { ChartEditableContext } from "@/components/charts/chartEditable";
@@ -134,27 +135,37 @@ function useOfferedRows(
   );
 }
 
+type ProviderProps = StandaloneProps & {
+  chartId: string;
+  /** Shown while this config's chart types load. */
+  fallback?: ReactNode;
+  children: ReactNode;
+};
+
 /**
  * One chart's own data layer, kept in step with a controlled config. Each
  * standalone chart and settings panel has one, so nothing filters across
  * charts and clicks select nothing.
  */
-export function StandaloneProvider({
-  data: given,
+export function StandaloneProvider(props: ProviderProps) {
+  const data = useSameRows(props.data);
+  return (
+    <ChartErrorBoundary resetKey={configKey(props.config)} rows={data}>
+      <StandaloneContent {...props} data={data} />
+    </ChartErrorBoundary>
+  );
+}
+
+function StandaloneContent({
+  data,
   config,
   onConfigChange,
   fields,
   chartId,
   fallback = null,
   children,
-}: StandaloneProps & {
-  chartId: string;
-  /** Shown while this config's chart types load. */
-  fallback?: ReactNode;
-  children: ReactNode;
-}) {
+}: ProviderProps) {
   const ready = useTypesReady(config);
-  const data = useSameRows(given);
   // A restore from `config` happens when its value changes, or when the
   // host declines an edit by not passing it back. A parent that re-renders
   // with an equal config, such as an inline object, restores nothing.

@@ -1,24 +1,25 @@
-import { configKey, type ChartConfig } from "./config";
 import { Component, type ReactNode } from "react";
 
+type DrawInputs = { resetKey: string; rows: unknown[] };
+type DrawState = DrawInputs & { error?: Error };
+
 /**
- * Keeps one chart's failure inside that chart. A host page with several
- * charts keeps the others when one config cannot draw, such as a mistyped
- * `type`. A new config (a new `resetKey`) tries again.
+ * Keeps a failure inside one chart or settings panel. A stored summary can
+ * arrive before its rows, so retry when either the config or the rows change.
  */
 export class ChartErrorBoundary extends Component<
-  { resetKey: string; children: ReactNode },
-  { error?: Error; key: string }
+  DrawInputs & { children: ReactNode },
+  DrawState
 > {
-  state: { error?: Error; key: string } = { key: this.props.resetKey };
+  state: DrawState = { resetKey: this.props.resetKey, rows: this.props.rows };
 
   static getDerivedStateFromProps(
-    props: { resetKey: string },
-    state: { error?: Error; key: string }
+    { resetKey, rows }: DrawInputs,
+    state: DrawState
   ) {
-    return props.resetKey === state.key
+    return resetKey === state.resetKey && rows === state.rows
       ? null
-      : { error: undefined, key: props.resetKey };
+      : { error: undefined, resetKey, rows };
   }
 
   static getDerivedStateFromError(error: Error) {
@@ -36,10 +37,3 @@ export class ChartErrorBoundary extends Component<
     return this.props.children;
   }
 }
-
-/**
- * Clears a failure when the config changes, and when the first rows arrive:
- * a chart with a grouped summary can't draw before its rows load.
- */
-export const drawKey = (config: ChartConfig | string, data: unknown[]) =>
-  `${data.length ? "rows" : "empty"}:${configKey(config)}`;

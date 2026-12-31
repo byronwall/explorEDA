@@ -3,7 +3,6 @@ import { PortalContainerContext } from "@/components/ui/portalContainer";
 import { resolveThemeId } from "@/lib/themes";
 import { useDataLayer } from "@/providers/DataLayerProvider";
 import { type CSSProperties, useId, useState } from "react";
-import { ChartErrorBoundary, drawKey } from "./ChartErrorBoundary";
 import { useAllTypes } from "./typeLoading";
 import { StandaloneProvider, type StandaloneProps } from "./StandaloneProvider";
 
@@ -27,17 +26,15 @@ export function ChartSettings({
 }: ChartSettingsProps) {
   const id = useId();
   return (
-    <ChartErrorBoundary resetKey={drawKey(config, data)}>
-      <StandaloneProvider
-        data={data}
-        config={config}
-        onConfigChange={onConfigChange}
-        fields={fields}
-        chartId={id}
-      >
-        <SettingsBody chartId={id} className={className} style={style} />
-      </StandaloneProvider>
-    </ChartErrorBoundary>
+    <StandaloneProvider
+      data={data}
+      config={config}
+      onConfigChange={onConfigChange}
+      fields={fields}
+      chartId={id}
+    >
+      <SettingsBody chartId={id} className={className} style={style} />
+    </StandaloneProvider>
   );
 }
 

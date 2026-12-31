@@ -890,23 +890,59 @@ describe("editing a standalone chart", () => {
     }
   );
 
+  const sumUnits = {
+    type: "bar",
+    field: "Region",
+    aggregateId: "u",
+    aggregates: [
+      {
+        id: "u",
+        name: "u",
+        groupField: "Region",
+        measureField: "Units",
+        aggregation: "sum",
+      },
+    ],
+  } as ChartConfig;
+
+  it("recovers a stored summary and its settings when new rows replace old ones", async () => {
+    const onConfigChange = vi.fn();
+    const draw = (
+      config: ChartConfig,
+      data: { Region: string; Units?: number }[]
+    ) => {
+      const props = { data, config, onConfigChange };
+      return (
+        <>
+          <Chart {...props} width={400} height={240} />
+          <ChartSettings {...props} />
+        </>
+      );
+    };
+    const old = [{ Region: "East" }, { Region: "East" }];
+    const { rerender } = render(draw(BAR, old));
+    rerender(draw(sumUnits, old));
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    for (const alert of alerts) {
+      expect(alert.textContent).toContain("missing measure field Units");
+    }
+
+    rerender(
+      draw(sumUnits, [
+        { Region: "East", Units: 3 },
+        { Region: "East", Units: 4 },
+      ])
+    );
+    expect(await screen.findByRole("button", { name: /East: 7/ })).toBeTruthy();
+    expect(await screen.findByLabelText("Operation")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onConfigChange).not.toHaveBeenCalled();
+  });
+
   it("draws a stored summary once its rows load", async () => {
-    const config = {
-      type: "bar",
-      field: "Region",
-      aggregateId: "u",
-      aggregates: [
-        {
-          id: "u",
-          name: "u",
-          groupField: "Region",
-          measureField: "Units",
-          aggregation: "sum",
-        },
-      ],
-    } as ChartConfig;
     const chart = (data: typeof SAMPLE_ROWS) => (
-      <Chart data={data} config={config} width={400} height={240} />
+      <Chart data={data} config={sumUnits} width={400} height={240} />
     );
     const { container, rerender } = render(chart([]));
     await settle();
