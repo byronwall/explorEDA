@@ -9,8 +9,9 @@ import { spawnSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = resolve(new URL("..", import.meta.url).pathname);
+const root = fileURLToPath(new URL("..", import.meta.url));
 
 // Entries the README says run without React: no chunk they load may import it.
 for (const entry of [
@@ -58,9 +59,13 @@ console.log(chartRegistry.has("bar"));
 `
 );
 
+// On Windows the esbuild launcher is a Node script without a .cmd extension.
+const [command, ...args] =
+  process.platform === "win32" ? [process.execPath, esbuild] : [esbuild];
 const result = spawnSync(
-  esbuild,
+  command,
   [
+    ...args,
     input,
     "--bundle",
     "--format=esm",
